@@ -7,7 +7,8 @@
 export type ShotRow = {
   g: number; p: number; t: string; s: string; pid?: number;
   ty: "goal" | "sog" | "miss" | "block"; st: string | null;
-  x: number; y: number; d: number; a: number; fl: boolean; tm?: string;
+  x: number; y: number; d: number; a: number; fl?: boolean; tm?: string;
+  xg?: number | null; str?: string | null; en?: boolean | null;
 };
 
 /** NHL club colors, primary only — chips and dots, never judgment. */

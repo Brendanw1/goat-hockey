@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ShotMap } from "@/components/ShotMap";
-import { getShots } from "@/lib/data-hockey";
+import { getGameShots, getShotsIndex } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
 export const metadata = { title: "Shot maps — rink-accurate, ice-tilt" };
@@ -15,10 +15,10 @@ export default async function ShotsPage({
   searchParams: Promise<{ game?: string; team?: string; type?: string }>;
 }) {
   const params = await searchParams;
-  const { games, shots, validation } = await getShots();
-  const gid = Number(params.game ?? games[0]?.id);
-  const game = games.find((g) => g.id === gid) ?? games[0];
-  const gameShots = shots.filter((s) => s.g === game?.id);
+  const { games, season, source, validation } = await getShotsIndex();
+  const gid = Number(params.game ?? games[games.length - 1]?.id);
+  const game = games.find((g) => g.id === gid) ?? games[games.length - 1];
+  const gameShots = await getGameShots(String(game.id));
   const teams = [...new Set(gameShots.map((s) => s.t))];
   const teamFilter = params.team && teams.includes(params.team) ? params.team : null;
   const types = ["goal", "sog", "miss", "block"];
@@ -42,16 +42,17 @@ export default async function ShotsPage({
           broadcast angle.
         </p>
         <p className="text-[11px] text-flag mt-1">{validation.note}</p>
+        <p className="text-[10px] text-text-dim mt-1">{season} · {games.length} games · {source.slice(0, 120)}…</p>
       </header>
 
       {/* game selector */}
       <div className="flex flex-wrap gap-1.5">
-        {games.map((g) => (
+        {games.slice(-14).reverse().map((g) => (
           <Link key={g.id} href={`/shots?game=${g.id}${teamFilter ? `&team=${teamFilter}` : ""}${typeFilter ? `&type=${typeFilter}` : ""}`}
-            className={`px-3 py-1.5 rounded text-xs border ${
+            className={`px-3 py-1.5 rounded text-xs border tabular ${
               g.id === game?.id ? "border-ice text-ice bg-ice/10" : "border-border-subtle text-text-secondary hover:text-text-primary"
             }`}>
-            {g.label}
+            {g.date} · {g.away}@{g.home}
           </Link>
         ))}
       </div>

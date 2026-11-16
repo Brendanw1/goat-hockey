@@ -27,7 +27,6 @@ while pgrep -f "nhl_pull.py" >/dev/null 2>&1; do sleep 60; done
     $PY nhl_pull.py --player-periods $ss  || echo "FAILED player-periods $ss $(date)"
   done
   $PY nhl_pull.py --box-all 2005 2026     || echo "FAILED box-all $(date)"
-  $PY nhl_pull.py --plays-all 2010 2026   || echo "FAILED plays-all $(date)"
   $PY nhl_pull.py --props-opening 2025    || echo "FAILED props-2025 $(date)"
   $PY nhl_pull.py --convert               || echo "FAILED convert $(date)"
   echo "=== chain done $(date) ==="

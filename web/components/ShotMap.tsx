@@ -89,6 +89,18 @@ function ShotTooltip({ row }: { row: ShotRow }) {
         <Cell label="Angle" value={`${row.a.toFixed(0)}°`} />
         <Cell label="Net loc" value={`(${row.x.toFixed(0)}, ${row.y.toFixed(0)})`} />
       </div>
+      {row.xg != null && (
+        <div className="mt-1.5 flex items-center justify-between text-[10px]">
+          <span className="text-text-dim uppercase tracking-widest">xG (external model)</span>
+          <span className="tabular font-bold text-lamp">{row.xg.toFixed(3)}</span>
+        </div>
+      )}
+      {(row.str || row.en) && (
+        <div className="text-[10px] text-text-dim mt-1">
+          {row.str === "PP" ? "Power play" : row.str === "SH" ? "Shorthanded" : "Even strength"}
+          {row.en ? " · empty net" : ""}
+        </div>
+      )}
     </div>
   );
 }

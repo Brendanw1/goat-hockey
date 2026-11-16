@@ -124,3 +124,18 @@ export type PlayersDoc = {
   players: PlayerRow[];
 };
 export const getPlayers = cache(async () => (await readDoc("players.json")) as PlayersDoc);
+
+
+export type ShotsIndexEntry = { id: number; date: string | null; home: string; away: string; n: number; goals: number };
+export type ShotsIndex = {
+  games: ShotsIndexEntry[];
+  season: string;
+  source: string;
+  validation: Record<string, string>;
+};
+export const getShotsIndex = cache(async () => (await readDoc("shots_index.json")) as ShotsIndex);
+
+export const getGameShots = cache(async (gid: string) => {
+  const doc = await readDoc(`shots/game_${gid}.json`) as { shots: ShotRow[] };
+  return doc.shots;
+});
