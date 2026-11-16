@@ -5,3 +5,7 @@ __pycache__/
 .DS_Store
 node_modules/
 .vercel
+
+# raw page files are rebuildable from BDL + receipts and blow past GitHub's
+# 100MB limit once plays land; only the zstd archives stay in git
+hockey_mart/data/raw/*.pages.jsonl
