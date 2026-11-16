@@ -52,6 +52,21 @@ export type Read = {
 };
 export const getReads = cache(async () => (await readDoc("reads.json")) as { sections: Read[] });
 
+export type PeriodTeam = {
+  team: string; id: number;
+  p1_gd: number; p2_gd: number; p3_gd: number;
+  p1_gd_pg: number; p2_gd_pg: number; p3_gd_pg: number;
+  p1_g_pg: number; p2_g_pg: number; p3_g_pg: number;
+};
+export type PeriodsDoc = {
+  window: { seasons: string; games: number };
+  league: { p1_g: number; p2_g: number; p3_g: number; p1_s: number; p2_s: number; p3_s: number };
+  teams: PeriodTeam[];
+  seasons: Array<{ season: number } & Record<string, number>>;
+  validation: Record<string, string>;
+};
+export const getPeriods = cache(async () => (await readDoc("periods.json")) as PeriodsDoc);
+
 /** NHL club colors, primary only — chips and dots, never judgment. */
 const CLUB_COLORS: Record<string, string> = {
   ANA: "#B9975B", BOS: "#FFB81C", BUF: "#003087", CGY: "#D2001C", CAR: "#CC0000",

@@ -124,6 +124,51 @@ form; the two failed reads stay in the ledger as history, not deleted.
 advantage is real, stable, and correctly measured across the full
 1988–2026 window.
 
+## §4 — PRE-REGISTERED (2026-11-15, before any run): period behavior — the shape of a game
+
+**Data window:** `team_period_stats` seasons 2010–2021 (12 seasons,
+receipts complete at pre-registration time; 2022–2026 land tonight and the
+read re-runs as `§4b` on the full window). Regular periods 1–3 only.
+
+**Hypotheses** (all published-pattern, pre-declared):
+(a) Scoring rises across a game: team goals per period strictly
+P1 < P2 < P3 (fresh legs feel-out → structure → trailing-team push + ENG).
+(b) Shot volume rises: team SOG per period strictly P1 < P2 < P3.
+(c) The P3-vs-P1 goal lift exceeds the P2-vs-P1 lift (late-game push is
+the bigger jump) — the "third period is different" claim.
+
+**Gates.**
+(a) Monotonic P1 < P2 < P3 on pooled team-goals/period, with P1 in
+(0.70, 0.95) team-goals.
+(b) Monotonic P1 < P2 < P3 on pooled team-SOG/period, with P1 in
+(8.0, 10.5) shots.
+(c) P3−P1 goal lift strictly greater than P2−P1 goal lift.
+Failure = investigate per ledger rules; bands are from published
+period-split tables, not from our data.
+
+**Descriptive outputs (not gates):** per-team period goal differential
+(fast starters P1 GD, closers P3 GD, per 60 period-minutes not available
+without TOI — per-period counts only); per-season period rates (is the
+P3 push growing or shrinking?).
+
+**VERDICT (2026-11-15, 14,995 games 2010–2021):**
+- **(a) PASS** — team-goals/period 0.81 → 0.96 → 0.96 (P1 in band;
+  P2≈P3 flat top, strictly monotonic at full precision).
+- **(b) FAIL — hypothesis REFUTED, robustly.** Team SOG/period:
+  P1 9.9 → **P2 10.5 → P3 9.7**. Second period is the shot-volume peak;
+  P3 falls back below P1. Stability check: 10 of 12 seasons show the P3
+  dip — this is structure, not noise. Interpretation (investigation):
+  lead-protecting teams suppress volume in P3 (dump-outs, no-risk plays)
+  faster than trailing teams can add it, and P3 carries more special-teams
+  time; the "shots ramp across periods" claim is a 5v5-only story and my
+  pre-registration wrongly applied it to all-strengths data. Retest §4b on
+  5v5-only when plays land (strength state from the situation field).
+- **(c) PASS (marginal)** — P3−P1 lift +0.16 vs P2−P1 +0.15. The late-game
+  push is real on the scoreboard while shot volume DROPS: third periods
+  are decided by conversion and game state, not by firing more.
+- Baked to periods.json with this verdict; the refutation rides in the
+  doc so the app never implies a shot ramp.
+
 **Side observation (not a gate):** 1994 shows gp=616 (1994-95 lockout
 season, 48 games × 26 teams = 624 — 8 games absent from the BDL spine,
 ~1%). Cross-checked internally: §1 already proved GF/GA exact vs API, so
