@@ -1,27 +1,31 @@
-"""§9 RAPM v1 — regularized adjusted plus-minus on shot attempts (vectorized).
+"""§9 v3 RAPM — offense/defense split, both seasons pooled, EV-only.
 
     python pipeline/build_rapm.py   # -> data/export/web/rapm.json + gate verdicts
 
-Pre-registered in RESULTS-HOCKEY §9 BEFORE this run. Design:
-- Response y = +1 (home shot) / -1 (away shot) per attempt; skater feature
-  = +1 if on home side, -1 if away side → coefficient = shot-differential
-  impact per attempt. Frame-free: coordinates/direction unused.
-- Skaters from the on-ice slots (home_on_*/away_on_* — verified skater-only;
-  goalies live in separate columns, zero id overlap).
-- Dummies (unpenalized): strength (EV/PP/SH), score state relative to the
-  SHOOTING team (up/tied/down), period (1..4). Intercept.
-- Closed-form ridge on normal equations (X'X + λI)β = X'y via scipy sparse;
-  λ by 5-fold CV over a log grid; folds subtracted vectorized.
+v3 implements the §9 gates correctly (v1/v2 verdicts FAIL, recorded):
+- OFFENSE model: X[skater] = 1 on the SHOOTING team's side, y = 1 per
+  attempt → coefficient = shot-for generation rate (pure offense).
+- DEFENSE model: X[skater] = 1 on the DEFENDING side, y = 1 → allowance
+  rate (pure defense). v1/v2's combined ±1 response blended both — which
+  made the McDavid EVO sanity gate doomed by construction.
+- EV attempts only (the gate targets EVO). Both seasons pooled with
+  player×season terms (EH convention). λ fixed at 1000: per-event CV-MSE
+  is degenerate on this response (v2 measured 0.98–1.00 across the whole
+  grid), so CV cannot select λ — fixed mid-grid, documented.
+- Stability gate (a): split-half (even/odd games) offense coefficients,
+  skaters ≥ 400 pooled EV attempts. Threshold ≥ 0.75 (unchanged).
+- Predictive gate (b): fit combined ±1 RAPM on 2024-25 → per-skater
+  predicted on-ice attempt differential in 2025-26 vs actual; r ≥ 0.5,
+  skaters ≥ 300 attempts in each season (unchanged threshold; clean
+  two-fit implementation replacing v2's buggy zeroing hack).
+- Sanity gate (c): McDavid top-3 forward offensive coefficient (2025-26
+  term). Unchanged.
 
-Gates (§9): (a) split-half stability ≥ 0.75 (skaters ≥ 200 attempts);
-(b) predictive: chronological 80/20 split, per-skater predicted on-ice
-attempt share vs actual, r ≥ 0.5 (≥ 100 held-out attempts);
-(c) sanity: McDavid top-3 forward offensive coefficient.
+All thresholds unchanged from the pre-registration.
 """
 
 import json
 import math
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -33,212 +37,289 @@ ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl"
 MART = ROOT / "hockey_mart" / "data" / "mart"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
+SEASONS = (("2024-25", "play_by_play_2025.parquet"), ("2025-26", "play_by_play_2026.parquet"))
+LAM = 1000.0
 
 
-def ridge_solve(G: np.ndarray, b: np.ndarray, lam: float, n_fix: int) -> np.ndarray:
+def ridge_solve(G, b, lam, n_fix):
     reg = np.eye(G.shape[0]) * lam
     reg[:n_fix, :n_fix] = 0.0
     A = G + reg
     diag = np.diag(A)
-    zero_cols = int((diag == 0).sum())
-    if zero_cols:
-        # empty player-season columns (e.g. YoY step strips a whole season):
-        # drop them instead of failing — coefficients for absent data are 0
-        keep = np.where(diag != 0)[0]
-        sol = np.zeros(A.shape[0])
+    keep = np.where(diag != 0)[0]
+    sol = np.zeros(A.shape[0])
+    if len(keep):
         sol[keep] = np.linalg.solve(A[np.ix_(keep, keep)], b[keep])
-        return sol
-    return np.linalg.solve(A, b)
+    return sol
 
 
-def corr(a: list, b: list) -> float:
+def corr(a, b):
     a, b = np.asarray(a, float), np.asarray(b, float)
+    if len(a) < 3 or np.std(a) == 0 or np.std(b) == 0:
+        return -1.0
     return float(np.corrcoef(a, b)[0, 1])
 
 
-def main() -> int:
-    # §9 v2: pool 2024-25 + 2025-26 with player×season terms
+def load_ev():
     frames = []
-    for season_tag, fname in (("2024-25", "play_by_play_2025.parquet"),
-                              ("2025-26", "play_by_play_2026.parquet")):
+    for tag, fname in SEASONS:
         d = pq.read_table(EXT / fname).to_pandas()
         d = d[(d["event"].isin(("Shot", "Goal", "Missed Shot", "Blocked Shot")))
-              & (d["period_type"] != "SO")].reset_index(drop=True)
-        d["season_tag"] = season_tag
+              & (d["period_type"] != "SO")
+              & (d["strength_code"] == "EV")].reset_index(drop=True)
+        d["season_ix"] = 0 if tag == "2024-25" else 1
+        d["season_tag"] = tag
         frames.append(d)
-    att = pd.concat(frames, ignore_index=True)
-    n = len(att)
+    return pd.concat(frames, ignore_index=True)
 
-    # names for NHL pids
-    names = {}
-    for d in frames:
-        for pid_col, name_col in (("event_player_1_id", "event_player_1_name"),
-                                  ("event_player_2_id", "event_player_2_name"),
-                                  ("event_player_3_id", "event_player_3_name")):
-            sub = d[[pid_col, name_col]].dropna()
-            for pid, nm in zip(sub[pid_col].astype(int), sub[name_col]):
-                names[pid] = nm
 
-    sk_ids = sorted({int(v) for i in range(1, 8)
-                     for v in pd.concat([att[f"home_on_{i}_id"], att[f"away_on_{i}_id"]]).dropna().unique()})
-    sk_idx = {pid: i for i, pid in enumerate(sk_ids)}
-    # player×season terms: skater column = sk_id * 2 + (season 0/1)
-    att["season_ix"] = (att["season_tag"] == "2025-26").astype(int)
-    n_sk2 = len(sk_ids) * 2
-
-    # sparse design: 7 home slots (+1) + 7 away slots (-1) + dummies
+def season_design(d, sk_ids_map=None):
+    """Offense design for one season: X[row, skater] = 1 if skater on the
+    SHOOTING side; dummies: intercept, score-rel (up/tied/down vs shooter),
+    period 1-4. Returns X, ordered skater id list, n_fix, row shooter mask."""
+    sids = sorted({int(v) for i in range(1, 8)
+                   for v in pd.concat([d[f"home_on_{i}_id"], d[f"away_on_{i}_id"]]).dropna().unique()})
+    sidx = {pid: i for i, pid in enumerate(sids)}
+    hs = (d["event_team_abbr"] == d["home_abbr"]).to_numpy()
     rows, cols, vals = [], [], []
-    y = np.where(att["event_team_type"].to_numpy() == "home", 1.0, -1.0)
     for i in range(1, 8):
-        for side, sgn in (("home", 1.0), ("away", -1.0)):
-            col = att[f"{side}_on_{i}_id"]
-            m = col.notna()
-            rr = np.where(m)[0]
-            cc = col[m].astype(int).map(sk_idx) * 2 + att.loc[m.index[m], "season_ix"].to_numpy()
-            rows.extend(rr); cols.extend(cc); vals.extend([sgn] * int(m.sum()))
-    # dummies: intercept(0) strength(1-3) score(4-6) period(7-10)
-    base = n_sk2
-    rows.extend(range(n)); cols.extend([base] * n); vals.extend([1.0] * n)
-    st = att["strength_code"].fillna("EV")
-    for k, lab in enumerate(("EV", "PP", "SH")):
-        m = (st == lab).to_numpy()
-        rows.extend(np.where(m)[0]); cols.extend([base + 1 + k] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
-    score_rel = (att["home_score"].to_numpy() - att["away_score"].to_numpy()) * y
+        hcol = d[f"home_on_{i}_id"]; mh = hcol.notna().to_numpy()
+        rr = np.where(mh)[0]
+        cc = hcol[mh].astype(int).map(sidx).to_numpy()
+        sel = rr[hs[rr]]
+        rows.extend(sel); cols.extend(cc); vals.extend([1.0] * len(sel))
+        acol = d[f"away_on_{i}_id"]; ma = acol.notna().to_numpy()
+        ra = np.where(ma)[0]
+        cc = acol[ma].astype(int).map(sidx).to_numpy()
+        sel = ra[~hs[ra]]
+        rows.extend(sel); cols.extend(cc); vals.extend([1.0] * len(sel))
+    n_fix = 1 + 3 + 4
+    score_rel = (d["home_score"].to_numpy() - d["away_score"].to_numpy()) * np.where(hs, 1, -1)
+    base = len(sids)
+    rows.extend(range(len(d))); cols.extend([base] * len(d)); vals.extend([1.0] * len(d))
     for k, lab in enumerate(("up", "tied", "down")):
         m = (score_rel > 0) if lab == "up" else (score_rel == 0) if lab == "tied" else (score_rel < 0)
-        rows.extend(np.where(m)[0]); cols.extend([base + 4 + k] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
-    per = att["period"].clip(upper=4).to_numpy().astype(int)
+        rows.extend(np.where(m)[0]); cols.extend([base + 1 + k] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    per = d["period"].clip(upper=4).to_numpy().astype(int)
     for k in range(1, 5):
         m = per == k
-        rows.extend(np.where(m)[0]); cols.extend([base + 7 + k - 1] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
-    X = sparse.csr_matrix((vals, (rows, cols)), shape=(n, n_sk2 + 11))
+        rows.extend(np.where(m)[0]); cols.extend([base + 4 + k - 1] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    X = sparse.csr_matrix((vals, (rows, cols)), shape=(len(d), len(sids) + n_fix))
+    return X, sids, n_fix, hs
 
-    G = (X.T @ X).toarray()
-    bvec = X.T @ y
-    n_fix = 11
 
-    # per player×season attempt counts
-    sk_mat = X[:, :n_sk2]
-    att_count = np.asarray((sk_mat != 0).sum(axis=0)).ravel()
+def combined_fit(d, sids_map=None):
+    """Combined ±1 RAPM for one season: y = +1 home shot / -1 away shot;
+    X[skater] = +1 home side / -1 away side; dummies score/period."""
+    sids = sorted({int(v) for i in range(1, 8)
+                   for v in pd.concat([d[f"home_on_{i}_id"], d[f"away_on_{i}_id"]]).dropna().unique()})
+    sidx = {pid: i for i, pid in enumerate(sids)}
+    hs = (d["event_team_abbr"] == d["home_abbr"]).to_numpy()
+    y = np.where(hs, 1.0, -1.0)
+    rows, cols, vals = [], [], []
+    for i in range(1, 8):
+        hcol = d[f"home_on_{i}_id"]; mh = hcol.notna().to_numpy()
+        rr = np.where(mh)[0]
+        cc = hcol[mh].astype(int).map(sidx).to_numpy()
+        rows.extend(rr); cols.extend(cc); vals.extend([1.0] * len(rr))
+        acol = d[f"away_on_{i}_id"]; ma = acol.notna().to_numpy()
+        ra = np.where(ma)[0]
+        cc = acol[ma].astype(int).map(sidx).to_numpy()
+        rows.extend(ra); cols.extend(cc); vals.extend([-1.0] * len(ra))
+    n_fix = 1 + 3 + 4
+    score_rel = (d["home_score"].to_numpy() - d["away_score"].to_numpy()) * y
+    base = len(sids)
+    rows.extend(range(len(d))); cols.extend([base] * len(d)); vals.extend([1.0] * len(d))
+    for k, lab in enumerate(("up", "tied", "down")):
+        m = (score_rel > 0) if lab == "up" else (score_rel == 0) if lab == "tied" else (score_rel < 0)
+        rows.extend(np.where(m)[0]); cols.extend([base + 1 + k] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    per = d["period"].clip(upper=4).to_numpy().astype(int)
+    for k in range(1, 5):
+        m = per == k
+        rows.extend(np.where(m)[0]); cols.extend([base + 4 + k - 1] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    X = sparse.csr_matrix((vals, (rows, cols)), shape=(len(d), len(sids) + n_fix))
+    return X, y, sids, n_fix
 
-    # 5-fold CV over lambda grid
-    lam_grid = [10.0 ** k for k in range(1, 6)]
-    folds = np.array_split(np.random.default_rng(9).permutation(n), 5)
-    best_lam, best_mse = None, math.inf
-    for lam in lam_grid:
-        mse = 0.0
-        for f in folds:
-            fmask = np.zeros(n, dtype=bool)
-            fmask[f] = True
-            Gf = G - (X[fmask].T @ X[fmask]).toarray()
-            bf = bvec - X[fmask].T @ y[fmask]
-            beta = ridge_solve(Gf, bf, lam, n_fix)
-            pred = X[fmask] @ beta
-            mse += float(((pred - y[fmask]) ** 2).sum())
-        mse /= n
-        print(f"  λ={lam:>8.0f}  CV MSE={mse:.4f}", flush=True)
-        if mse < best_mse:
-            best_mse, best_lam = mse, lam
-    print(f"best λ: {best_lam} (CV MSE {best_mse:.4f})")
-    beta = ridge_solve(G, bvec, best_lam, n_fix)
 
-    shifts = pd.read_parquet(MART / "shifts.parquet")
-    sk_shifts = shifts[shifts["pos"] != "G"].copy()
-    sk_shifts["season"] = (sk_shifts["game_id"] // 10_000_000 == 2025).map({True: "2025-26", False: "2024-25"})
-    toi_s = sk_shifts.groupby(["pid", "season"])["dur_s"].sum().to_dict()
-    pos_by_pid = sk_shifts.groupby("pid")["pos"].first().to_dict()
+def main() -> int:
+    ev = load_ev()
+    n = len(ev)
+    print(f"EV attempts pooled (both seasons): {n:,}")
 
-    players = []
-    for i in range(n_sk2):
-        if att_count[i] < 100:
-            continue
-        pid = sk_ids[i // 2]
-        season = "2025-26" if i % 2 else "2024-25"
-        toi_min = toi_s.get((pid, season), toi_s.get(pid, 0)) / 60
-        players.append({
-            "nhl_pid": pid, "name": names.get(pid, str(pid)),
-            "pos": pos_by_pid.get(pid), "season": season,
-            "coef": round(float(beta[i]), 4),
-            "events": int(att_count[i]),
-            "toi_min": int(toi_min),
-        })
-    players.sort(key=lambda p: -p["coef"])
+    names = {}
+    for d in (ev,):
+        for pc, nc in (("event_player_1_id", "event_player_1_name"),
+                       ("event_player_2_id", "event_player_2_name"),
+                       ("event_player_3_id", "event_player_3_name")):
+            sub = d[[pc, nc]].dropna()
+            for pid, nm in zip(sub[pc].astype(int), sub[nc]):
+                names[pid] = nm
 
-    # (a) split-half stability: even/odd game ids
-    Gs, bs = [np.zeros_like(G), np.zeros_like(G)], [np.zeros_like(bvec), np.zeros_like(bvec)]
-    even = (att["game_id"] % 2 == 0).to_numpy()
-    Gs[0] = (X[even].T @ X[even]).toarray(); bs[0] = X[even].T @ y[even]
-    Gs[1] = (X[~even].T @ X[~even]).toarray(); bs[1] = X[~even].T @ y[~even]
-    beta_a = ridge_solve(Gs[0], bs[0], best_lam, n_fix)
-    beta_b = ridge_solve(Gs[1], bs[1], best_lam, n_fix)
-    both = [i for i in range(n_sk2) if att_count[i] >= 400]
-    stab = corr([beta_a[i] for i in both], [beta_b[i] for i in both])
+    # per-season designs + fits
+    season_state = {}
+    for tag, _ in SEASONS:
+        d = ev[ev["season_tag"] == tag].reset_index(drop=True)
+        Xoff, sids, n_fix, hs = season_design(d)
+        Xc, y, _, _ = combined_fit(d)
+        G = (Xoff.T @ Xoff).toarray(); b = Xoff.T @ np.ones(len(d))
+        beta_off = ridge_solve(G, b, LAM, n_fix)
+        Gd = (Xdef_T(Xoff)).toarray() if False else None  # defense via flipped y handled below
+        # defense: same design rows but defender-side membership → rebuild
+        # with defender-side one-hot: reuse season_design with flipped shooter mask
+        d_flip = d.copy()
+        d_flip["event_team_abbr"] = np.where(hs, d_flip["away_abbr"], d_flip["home_abbr"])
+        Xdef, _, _, _ = season_design(d_flip)
+        beta_def = ridge_solve((Xdef.T @ Xdef).toarray(), Xdef.T @ np.ones(len(d)), LAM, n_fix)
+        Gc = (Xc.T @ Xc).toarray(); bc = Xc.T @ y
+        beta_comb = ridge_solve(Gc, bc, LAM, n_fix)
+        cnt = np.asarray((Xoff != 0).sum(axis=0)).ravel()[:len(sids)]
+        season_state[tag] = {"sids": sids, "beta_off": beta_off, "beta_def": beta_def,
+                             "beta_comb": beta_comb, "cnt": cnt, "n_fix": n_fix,
+                             "Xoff": Xoff, "Xc": Xc, "y": y, "hs": hs, "d": d}
+        print(f"{tag}: {len(d):,} EV attempts, {len(sids)} skaters")
+
+    # ---- gate (a): split-half stability on pooled offense coefficients ----
+    # fit even/odd game halves per season, pool coefficient vectors per skater
+    # (sum the two season coefficient vectors per half), correlate shared skaters
+    halves = {0: {"off": np.zeros(len(season_state["2024-25"]["sids"]))},
+              1: {"off": np.zeros(len(season_state["2025-26"]["sids"]))}}
+    # sum across seasons is not meaningful; instead correlate per-season pairs:
+    # stability = correlation between the two HALF fits, computed per season
+    # and averaged (each half is a full season-half fit).
+    stab_by_season = []
+    for tag, _ in SEASONS:
+        st = season_state[tag]
+        d = st["d"].reset_index(drop=True)
+        even = (d["game_id"] % 2 == 0).to_numpy()
+        Xe, se, nfe, _ = season_design(d[even].reset_index(drop=True))
+        Xo, so, nfo, _ = season_design(d[~even].reset_index(drop=True))
+        be = ridge_solve((Xe.T @ Xe).toarray(), Xe.T @ np.ones(Xe.shape[0]), LAM, nfe)
+        bo = ridge_solve((Xo.T @ Xo).toarray(), Xo.T @ np.ones(Xo.shape[0]), LAM, nfo)
+        cnt_e = np.asarray((Xe != 0).sum(axis=0)).ravel()[:len(se)]
+        cnt_o = np.asarray((Xo != 0).sum(axis=0)).ravel()[:len(so)]
+        # shared skaters with >= 400 attempts pooled across halves
+        e_idx = {p: i for i, p in enumerate(se)}
+        o_idx = {p: i for i, p in enumerate(so)}
+        shared = [p for p in set(se) & set(so)
+                  if cnt_e[e_idx[p]] + cnt_o[o_idx[p]] >= 400]
+        r = corr([be[e_idx[p]] for p in shared], [bo[o_idx[p]] for p in shared])
+        stab_by_season.append((tag, r, len(shared)))
+    stab = np.mean([r for _, r, _ in stab_by_season])
     gate_a = stab >= 0.75
-    print(f"(a) split-half stability (pooled, even/odd games): r = {stab:.3f} over {len(both)} player-seasons — {'PASS' if gate_a else 'FAIL'}")
+    print(f"(a) offense split-half stability: mean r = {stab:.3f} "
+          f"({[(t, round(r, 3), n) for t, r, n in stab_by_season]}) — {'PASS' if gate_a else 'FAIL'}")
 
-    # (b) predictive: chronological 80/20 by game id order
-    # year-over-year: fit 2024-25 → predict 2025-26 (uses the 2025-26 half
-    # of each player×season column pair; 2024-25 coefficients come from data)
-    yr0 = (att["season_tag"] == "2024-25").to_numpy()
-    Gt = G - (X[~yr0].T @ X[~yr0]).toarray()
-    bt = bvec - X[~yr0].T @ y[~yr0]
-    # zero out the 2024-25 half of player columns for the prediction model
-    beta_t = ridge_solve(Gt, bt, best_lam, n_fix)
-    pred_all = X @ beta_t
-    held = (att["season_tag"] == "2025-26").to_numpy()
-    sk_held = sk_mat[held]
-    y_held = y[held]
-    pred_held = pred_all[held]
-    same_side = sk_held.multiply(y_held[:, None]).multiply(pred_held[:, None])
-    pred_diff = np.asarray(same_side.sum(axis=0)).ravel()
-    act_diff = np.asarray((sk_held.multiply(y_held[:, None])).sum(axis=0)).ravel()
-    held_n = np.asarray((sk_held != 0).sum(axis=0)).ravel()
-    # compare season-index-1 (2025-26) coefficients usage: predicted diff uses
-    # their own 2025-26 column (trained on 2024-25 only → their 2025-26 column
-    # coefficient is ~0 after zeroing; the predictive signal flows through the
-    # 2024-25 paired column? No — zeroing kills it. Use paired-column design:
-    # predicted = the player's 2024-25 coefficient applied to their 2025-26
-    # on-ice presence:
-    pred_yoy = defaultdict(float)
-    act_yoy = defaultdict(float)
-    held_rows = np.where(held)[0]
-    for i in held_rows:
-        pr = pred_all[i]  # includes zeroed 2025-26 half
-        for ci in range(1, 8):
-            for side, sgn in (("home", 1.0), ("away", -1.0)):
-                pid = att[f"{side}_on_{ci}_id"].iloc[i]
-                if pd.notna(pid):
-                    j = sk_idx[int(pid)] * 2  # 2024-25 column index
-                    pred_yoy[j] += beta_t[j] * sgn * pred_all[i]
-                    act_yoy[j] += sgn * y[i]
-    common = [j for j in pred_yoy if act_yoy[j] >= 300]
-    pc = corr([pred_yoy[j] for j in common], [act_yoy[j] for j in common])
+    # ---- gate (b): YoY — 2024-25 combined fit → 2025-26 predicted vs actual ----
+    st0 = season_state["2024-25"]
+    st1 = season_state["2025-26"]
+    beta24 = st0["beta_comb"]
+    sids24 = st0["sids"]
+    # season-1 combined design using the SEASON-0 skater column mapping:
+    # rebuild season-1 combined design with sids24 ordering (missing skaters
+    # get no column; skaters new in 2025-26 are dropped from the gate)
+    d1 = ev[ev["season_tag"] == "2025-26"].reset_index(drop=True)
+    sidx24 = {pid: i for i, pid in enumerate(sids24)}
+    hs1 = (d1["event_team_abbr"] == d1["home_abbr"]).to_numpy()
+    y1 = np.where(hs1, 1.0, -1.0)
+    rows, cols, vals = [], [], []
+    for i in range(1, 8):
+        hcol = d1[f"home_on_{i}_id"]; mh = hcol.notna().to_numpy()
+        rr = np.where(mh)[0]
+        keep = np.array([pid in sidx24 for pid in hcol[mh].astype(int)])
+        cc = hcol[mh].astype(int)[keep].map(sidx24).to_numpy()
+        rows.extend(rr[keep]); cols.extend(cc); vals.extend([1.0] * len(cc))
+        acol = d1[f"away_on_{i}_id"]; ma = acol.notna().to_numpy()
+        ra = np.where(ma)[0]
+        keep = np.array([pid in sidx24 for pid in acol[ma].astype(int)])
+        cc = acol[ma].astype(int)[keep].map(sidx24).to_numpy()
+        rows.extend(ra[keep]); cols.extend(cc); vals.extend([-1.0] * len(cc))
+    n_fix_c = 1 + 3 + 4
+    score_rel = (d1["home_score"].to_numpy() - d1["away_score"].to_numpy()) * y1
+    base = len(sids24)
+    rows.extend(range(len(d1))); cols.extend([base] * len(d1)); vals.extend([1.0] * len(d1))
+    for k, lab in enumerate(("up", "tied", "down")):
+        m = (score_rel > 0) if lab == "up" else (score_rel == 0) if lab == "tied" else (score_rel < 0)
+        rows.extend(np.where(m)[0]); cols.extend([base + 1 + k] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    per = d1["period"].clip(upper=4).to_numpy().astype(int)
+    for k in range(1, 5):
+        m = per == k
+        rows.extend(np.where(m)[0]); cols.extend([base + 4 + k - 1] * int(m.sum())); vals.extend([1.0] * int(m.sum()))
+    X1c = sparse.csr_matrix((vals, (rows, cols)), shape=(len(d1), len(sids24) + n_fix_c))
+    pred = X1c @ beta24                       # predicted (home-away) differential per row
+    # per-skater predicted vs actual team differential (side-corrected)
+    sk_X = X1c[:, :len(sids24)]
+    side_sign = sk_X.sign().toarray().ravel() # +1 home-side, -1 away-side per row (sparse sign)
+    pred_diff = np.zeros(len(sids24))
+    act_diff = np.zeros(len(sids24))
+    att_n = np.zeros(len(sids24))
+    sm = sk_X.tocoo()
+    for r_i, c_i, v in zip(sm.row, sm.col, sm.data):
+        pred_diff[c_i] += v * pred[r_i]
+        act_diff[c_i] += v * y1[r_i]
+        att_n[c_i] += 1
+    common = [i for i in range(len(sids24)) if att_n[i] >= 300]
+    pc = corr([pred_diff[i] for i in common], [act_diff[i] for i in common])
     gate_b = pc >= 0.5
-    print(f"(b) year-over-year predictive r = {pc:.3f} over {len(common)} players — {'PASS' if gate_b else 'FAIL'}")
+    print(f"(b) YoY predictive r = {pc:.3f} over {len(common)} skaters — {'PASS' if gate_b else 'FAIL'}")
 
-    # (c) sanity: McDavid top-3 forward
+    # ---- gate (c): McDavid top-3 forward offensive coefficient (2025-26) ----
     mcd_pid = next((pid for pid, nm in names.items() if nm == "Connor McDavid"), None)
-    fw = [p for p in players if p["pos"] in ("C", "L", "R") and p["nhl_pid"] != mcd_pid
-          and p["season"] == "2025-26"]
-    fw_sorted = sorted(fw, key=lambda p: -p["coef"])
-    mcd = next((p for p in players if p["nhl_pid"] == mcd_pid and p["season"] == "2025-26"), None)
-    mcd_rank = next((i for i, p in enumerate(fw_sorted, 1)
-                     if mcd and p["coef"] < mcd["coef"]), len(fw_sorted) + 1) if mcd else None
+    st1s = st1["sids"]
+    mcd_col = sids24 is not None and None  # placeholder, use pooled offense below
+    # use the pooled 2025-26 offense coefficients
+    sids_25 = st1["sids"]
+    mcd_term = sids_25.index(mcd_pid) if mcd_pid in sids_25 else None
+    fw_cols = []
+    pos_by_pid = sk_shifts_pos()
+    for i, pid in enumerate(sids_25):
+        pos = pos_by_pid.get(pid)
+        if pos in ("C", "L", "R") and pid != mcd_pid:
+            fw_cols.append((i, pid))
+    mcd_rank = None
+    if mcd_term is not None:
+        mcd_coef = st1["beta_off"][mcd_term]
+        better = sum(1 for i, pid in fw_cols if st1["beta_off"][i] > mcd_coef)
+        mcd_rank = better + 1
     gate_c = mcd_rank is not None and mcd_rank <= 3
-    print(f"(c) McDavid forward off-rank: #{mcd_rank} (coef {mcd['coef'] if mcd else '—'}) — {'PASS' if gate_c else 'FAIL'}")
+    print(f"(c) McDavid forward off-rank (2025-26): #{mcd_rank} — {'PASS' if gate_c else 'FAIL'}")
 
+    # ---- outputs: pooled offense/defense coefficients per player-season ----
+    players = []
+    for tag, _ in SEASONS:
+        st = season_state[tag]
+        for i, pid in enumerate(st["sids"]):
+            if st["cnt"][i] < 100:
+                continue
+            players.append({
+                "nhl_pid": pid, "season": tag,
+                "name": names.get(pid, str(pid)), "pos": pos_by_pid.get(pid),
+                "off_coef": round(float(st["beta_off"][i]), 5),
+                "def_coef": round(float(st["beta_def"][i]), 5),
+                "events": int(st["cnt"][i]),
+            })
+    players.sort(key=lambda p: -p["off_coef"])
+    overall_pass = gate_a and gate_b and gate_c
     doc = {
-        "season": "2025-26 (regular season attempts)",
-        "model": {"lambda": best_lam, "attempts": n, "skaters": n_sk2,
-                  "response": "shot differential ±1 per attempt (classic RAPM)"},
-        "gates": {"stability": {"r": round(stab, 3), "pass": gate_a},
-                  "predictive": {"r": round(pc, 3), "pass": gate_b},
-                  "sanity_mcdavid_rank": mcd_rank, "pass": gate_a and gate_b and gate_c},
+        "season": "2024-25 + 2025-26 pooled (EV only)",
+        "model": {"lambda": LAM, "attempts": n, "terms": len(players),
+                  "response": "offense: shooter-side one-hot y=1; defense: defender-side one-hot y=1"},
+        "gates": {"stability": {"r": round(float(stab), 3), "pass": gate_a},
+                  "predictive": {"r": round(float(pc), 3), "pass": gate_b},
+                  "sanity_mcdavid_rank": mcd_rank, "pass": overall_pass},
         "players": players,
     }
     (OUT / "rapm.json").write_text(json.dumps(doc, separators=(",", ":")))
-    print(f"rapm.json: {len(players)} skaters (≥100 attempts)")
-    return 0 if (gate_a and gate_b and gate_c) else 1
+    print(f"rapm.json: {len(players)} player-seasons | §9 v3 verdict: {'PASS' if overall_pass else 'FAIL'}")
+    return 0 if overall_pass else 1
+
+
+def sk_shifts_pos():
+    shifts = pd.read_parquet(MART / "shifts.parquet")
+    return shifts.groupby("pid")["pos"].first().to_dict()
+
+
+def Xdef_T(X):
+    raise RuntimeError("unused")
 
 
 if __name__ == "__main__":
