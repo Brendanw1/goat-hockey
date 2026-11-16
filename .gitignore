@@ -9,3 +9,4 @@ node_modules/
 # raw page files are rebuildable from BDL + receipts and blow past GitHub's
 # 100MB limit once plays land; only the zstd archives stay in git
 hockey_mart/data/raw/*.pages.jsonl
+hockey_mart/data/raw_nhl/*.pages.jsonl

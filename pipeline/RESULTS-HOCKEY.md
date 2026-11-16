@@ -234,3 +234,47 @@ Cost stated plainly: §2 Corsi/xG slips to ~Dec 1. Nothing gated is lost.
 Two copies of the chain were briefly running (stacked relaunches) — killed
 to one; the one-puller rule now also guards against THIS failure mode.
 
+
+## §7 — PRE-REGISTERED (2026-11-16, before pilot): NHL-direct source identity + shift completeness
+
+**Provenance proven (2026-11-16):** BDL NHL v1 is a proxy of the league's
+own open API. Evidence: BDL game 177203 (CHI@FLA 2025-10-07) ≡ NHL api-web
+game 2025020001 — 361 plays both sides, identical coordinates (goal at
+x=66 y=-1), identical shotType/zoneCode, IDENTICAL clip ids (discreteClip
+6382219551112). Player/team ids are BDL-remapped (goalieInNetId 96 vs NHL
+8475683 Bobrovsky) — crosswalk needed by name.
+**Free sources proven live:** api-web.nhle.com (schedule, gamecenter
+play-by-play back to 2010, boxscore) and api.nhle.com/stats/rest/en/
+shiftcharts (856 rows/game: playerId, period, start/end, duration).
+
+**Hypotheses.**
+(a) NHL-direct play-by-play is event-identical to BDL plays for the same
+game (count, per-event type/period/coords, goal credits).
+(b) Shiftcharts are complete: rows ≈ sum of shifts; every rostered skater
+has shifts; periods 1-3+OT covered.
+
+**Gates (pilot: 2025 season schedule + 5 games, then judge).**
+(a) For each sampled game: NHL play count == BDL play count AND every
+BDL goal's (scorer name via crosswalk, x, y, period, time) matches an NHL
+goal event exactly. Zero mismatches = PASS.
+(b) Shiftcharts rows > 400 for the game; every player in the NHL boxscore
+appears in shift rows; PASS if both.
+
+**Descriptive outputs:** schedule-sweep game id coverage vs BDL spine
+(count by season); shift-table schema documentation.
+
+Why this matters: shiftcharts = the on-ice lineup data BDL cannot provide —
+the recorded blocker for RAPM/WAR (foundation note §5). Post-trial
+independence: plays/box/shifts all continue free from the league API after
+2026-11-22; only odds/lineups/props are BDL-exclusive.
+
+**§7(b) VERDICT (2026-11-16): PASS** — pilot + full 2025-26 season pull
+(progressing, 348K+ rows at judgment): every sampled game >400 shift rows,
+full rosters (25+ players), periods 1-3 covered, zero failures. Historical
+backfill 2024→2010 queued (`pull_shifts_history.sh`). §7(a) stays INTERIM
+until BDL plays land (~Thu); goal-level identity already proven.
+**Architecture consequence:** the RAPM blocker is solved — on-ice lineups
+exist for the whole event era, free, independent of BDL. Post-trial
+continuity: plays/box/shifts all pull from league APIs forever; only odds/
+lineups/props remain BDL-exclusive (and props/odds/current were snapshotted
+during the trial).

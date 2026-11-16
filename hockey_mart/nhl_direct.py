@@ -1,0 +1,200 @@
+"""NHL-direct pulls — the league's own open APIs, no key, no trial window.
+
+    python nhl_direct.py --schedule 2025        # season -> NHL game ids (schedule sweep)
+    python nhl_direct.py --plays 2025           # play-by-play per game (games from --schedule)
+    python nhl_direct.py --shifts 2025          # SHIFTCHARTS per game (the RAPM unlock)
+    python nhl_direct.py --pilot                # schedule 2025 + plays/shifts for 5 games (§7 gate)
+
+Sources (provenance in KB + RESULTS-HOCKEY §7):
+  api-web.nhle.com/v1/...          schedule, gamecenter play-by-play (2010+),
+                                   gamecenter boxscore — the same feed BDL proxies
+                                   (clip ids/coordinates proven identical)
+  api.nhle.com/stats/rest/en/...   shiftcharts (per game, ~856 rows) — ON-ICE
+                                   LINEUPS, the data BDL cannot provide
+
+Pacing: PAUSE 1.2s (~50 req/min) — the league API is open but we stay
+polite. NHL player ids are NOT BDL ids; crosswalk by name (KB data plan).
+Storage mirrors the BDL layout: data/raw_nhl/<name>.pages.jsonl(+zst),
+receipts in nhl_state.db under steps prefixed nhl_.
+"""
+
+import argparse
+import json
+import os
+import sqlite3
+import time
+import urllib.request
+from pathlib import Path
+
+import zstandard
+
+MART_ROOT = Path(__file__).resolve().parent
+RAW = MART_ROOT / "data" / "raw_nhl"
+STATE = MART_ROOT / "nhl_state.db"
+UA = "Mozilla/5.0 (compatible; goat-hockey/0.1; personal research; nhl-direct/0.1)"
+PAUSE_S = float(os.environ.get("NHL_PAUSE_S", "1.2"))
+API_WEB = "https://api-web.nhle.com/v1"
+API_STATS = "https://api.nhle.com/stats/rest/en"
+
+
+def state() -> sqlite3.Connection:
+    con = sqlite3.connect(STATE)
+    con.execute("""CREATE TABLE IF NOT EXISTS receipts (
+        step TEXT, key TEXT, status TEXT, attempts INT DEFAULT 0, updated TEXT,
+        PRIMARY KEY (step, key))""")
+    return con
+
+
+def mark(con, step, key, status):
+    con.execute("""INSERT INTO receipts (step, key, status, attempts, updated) VALUES (?,?,?,?, datetime('now'))
+                   ON CONFLICT (step, key) DO UPDATE SET status=excluded.status,
+                   attempts=receipts.attempts+1, updated=excluded.updated""",
+                (step, key, status, 1))
+    con.commit()
+
+
+def already(con, step, key) -> bool:
+    r = con.execute("SELECT status FROM receipts WHERE step=? AND key=?",
+                    (step, str(key))).fetchone()
+    return bool(r and r[0] == "ok")
+
+
+def get(url: str, attempts: int = 3) -> dict:
+    for i in range(attempts):
+        time.sleep(PAUSE_S)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read())
+        except Exception as e:  # noqa: BLE001 — log and back off, league API has no doc'd codes
+            if i == attempts - 1:
+                raise
+            print(f"  retry {url.split('/v1')[-1][:60]}: {e}", flush=True)
+            time.sleep(5 * (i + 1))
+    raise RuntimeError("unreachable")
+
+
+def append_rows(path: Path, rows, extra: dict | None = None):
+    with open(path, "a") as f:
+        for row in rows:
+            f.write(json.dumps(dict(row, **(extra or {})), separators=(",", ":")) + "\n")
+
+
+def archive(path: Path):
+    zpath = path.with_suffix(".jsonl.zst")
+    if not zpath.exists() and path.exists():
+        with open(path, "rb") as f, open(zpath, "wb") as out:
+            out.write(zstandard.ZstdCompressor(level=10).compress(f.read()))
+
+
+def season_game_ids(season: int) -> list:
+    """Sweep the schedule date-by-date across the season's window."""
+    # season 2025 = 2025-07-01 .. 2026-07-01 window; api-web schedule by date
+    import datetime as dt
+    out = []
+    start = dt.date(season, 8, 1)
+    end = dt.date(season + 1, 7, 15)
+    d = start
+    while d <= end:
+        try:
+            j = get(f"{API_WEB}/schedule/{d.isoformat()}")
+        except urllib.error.HTTPError as e:
+            if e.code == 400:      # off-season dates 400 instead of empty
+                d += dt.timedelta(days=1)
+                continue
+            raise
+        for day in j.get("gameWeek", []):
+            if day.get("date") != d.isoformat():
+                continue
+            for g in day.get("games", []):
+                # 2025<02>0001: chars 4-5 encode game type (01 pre, 02 reg, 03 playoffs)
+                if str(g["id"])[4:6] not in ("02", "03"):
+                    continue
+                out.append({"nhl_id": g["id"], "date": g.get("gameDate", d.isoformat())[:10],
+                            "away": g.get("awayTeam", {}).get("abbrev"),
+                            "home": g.get("homeTeam", {}).get("abbrev")})
+        d += dt.timedelta(days=1)
+    return out
+
+
+def games_for_season(con, season: int) -> list:
+    """Game ids from our sweep receipt file (schedule_<season>)."""
+    path = RAW / f"schedule_{season}.pages.jsonl"
+    if not path.exists():
+        raise SystemExit(f"schedule_{season} not swept yet (--schedule {season})")
+    return sorted({json.loads(l)["nhl_id"] for l in open(path)})
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--schedule", type=int, metavar="SEASON")
+    ap.add_argument("--plays", type=int, metavar="SEASON")
+    ap.add_argument("--shifts", type=int, metavar="SEASON")
+    ap.add_argument("--pilot", action="store_true", help="schedule 2025 + 5 games of plays+shifts (§7)")
+    args = ap.parse_args()
+    RAW.mkdir(parents=True, exist_ok=True)
+    con = state()
+    try:
+        seasons = [2025] if args.pilot else [args.schedule or args.plays or args.shifts]
+        season = seasons[0]
+        if args.schedule or args.pilot:
+            path = RAW / f"schedule_{season}.pages.jsonl"
+            if already(con, "nhl_schedule", season) and path.exists():
+                print(f"schedule {season}: receipt ok, skip")
+            else:
+                games = season_game_ids(season)
+                with open(path, "w") as f:
+                    for g in games:
+                        f.write(json.dumps(dict(g, season=season),
+                                           separators=(",", ":")) + "\n")
+                mark(con, "nhl_schedule", season, "ok" if games else "empty")
+                print(f"schedule {season}: {len(games)} game ids")
+        if args.plays or args.pilot:
+            gids = games_for_season(con, season)
+            sample = gids[:5] if args.pilot else gids
+            path = RAW / f"nhl_plays_{season}.pages.jsonl"
+            done = 0
+            for gid in sample:
+                key = f"{season}_{gid}"
+                if already(con, "nhl_plays", key):
+                    continue
+                j = get(f"{API_WEB}/gamecenter/{gid}/play-by-play")
+                append_rows(path, j.get("plays", []), {"nhl_id": gid})
+                mark(con, "nhl_plays", key, "ok" if j.get("plays") else "empty")
+                done += 1
+                if done % 25 == 0:
+                    print(f"nhl_plays {season}: {done}/{len(sample)}...", flush=True)
+            if not args.pilot and done == len(sample):
+                archive(path)
+            print(f"nhl_plays {season}: {done} games")
+        if args.shifts or args.pilot:
+            gids = games_for_season(con, season)
+            sample = gids[:5] if args.pilot else gids
+            path = RAW / f"nhl_shiftcharts_{season}.pages.jsonl"
+            done = 0
+            for gid in sample:
+                key = f"{season}_{gid}"
+                if already(con, "nhl_shiftcharts", key):
+                    continue
+                try:
+                    j = get(f"{API_STATS}/shiftcharts?cayenneExp=gameId={gid}")
+                except urllib.error.HTTPError as e:
+                    if e.code == 400:  # games without shift data reject, not empty
+                        mark(con, "nhl_shiftcharts", key, "unsupported")
+                        continue
+                    raise
+                rows = j.get("data", [])
+                append_rows(path, rows, {"nhl_id": gid})
+                mark(con, "nhl_shiftcharts", key, "ok" if rows else "empty")
+                done += 1
+                if done % 100 == 0:
+                    print(f"nhl_shiftcharts {season}: {done}/{len(sample)}...", flush=True)
+            if not args.pilot and done == len(sample):
+                archive(path)
+            print(f"nhl_shiftcharts {season}: {done} games")
+    finally:
+        con.close()
+
+
+if __name__ == "__main__":
+    main()
