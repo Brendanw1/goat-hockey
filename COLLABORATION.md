@@ -43,4 +43,5 @@ Working ledger for sessions on this repo (goat-hoops culture).
   build + restart + verify + commit. All data lands in
   raw_nhl/edge_skater_detail.pages.jsonl (keyed nhl_pid + season).
 - **2026-11-16 (build 18)** — EDGE integration: build_players `edge` block (speed_max + percentile + source-game overlay, bursts_20plus, distance, top_shot), player-page Skating-speed tile group (elite color at ≥90th pct) — verified live (Pettersson 22.9mph/82nd/112 bursts/92.8 shot). edge_bake_when_done.sh armed: waits for pull exit → full rebuild → verify → auto-commit. Zst reading fixed in zst_lines (suffix handling).
+- **2026-11-16 (build 17b)** — §9 v3 run (both seasons were on disk — no pull wait): (a) stability PASS 0.918 after EV-definition correction (strength_code sparse on parquet — EV now from skater counts; earlier EV filter silently halved the set), (b) YoY FAIL 0.454 (in published band; gate stands), (c) McDavid #21 FAIL (linemate collinearity + playmaking blindness of raw shot-diff). §9 v3: FAIL on (b),(c); rapm.json kept unwired; v4 = xG-response model, pre-registration required first.
 

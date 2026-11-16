@@ -396,3 +396,27 @@ that re-design is NOT pre-registered tonight, so it waits.
 **Nothing ships**: /rapm page stays unwired; no nav link. rapm.json kept
 for the record only. Next session: fix (b) implementation first, then
 re-run v3 under the same thresholds; no widening.
+
+**§9 v3 VERDICT (2026-11-16, both-seasons pooled, EV corrected):**
+- **(a) stability: PASS — r = 0.918** (2024-25: 0.946 over 610 player-
+  seasons; 2025-26: 0.889 over 472). The shiftcharts-derived on-ice data
+  produces highly stable coefficients at proper EV volume (256,841
+  attempts). The earlier 0.071 was an artifact: strength_code is sparse on
+  the parquet (~65K of 758K rows) and silently halved the EV set — EV now
+  derived from skater counts per row (implementation correction, thresholds
+  unchanged).
+- (b) YoY predictive: **FAIL — r = 0.454 vs 0.50** (634 skaters, ≥300
+  attempts each season). Within the published YoY on-ice band (~0.4-0.5:
+  teammate/opponent randomness dominates single-year differentials), but
+  the gate stands. v4 re-spec candidate (recorded, NOT run): xG-based
+  response (external xg available) — published xG-YoY correlations run
+  higher.
+- (c) McDavid: **FAIL — #21 F**. Known RAPM limitation: long-term linemate
+  pairs (McDavid–Draisaitl ~50% shared ice) split credit under ridge, and
+  raw shot-differential underweights playmaking-driven value. v4 candidate:
+  sanity judged on an xG-response model; must be pre-registered first.
+**§9 v3 verdict: FAIL on (b),(c) — PASS on (a). Nothing ships. rapm.json
+kept for the record.** The gates continue to do their job: the pipeline,
+the on-ice data, and the stability are proven; the response formulation
+(raw attempts) is the remaining limitation, and the fix path (xG response)
+is recorded for a properly pre-registered v4.

@@ -64,9 +64,14 @@ def load_ev():
     frames = []
     for tag, fname in SEASONS:
         d = pq.read_table(EXT / fname).to_pandas()
+        # EV derived from skater counts (strength_code is sparse on this
+        # parquet — populated on ~65K of 758K rows — and silently dropped
+        # half the attempts in v3's first pass; skater counts exist per row)
+        hs_probe = (d["event_team_abbr"] == d["home_abbr"]).to_numpy()
+        ev_mask = d["home_skaters"].fillna(5).eq(d["away_skaters"].fillna(5)).to_numpy()
         d = d[(d["event"].isin(("Shot", "Goal", "Missed Shot", "Blocked Shot")))
               & (d["period_type"] != "SO")
-              & (d["strength_code"] == "EV")].reset_index(drop=True)
+              & ev_mask].reset_index(drop=True)
         d["season_ix"] = 0 if tag == "2024-25" else 1
         d["season_tag"] = tag
         frames.append(d)
@@ -83,16 +88,16 @@ def season_design(d, sk_ids_map=None):
     hs = (d["event_team_abbr"] == d["home_abbr"]).to_numpy()
     rows, cols, vals = [], [], []
     for i in range(1, 8):
-        hcol = d[f"home_on_{i}_id"]; mh = hcol.notna().to_numpy()
+        hcol = d[f"home_on_{i}_id"]
+        mh = hcol.notna().to_numpy() & hs          # home skater & home shooting
         rr = np.where(mh)[0]
         cc = hcol[mh].astype(int).map(sidx).to_numpy()
-        sel = rr[hs[rr]]
-        rows.extend(sel); cols.extend(cc); vals.extend([1.0] * len(sel))
-        acol = d[f"away_on_{i}_id"]; ma = acol.notna().to_numpy()
+        rows.extend(rr); cols.extend(cc); vals.extend([1.0] * len(cc))
+        acol = d[f"away_on_{i}_id"]
+        ma = acol.notna().to_numpy() & (~hs)       # away skater & away shooting
         ra = np.where(ma)[0]
         cc = acol[ma].astype(int).map(sidx).to_numpy()
-        sel = ra[~hs[ra]]
-        rows.extend(sel); cols.extend(cc); vals.extend([1.0] * len(sel))
+        rows.extend(ra); cols.extend(cc); vals.extend([1.0] * len(cc))
     n_fix = 1 + 3 + 4
     score_rel = (d["home_score"].to_numpy() - d["away_score"].to_numpy()) * np.where(hs, 1, -1)
     base = len(sids)
@@ -308,7 +313,18 @@ def main() -> int:
                   "sanity_mcdavid_rank": mcd_rank, "pass": overall_pass},
         "players": players,
     }
-    (OUT / "rapm.json").write_text(json.dumps(doc, separators=(",", ":")))
+    import json as _j
+
+    def _clean(o):
+        if isinstance(o, np.bool_):
+            return bool(o)
+        if isinstance(o, np.integer):
+            return int(o)
+        if isinstance(o, np.floating):
+            return float(o)
+        raise TypeError(f"{type(o)}")
+
+    (OUT / "rapm.json").write_text(_j.dumps(doc, separators=(",", ":"), default=_clean))
     print(f"rapm.json: {len(players)} player-seasons | §9 v3 verdict: {'PASS' if overall_pass else 'FAIL'}")
     return 0 if overall_pass else 1
 
