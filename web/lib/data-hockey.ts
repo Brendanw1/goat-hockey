@@ -10,6 +10,10 @@ import { cache } from "react";
 import fs from "fs/promises";
 import path from "path";
 
+import type { ShotRow } from "./clubs";
+export type { ShotRow } from "./clubs";
+export { clubColor } from "./clubs";
+
 const ROOT = process.env.HOCKEY_DATA
   ?? path.join(process.cwd(), "..", "hockey_mart", "data", "export", "web");
 
@@ -97,14 +101,10 @@ export type OddsDoc = {
 };
 export const getOdds = cache(async () => (await readDoc("odds.json")) as OddsDoc);
 
-/** NHL club colors, primary only — chips and dots, never judgment. */
-const CLUB_COLORS: Record<string, string> = {
-  ANA: "#B9975B", BOS: "#FFB81C", BUF: "#003087", CGY: "#D2001C", CAR: "#CC0000",
-  CHI: "#CF0A2C", COL: "#6F263D", CBJ: "#002654", DAL: "#006847", DET: "#CE1126",
-  EDM: "#041E42", FLA: "#C8102E", LAK: "#A2AAAD", MIN: "#154734", MTL: "#AF1E2D",
-  NSH: "#FFB81C", NJD: "#CE1126", NYI: "#00539B", NYR: "#0038A8", OTT: "#C52032",
-  PHI: "#F74902", PIT: "#FCB514", SJS: "#006D75", SEA: "#99D9F9", STL: "#002F87",
-  TBL: "#002868", TOR: "#00205B", UTA: "#6CACE4", VAN: "#00205B", VGK: "#B4975A",
-  WPG: "#041E42", WSH: "#C8102E",
+export type ShotsDoc = {
+  games: Array<{ id: number; date: string; home: string; away: string; label: string; pct_flipped?: number }>;
+  shots: ShotRow[];
+  anomalies: Array<{ g: number; p: number; ty: string; raw_x: number; d: number }>;
+  validation: Record<string, string>;
 };
-export const clubColor = (abbr: string) => CLUB_COLORS[abbr] ?? "#5a6472";
+export const getShots = cache(async () => (await readDoc("shots.json")) as ShotsDoc);

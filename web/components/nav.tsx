@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "Hub" },
   { href: "/eras", label: "Eras" },
   { href: "/periods", label: "Periods" },
+  { href: "/shots", label: "Shots" },
   { href: "/stats", label: "Stats" },
   { href: "/leaders", label: "Leaders" },
   { href: "/odds", label: "Odds" },

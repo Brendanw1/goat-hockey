@@ -278,3 +278,26 @@ exist for the whole event era, free, independent of BDL. Post-trial
 continuity: plays/box/shifts all pull from league APIs forever; only odds/
 lineups/props remain BDL-exclusive (and props/odds/current were snapshotted
 during the trial).
+
+## §8 — SHOT NORMALIZATION (2026-11-16, recorded with the shot-map build)
+
+Probes + tests run while building the rink/shot-map flagship (602 shots,
+5 NHL-direct pilot games, 23 goals, max sane distance 103 ft, 5 feed
+anomalies >105 ft dropped and logged):
+1. **Coordinate frame is FIXED rink-frame** — O-zone x-signs are UNANIMOUS
+   per (period, team) (46/46, 27/27, …) and flip period-to-period exactly
+   as teams swap ends. Direction = modal O-zone x-sign per (game, period,
+   team); rotation 180° when attacking -x. homeTeamDefendingSide label is
+   NOT period-aware (stayed "right" through end swaps) — do not use it.
+2. **Blocked-shot ownership: eventOwnerTeamId IS the shooting team.**
+   Distance-sanity test: owner-as-shooter → 0/191 anomalies; inverted →
+   191/191. (The zoneCode D-dominance on blocks is defense-perspective and
+   misled the first pass — the 196-anomaly dump exposed it.)
+3. Blocked coordinates mark the BLOCK point, not the shooter — kept,
+   rendered hollow, labeled.
+4. 5 non-block events >105 ft (feed quirks incl. one "goal" at 140 ft)
+   dropped, listed in shots.json anomalies.
+Rink SVG geometry: rulebook constants (rink 200×85 r28; goal lines ±89;
+blue lines ±25; end circles r15 at ±69/±22; neutral dots ±5/±22; crease 8
+ft sides + 6 ft arc; trapezoid 28→22 ft; goal 6 ft). Hex danger bands are
+DISTANCE proxy — flagged in-page; xG replaces them when §2 passes.
