@@ -125,7 +125,19 @@ def build_stats(teams_map, ctx) -> dict:
     return {"season": SEASON, "teams": rows}
 
 
-def build_leaders() -> dict:
+def player_team_map() -> dict:
+    """pid -> tricode, from the current players registry. Shown as CURRENT
+    affiliation (a 2025 leader may have moved; noted on the page)."""
+    m = {}
+    for line in open(RAW / "players_current.pages.jsonl"):
+        r = json.loads(line)
+        teams = r.get("teams") or []
+        if teams:
+            m[r["id"]] = teams[-1].get("tricode")
+    return m
+
+
+def build_leaders(pteam: dict) -> dict:
     players = defaultdict(list)
     teams = defaultdict(list)
     try:
@@ -137,7 +149,8 @@ def build_leaders() -> dict:
             if r["scope"] == "player":
                 pl = r["player"]
                 entry = {"name": pl["full_name"], "value": r["value"],
-                         "pos": pl.get("position_code"), "pid": pl["id"]}
+                         "pos": pl.get("position_code"), "pid": pl["id"],
+                         "team": pteam.get(pl["id"])}
                 players[f"{r['season']}_{r['type']}"].append(entry)
             else:
                 entry = {"name": r["team"]["full_name"], "abbr": r["team"].get("tricode"),
@@ -244,7 +257,7 @@ if __name__ == "__main__":
     ctx = standings_ctx()
     docs = {
         "stats.json": build_stats(tm, ctx),
-        "leaders.json": build_leaders(),
+        "leaders.json": build_leaders(player_team_map()),
         "odds.json": build_odds(),
     }
     OUT.mkdir(parents=True, exist_ok=True)

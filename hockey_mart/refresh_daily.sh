@@ -28,6 +28,14 @@ LOG=refresh.log
     $PY nhl_pull.py --registry >> "$LOG" 2>&1 || echo "FAILED registry"
   fi
 
+  # trial-extras (owner rule 2026-11-16: get everything while the window is
+  # open): injuries feed (current-state, 1 req) + current odds for the next
+  # 7 days (line-movement data dies with the trial on 2026-11-22)
+  if [ "$(date +%Y%m%d)" -le "20261122" ] && ! pgrep -f "nhl_pull.py" >/dev/null 2>&1; then
+    $PY nhl_pull.py --injuries >> "$LOG" 2>&1 || echo "FAILED injuries"
+    $PY nhl_pull.py --odds-current >> "$LOG" 2>&1 || echo "FAILED odds-current"
+  fi
+
   $PY ../pipeline/build_games_mart.py || echo "FAILED games mart"
   $PY ../pipeline/build_schedule_features.py || echo "FAILED schedule"
   $PY ../pipeline/build_era_analytics.py || echo "FAILED era"

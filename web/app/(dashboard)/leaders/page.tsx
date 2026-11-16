@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getLeaders } from "@/lib/data-hockey";
+import { clubColor } from "@/lib/data-hockey";
 
 export const metadata = { title: "Leaderboards" };
 export const revalidate = 900;
@@ -77,7 +78,17 @@ export default async function LeadersPage({
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block text-sm truncate">{e.name}</span>
-                {e.pos && <span className="text-[10px] text-text-dim uppercase">{e.pos}</span>}
+                <span className="text-[10px] text-text-dim uppercase flex items-center gap-1">
+                  {e.pos && <span>{e.pos}</span>}
+                  {e.team && (
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold"
+                        style={{ background: `${clubColor(e.team)}30`, color: clubColor(e.team) }}>
+                        {e.team}
+                      </span>
+                    </span>
+                  )}
+                </span>
               </span>
               <span className="tabular text-lg font-bold text-ice">{fmt(e.value)}</span>
             </div>
@@ -96,9 +107,10 @@ export default async function LeadersPage({
       )}
 
       <p className="text-[10px] text-text-dim">
-        Season {season} leaderboard top-N per category. Full player tables with splits
-        land when box scores finish pulling (~Thursday) — until then this page is the
-        API&apos;s published tops, not mart-derived.
+        Season {season} leaderboard top-N per category. Team chip = current registry
+        affiliation. Full player tables with splits land when box scores finish
+        pulling (~Thursday) — until then this page is the API&apos;s published tops,
+        not mart-derived.
       </p>
     </div>
   );

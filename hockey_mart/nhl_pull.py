@@ -317,6 +317,34 @@ TEAM_LEADER_TYPES = ("points", "goals_per_game", "goals_against_per_game",
                      "faceoff_win_percentage", "shots_on_goal_per_game")
 
 
+def pull_snapshot(con, endpoint: str, params: dict):
+    """Single-response endpoint (no pagination) -> one jsonl file."""
+    path = RAW / f"{endpoint.replace('/', '_')}.pages.jsonl"
+    j = get(f"{API}/{endpoint}?{qs(params)}" if params else f"{API}/{endpoint}")
+    rows = j.get("data", [])
+    with open(path, "w") as f:  # current-state feed: overwrite, not append
+        for row in rows:
+            f.write(json.dumps(row, separators=(",", ":")) + "\n")
+    print(f"{endpoint}: {len(rows)} rows (snapshot)")
+
+
+def pull_odds_window(con, dates: list):
+    """Current odds for upcoming dates, batched per date (game_ids not known
+    pre-schedule pull; the odds endpoint accepts dates=)."""
+    for d in dates:
+        name = f"odds_current_{d}"
+        if already(con, "odds_current", name):
+            continue
+        j = get(f"{API}/odds?dates[]={d}&per_page={PER_PAGE}")
+        rows = j.get("data", [])
+        path = RAW / f"{name}.pages.jsonl"
+        with open(path, "a") as f:
+            for row in rows:
+                f.write(json.dumps(dict(row, date=d), separators=(",", ":")) + "\n")
+        mark(con, "odds_current", name, "ok" if rows else "empty")
+        print(f"odds {d}: {len(rows)} rows")
+
+
 def pull_leaders(con, seasons=(2025, 2026)):
     """Stat leaders per type — a handful of requests, no pagination expected.
     Unknown type -> HTTP 400/404 -> receipt 'unsupported', never retried."""
@@ -425,6 +453,10 @@ def main():
                     help="trial-gated bundle: projected lineups + opening odds "
                          "(2025+2026) + 2026 opening player props")
     ap.add_argument("--props-opening", type=int, metavar="SEASON")
+    ap.add_argument("--injuries", action="store_true",
+                    help="current injury feed (1 request, no pagination)")
+    ap.add_argument("--odds-current", action="store_true",
+                    help="current odds for the next 7 days (trial-window data)")
     ap.add_argument("--leaders", action="store_true",
                     help="player/team stat leaders 2025+2026 (cheap)")
     ap.add_argument("--player-periods", type=int, action="append",
@@ -482,6 +514,13 @@ def main():
                 pull_lineups(con, season)
                 pull_odds_opening(con, season)
             pull_props_opening(con, 2026)
+        if args.injuries:
+            pull_snapshot(con, "player_injuries", {})
+        if args.odds_current:
+            import datetime as dt
+            today = dt.date.today()
+            pull_odds_window(con, [(today + dt.timedelta(days=i)).isoformat()
+                                   for i in range(8)])
         if args.leaders:
             pull_leaders(con)
         if args.props_opening:

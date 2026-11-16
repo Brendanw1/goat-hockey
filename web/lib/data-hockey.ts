@@ -80,7 +80,7 @@ export type TeamStatsRow = {
 };
 export const getTeamStats = cache(async () => (await readDoc("stats.json")) as { season: number; teams: TeamStatsRow[] });
 
-export type LeaderEntry = { name: string; value: number; pos?: string; pid?: number };
+export type LeaderEntry = { name: string; value: number; pos?: string; pid?: number; team?: string };
 export const getLeaders = cache(async () => (await readDoc("leaders.json")) as {
   player: Record<string, LeaderEntry[]>;
   team: Record<string, LeaderEntry[]>;
