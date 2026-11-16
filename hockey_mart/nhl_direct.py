@@ -125,12 +125,51 @@ def games_for_season(con, season: int) -> list:
     return sorted({json.loads(l)["nhl_id"] for l in open(path)})
 
 
+def pull_edge(con, seasons: list):
+    """EDGE skater-detail per skater per season (api-web, open). Speeds,
+    bursts, distance with league percentiles. Skater ids from the shifts
+    mart (NHL id space). ~900 skaters × seasons at 1.2s pacing."""
+    ids_path = RAW / "edge_skater_ids.json"
+    if ids_path.exists():
+        pids = json.loads(ids_path.read_text())
+    else:
+        # derive from the shifts mart (NHL id space)
+        import pandas as pd
+        mart = MART_ROOT.parent / "hockey_mart" / "data" / "mart" / "shifts.parquet"
+        pids = sorted(int(v) for v in pd.read_parquet(mart)["pid"].dropna().unique())
+        ids_path.write_text(json.dumps(pids))
+    path = RAW / f"edge_skater_detail.pages.jsonl"
+    done = 0
+    for season in seasons:
+        for pid in pids:
+            key = f"{season}_{pid}"
+            if already(con, "nhl_edge", key):
+                continue
+            try:
+                j = get(f"{API_WEB}/edge/skater-detail/{pid}/{season}/2")
+            except urllib.error.HTTPError as e:
+                if e.code in (400, 404):    # skaters with no EDGE report
+                    mark(con, "nhl_edge", key, "empty")
+                    continue
+                raise
+            with open(path, "a") as f:
+                f.write(json.dumps({"nhl_pid": pid, "season": season, **j},
+                                   separators=(",", ":")) + "\n")
+            mark(con, "nhl_edge", key, "ok" if j else "empty")
+            done += 1
+            if done % 50 == 0:
+                print(f"edge: {done} pulled...", flush=True)
+    print(f"edge: {done} skater-seasons pulled")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--schedule", type=int, metavar="SEASON")
     ap.add_argument("--plays", type=int, metavar="SEASON")
     ap.add_argument("--shifts", type=int, metavar="SEASON")
     ap.add_argument("--pilot", action="store_true", help="schedule 2025 + 5 games of plays+shifts (§7)")
+    ap.add_argument("--edge", nargs=1, metavar="SEASONPAIR",
+                    help="EDGE skater-detail pull, e.g. --edge 20242025")
     args = ap.parse_args()
     RAW.mkdir(parents=True, exist_ok=True)
     con = state()
@@ -149,6 +188,8 @@ def main():
                                            separators=(",", ":")) + "\n")
                 mark(con, "nhl_schedule", season, "ok" if games else "empty")
                 print(f"schedule {season}: {len(games)} game ids")
+        if args.edge:
+            pull_edge(con, args.edge)
         if args.plays or args.pilot:
             gids = games_for_season(con, season)
             sample = gids[:5] if args.pilot else gids

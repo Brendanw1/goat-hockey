@@ -29,6 +29,26 @@ def norm_name(s: str) -> str:
     return " ".join(s.lower().replace(".", "").replace("-", " ").split())
 
 
+def zst_lines(path: Path):
+    """Yield lines from a zstd-compressed jsonl (or the raw file).
+    Full decompress into memory — max file ~400MB, fine for the mart builds."""
+    import zstandard
+    path = Path(path)
+    if path.suffix != ".zst":
+        zp = Path(str(path) + ".zst")
+        if zp.exists() or not path.exists():
+            path = zp                 # zst preferred (or only) form
+    if path.suffix == ".zst":
+        with open(path, "rb") as f:
+            blob = zstandard.ZstdDecompressor().decompress(f.read(), max_output_size=2 ** 32)
+    else:
+        blob = path.read_bytes()
+    for raw in blob.splitlines():
+        line = raw.decode("utf-8", errors="replace")
+        if line.strip():
+            yield line
+
+
 def parse_dur(s: str) -> int:
     """"mm:ss" -> seconds; already-numeric strings pass through."""
     try:
@@ -65,7 +85,7 @@ def main() -> None:
     game_toi = defaultdict(dict)  # norm name -> {nhl_id: toi_s}
     nhl_names = {}                # norm name -> display name
     nhl_teams = defaultdict(Counter)
-    for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
+    for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl.zst"):
         r = json.loads(line)
         first, last = r.get("firstName"), r.get("lastName")
         if not first and not last:
@@ -101,7 +121,7 @@ def main() -> None:
         if s.get("pid"):
             shot_n[s["pid"]] += 1
 
-    games_pulled = len({r["nhl_id"] for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl")
+    games_pulled = len({r["nhl_id"] for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl")
                         for r in [json.loads(line)]})
     today = date.today()
     bio_by_norm = {norm_name(b["name"]): (pid, b) for pid, b in bios.items() if b.get("name")}
@@ -179,52 +199,53 @@ def main() -> None:
     sub = pbp[["event_player_1_id", "event_player_1_name"]].dropna()
     for pid, nm in zip(sub["event_player_1_id"].astype(int), sub["event_player_1_name"]):
         nhl_name_by_id[pid] = nm
-    cf = defaultdict(int); ca = defaultdict(int); gf = defaultdict(int)
-    ga = defaultdict(int); xgf = defaultdict(float); xca = defaultdict(float)
-    on_toi = defaultdict(int)
-    for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
-        pass  # toi already in game_toi? — on-ice TOI per NHL id built below
     nhl_toi = defaultdict(int)
-    for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
+    for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl.zst"):
         r = json.loads(line)
         if r.get("typeCode") != 517 or r.get("period") == 5:
             continue
         mm, ss = (r.get("duration") or "0:0").split(":")
         nhl_toi[r.get("playerId")] += int(mm) * 60 + int(ss)
-    for _, r in ev.iterrows():
-        shot_team = r["event_team_abbr"]
-        shooting_home = shot_team == r["home_abbr"]
-        xg = r["xg"] if pd.notna(r["xg"]) else None
-        goal = r["event"] == "Goal"
-        for slots, side_is_home in ((("home_on_1_id", "home_on_2_id", "home_on_3_id", "home_on_4_id", "home_on_5_id", "home_on_6_id", "home_on_7_id"), True),
-                                    (("away_on_1_id", "away_on_2_id", "away_on_3_id", "away_on_4_id", "away_on_5_id", "away_on_6_id", "away_on_7_id"), False)):
-            for sc in slots:
-                pid = r[sc]
-                if pd.isna(pid):
-                    continue
-                pid = int(pid)
-                is_shooting = side_is_home == shooting_home
-                if is_shooting:
-                    cf[pid] += 1; xgf[pid] += xg or 0
-                    if goal: gf[pid] += 1
-                else:
-                    ca[pid] += 1; xca[pid] += xg or 0
-                    if goal: ga[pid] += 1
+    # vectorized attribution — CORRECTED block semantics: event_team_abbr on
+    # blocks = the BLOCKER (distance-sanity proven), so the shooting team is
+    # the opponent. The first shipped version had this inverted: ~39K blocked
+    # attempts (26% of events) were credited to the wrong on-ice players.
+    L = pd.concat(
+        [ev[[f"{side}_on_{i}_id", "home_abbr", "away_abbr", "event_team_abbr",
+             "event", "xg"]].dropna(subset=[f"{side}_on_{i}_id"])
+         .rename(columns={f"{side}_on_{i}_id": "pid"})
+         .assign(side=side) for side in ("home", "away") for i in range(1, 8)],
+        ignore_index=True,
+    )
+    L["pid"] = L["pid"].astype(int)
+    L["own_abbr"] = L["home_abbr"].where(L["side"] == "home", L["away_abbr"])
+    is_block = (L["event"] == "Blocked Shot").to_numpy()
+    own_is_shooter = (L["event_team_abbr"].to_numpy() == L["own_abbr"].to_numpy())
+    L["is_shooting"] = own_is_shooter ^ is_block        # blocks flip attribution
+    L["xg"] = L["xg"].fillna(0.0)
+    L["is_goal"] = L["event"] == "Goal"
+
+    g = L.groupby(["pid", "is_shooting"])
+    counts = g.size().unstack(fill_value=0)
+    goals = L[L["is_goal"]].groupby(["pid", "is_shooting"]).size().unstack(fill_value=0)
+    xg_sums = L.groupby(["pid", "is_shooting"])["xg"].sum().unstack(fill_value=0.0)
+
     impact_by_norm = {}
-    for nhl_pid in cf:
-        nm = nhl_name_by_id.get(nhl_pid)
-        if nm:
-            impact_by_norm[norm_name(nm)] = nhl_pid
+    for nhl_pid, nm in nhl_name_by_id.items():
+        impact_by_norm[norm_name(nm)] = nhl_pid
     for p in players:
         nhl_pid = impact_by_norm.get(norm_name(p["name"] or ""))
-        if nhl_pid is None:
+        if nhl_pid is None or nhl_pid not in counts.index:
             continue
         toi = nhl_toi.get(nhl_pid, 0)
         if toi < 1200:   # ≥ 20 on-ice minutes
             continue
-        c, a = cf[nhl_pid], ca[nhl_pid]
-        g_f, g_a = gf[nhl_pid], ga[nhl_pid]
-        x_f, x_a = xgf[nhl_pid], xca[nhl_pid]
+        row_c, row_g, row_x = counts.loc[nhl_pid], goals.loc[nhl_pid] if nhl_pid in goals.index else None, xg_sums.loc[nhl_pid] if nhl_pid in xg_sums.index else None
+        c = int(row_c.get(True, 0)); a = int(row_c.get(False, 0))
+        g_f = int(row_g.get(True, 0)) if row_g is not None else 0
+        g_a = int(row_g.get(False, 0)) if row_g is not None else 0
+        x_f = float(row_x.get(True, 0.0)) if row_x is not None else 0.0
+        x_a = float(row_x.get(False, 0.0)) if row_x is not None else 0.0
         p["impact"] = {
             "cf": c, "ca": a,
             "cf_pct": round(100 * c / (c + a), 1) if c + a else None,
