@@ -1,0 +1,105 @@
+import Link from "next/link";
+import { getLeaders } from "@/lib/data-hockey";
+
+export const metadata = { title: "Leaderboards" };
+export const revalidate = 900;
+
+/** Player + team leaderboards from the API's leaders endpoints (top-N per
+ *  stat type). Full sortable player tables land with box scores; until then
+ *  these are the published tops, not a substitute for the mart. */
+export default async function LeadersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ season?: string; scope?: string; type?: string }>;
+}) {
+  const params = await searchParams;
+  const { player, team } = await getLeaders();
+  const season = params.season === "2025" ? 2025 : 2026;
+  const scope = params.scope === "team" ? "team" : "player";
+
+  const keys = Object.keys(scope === "player" ? player : team)
+    .filter((k) => k.startsWith(String(season)))
+    .sort();
+  const activeKey = keys.includes(`${season}_${params.type}`) && params.type
+    ? `${season}_${params.type}`
+    : keys.includes(`${season}_points`) ? `${season}_points` : keys[0];
+  const label = (k: string) => k.slice(5).replace(/_/g, " ");
+  const entries = activeKey ? (scope === "player" ? player : team)[activeKey] ?? [] : [];
+
+  const fmt = (v: number) => {
+    const k = activeKey ?? "";
+    if (k.includes("pctg") || k.includes("percentage")) return v.toFixed(3);
+    if (k.includes("average") || k.includes("per_game")) return v.toFixed(2);
+    return String(v);
+  };
+
+  return (
+    <div className="py-6 space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl tracking-wide">LEADERS</h1>
+          <p className="text-sm text-text-secondary mt-1">
+            Stat leaders from the BDL leaders endpoints — {keys.length} categories for {season}.
+          </p>
+        </div>
+        <div className="flex gap-1 text-xs">
+          {[2026, 2025].map((s) => (
+            <Link key={s} href={`/leaders?season=${s}&scope=${scope}${params.type ? `&type=${params.type}` : ""}`}
+              className={`px-3 py-1.5 rounded border ${season === s ? "border-ice text-ice" : "border-border-subtle text-text-secondary"}`}>
+              {s}-{String(s + 1).slice(2)}
+            </Link>
+          ))}
+          <Link href={`/leaders?season=${season}&scope=${scope === "player" ? "team" : "player"}`}
+            className={`px-3 py-1.5 rounded border ml-2 ${scope === "team" ? "border-lamp text-lamp" : "border-border-subtle text-text-secondary"}`}>
+            {scope === "player" ? "Team leaders" : "Player leaders"}
+          </Link>
+        </div>
+      </header>
+
+      {/* category pills */}
+      <div className="flex flex-wrap gap-1.5">
+        {keys.map((k) => (
+          <Link key={k} href={`/leaders?season=${season}&scope=${scope}&type=${label(k).replace(/ /g, "_")}`}
+            className={`px-2.5 py-1 rounded text-xs border capitalize ${
+              k === activeKey ? "border-ice text-ice bg-ice/10" : "border-border-subtle text-text-secondary hover:text-text-primary"}`}>
+            {label(k)}
+          </Link>
+        ))}
+      </div>
+
+      {scope === "player" ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {entries.map((e, i) => (
+            <div key={`${e.pid}-${i}`}
+              className="tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2 flex items-center gap-3">
+              <span className={`tabular text-sm w-6 text-right ${i === 0 ? "text-lamp font-bold" : i < 3 ? "text-elite" : "text-text-dim"}`}>
+                {i + 1}
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm truncate">{e.name}</span>
+                {e.pos && <span className="text-[10px] text-text-dim uppercase">{e.pos}</span>}
+              </span>
+              <span className="tabular text-lg font-bold text-ice">{fmt(e.value)}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle max-w-xl">
+          {entries.map((e, i) => (
+            <div key={`${e.name}-${i}`} className="flex items-center gap-3 px-3 py-2 text-xs">
+              <span className={`tabular w-6 text-right ${i === 0 ? "text-lamp font-bold" : "text-text-dim"}`}>{i + 1}</span>
+              <span className="flex-1 capitalize">{e.name.replace(/_/g, " ")}</span>
+              <span className="tabular font-bold text-ice">{fmt(e.value)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <p className="text-[10px] text-text-dim">
+        Season {season} leaderboard top-N per category. Full player tables with splits
+        land when box scores finish pulling (~Thursday) — until then this page is the
+        API&apos;s published tops, not mart-derived.
+      </p>
+    </div>
+  );
+}

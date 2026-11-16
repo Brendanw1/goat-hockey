@@ -169,6 +169,43 @@ P3 push growing or shrinking?).
 - Baked to periods.json with this verdict; the refutation rides in the
   doc so the app never implies a shot ramp.
 
+## §5 — PRE-REGISTERED (2026-11-16, before any run): opening moneyline calibration
+
+**Hypothesis.** Opening moneylines from BDL (draftkings vendor lines,
+2025+2026 seasons) are calibrated: buckets of higher implied favorite
+probability win more often, monotonically.
+
+**Method.** For each game with both sides' opening moneylines: raw implied
+p = |ML|/(|ML|+100) for negative ML, 100/(ML+100) for positive; devig by
+p_norm = p_fav/(p_fav+p_dog). Bucket favorites into (0.50–0.55],
+(0.55–0.60], (0.60–0.65], (0.65–0.70], (0.70–1.00]; join actual results
+from the games spine; compute per-bucket favorite win rate.
+
+**Gates.**
+(a) Win rates non-decreasing across the five buckets (monotonic).
+(b) Top-bucket favorite win% minus bottom-bucket favorite win% ≥ 5 points.
+(c) n per bucket ≥ 30 games.
+Failure = investigate per ledger rules. No band from our own data: bucket
+boundaries are pre-declared here, calibration expectations from market
+literature (NHL favorites ≈ mid-50s to low-60s overall).
+
+**Descriptive outputs (not gates):** odds coverage by season/vendor;
+overall favorite win rate; total (over/under) value distribution — totals
+calibration is a LATER read once plays/box provide expected-goals context.
+
+**VERDICT (2026-11-16): FAIL — gate (c), unsatisfiable at current
+coverage.** First run also contained a method bug (per-vendor rows as
+independent observations: 410 rows but only 74 distinct games — vendors on
+one game are correlated; n was fake). Corrected to per-game deduped reads
+(vendor-averaged implied probability). Measured on 66 scored games:
+monotonicity PASSES (34.8 → 52.2 → 75.0 → 75.0 → 100.0), spread PASSES
+(65 pts), but buckets 3–5 have n = 12/4/4 — BDL stores opening odds for
+~4% of games (66 of ~2,700 with results). Root cause = coverage, not
+calibration. Status: **underpowered, deferred** until coverage grows;
+page displays descriptive calibration with small-n flagged. Also fixed en
+route: odds JSONs carry no results join problem, and `Path(f).name`
+parsing (relative-path split bug was why season extraction crashed).
+
 **Side observation (not a gate):** 1994 shows gp=616 (1994-95 lockout
 season, 48 games × 26 teams = 624 — 8 games absent from the BDL spine,
 ~1%). Cross-checked internally: §1 already proved GF/GA exact vs API, so

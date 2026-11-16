@@ -67,6 +67,36 @@ export type PeriodsDoc = {
 };
 export const getPeriods = cache(async () => (await readDoc("periods.json")) as PeriodsDoc);
 
+export type SplitRec = { gp: number; w: number; l: number; otl: number; gf_pg: number; ga_pg: number } | null;
+
+export type TeamStatsRow = {
+  abbr: string; name: string; id: number; conf: string | null; div: string | null;
+  gp: number; w: number; l: number; otl: number; pts: number; pts_pct: number;
+  rw: number; row: number; ot_w: number; so_w: number; otl_n: number;
+  gf: number; ga: number; gd: number; gpg: number; gapg: number; ppg_pct: number;
+  home: SplitRec; away: SplitRec; b2b: SplitRec; rested: SplitRec; last10: SplitRec;
+  streak: { type: string; n: number } | null;
+  periods: Record<string, number>;
+};
+export const getTeamStats = cache(async () => (await readDoc("stats.json")) as { season: number; teams: TeamStatsRow[] });
+
+export type LeaderEntry = { name: string; value: number; pos?: string; pid?: number };
+export const getLeaders = cache(async () => (await readDoc("leaders.json")) as {
+  player: Record<string, LeaderEntry[]>;
+  team: Record<string, LeaderEntry[]>;
+});
+
+export type OddsDoc = {
+  seasons: string;
+  coverage: { games_with_odds: number; games_scored: number; coverage_pct: number;
+              vendors: Record<string, number>; avg_total: number | null };
+  favorite_overall: { n: number; win_pct: number | null };
+  by_season: Record<string, { n: number; fav_win_pct: number }>;
+  calibration: Array<{ bucket: string; n: number; fav_win_pct: number; small_n: boolean }>;
+  validation: Record<string, string>;
+};
+export const getOdds = cache(async () => (await readDoc("odds.json")) as OddsDoc);
+
 /** NHL club colors, primary only — chips and dots, never judgment. */
 const CLUB_COLORS: Record<string, string> = {
   ANA: "#B9975B", BOS: "#FFB81C", BUF: "#003087", CGY: "#D2001C", CAR: "#CC0000",

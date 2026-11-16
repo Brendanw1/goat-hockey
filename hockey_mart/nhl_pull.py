@@ -308,6 +308,45 @@ def pull_props_opening(con, season: int):
     print(f"props_opening_{season}: {done} new games pulled")
 
 
+PLAYER_LEADER_TYPES = ("points", "goals", "assists", "plus_minus", "penalty_minutes",
+                        "power_play_goals", "game_winning_goals", "shots_on_goal",
+                        "faceoff_winning_pctg", "time_on_ice_per_game", "wins",
+                        "goals_against_average", "save_pctg", "shutouts")
+TEAM_LEADER_TYPES = ("points", "goals_per_game", "goals_against_per_game",
+                     "power_play_percentage", "penalty_kill_percentage",
+                     "faceoff_win_percentage", "shots_on_goal_per_game")
+
+
+def pull_leaders(con, seasons=(2025, 2026)):
+    """Stat leaders per type — a handful of requests, no pagination expected.
+    Unknown type -> HTTP 400/404 -> receipt 'unsupported', never retried."""
+    import http.client
+    done = 0
+    path = RAW / "leaders.pages.jsonl"
+    with open(path, "a") as f:
+        for season in seasons:
+            for scope, types in (("player", PLAYER_LEADER_TYPES), ("team", TEAM_LEADER_TYPES)):
+                for t in types:
+                    key = f"{season}_{scope}_{t}"
+                    if already(con, "leaders", key):
+                        continue
+                    try:
+                        j = get(f"{API}/{scope}_stats/leaders?season={season}&type={t}")
+                        rows = j.get("data", [])
+                    except (RuntimeError, TierError) as e:
+                        mark(con, "leaders", key, "unsupported")
+                        print(f"leaders {season} {scope}/{t}: unsupported ({str(e)[:60]})")
+                        continue
+                    for row in rows:
+                        f.write(json.dumps(dict(row, season=season, scope=scope,
+                                                type=t), separators=(",", ":")) + "\n")
+                    mark(con, "leaders", key, "ok" if rows else "empty")
+                    done += 1
+                    if done % 10 == 0:
+                        print(f"leaders: {done} types pulled...", flush=True)
+    print(f"leaders: {done} new type-pulls written")
+
+
 def pull_registry(con):
     paged(con, "registry", "teams", "teams", {})
     season = pd.Timestamp.now().year  # in-progress season (2026-27 => 2026)
@@ -386,6 +425,8 @@ def main():
                     help="trial-gated bundle: projected lineups + opening odds "
                          "(2025+2026) + 2026 opening player props")
     ap.add_argument("--props-opening", type=int, metavar="SEASON")
+    ap.add_argument("--leaders", action="store_true",
+                    help="player/team stat leaders 2025+2026 (cheap)")
     ap.add_argument("--player-periods", type=int, action="append",
                     help="player_period_stats — EXPENSIVE: ~1.6K req/season and "
                          "redundant with plays timestamps; not in backfill")
@@ -441,6 +482,8 @@ def main():
                 pull_lineups(con, season)
                 pull_odds_opening(con, season)
             pull_props_opening(con, 2026)
+        if args.leaders:
+            pull_leaders(con)
         if args.props_opening:
             pull_props_opening(con, args.props_opening)
         for season in args.player_periods or []:

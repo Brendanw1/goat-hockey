@@ -1,0 +1,254 @@
+"""Build the stats surfaces: team statistics with splits, player/team
+leaderboards, and the §5 odds calibration.
+
+    python pipeline/build_stats.py     # writes data/export/web/{stats,leaders,odds}.json
+
+Descriptive only; the odds calibration is judged against §5's pre-registered
+gates (monotonic buckets, >=5pt spread, n>=30) and the verdict is stamped
+into the odds doc.
+"""
+
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+MART = ROOT / "hockey_mart" / "data"
+RAW = MART / "raw"
+OUT = MART / "export" / "web"
+STATE = ROOT / "hockey_mart" / "nhl_state.db"
+SEASON = 2026
+
+
+def teams_map() -> dict:
+    rows = [json.loads(l) for l in open(RAW / "teams.pages.jsonl")]
+    return {r["id"]: {"abbr": r["tricode"], "name": r["full_name"]} for r in rows}
+
+
+def standings_ctx() -> dict:
+    out = {}
+    for l in open(RAW / "standings_2026.pages.jsonl"):
+        s = json.loads(l)
+        out[s["team"]["id"]] = {"conf": s["conference_name"], "div": s["division_name"]}
+    return out
+
+
+def american_to_prob(ml: int) -> float:
+    return abs(ml) / (abs(ml) + 100) if ml < 0 else 100 / (ml + 100)
+
+
+def build_stats(teams_map, ctx) -> dict:
+    tg = pd.read_parquet(MART / "mart" / "team_game.parquet")
+    reg = tg[(~tg["postseason"]) & (tg["season"] == SEASON)].copy()
+    ts = pd.read_parquet(MART / "mart" / "team_season.parquet")
+    cur = ts[(ts["season"] == SEASON)].set_index("team_id")
+
+    # period splits for the season (correct cross join pattern from §4)
+    import sqlite3
+    con = sqlite3.connect(STATE)
+    ok = {int(k.split("_")[-1]) for (k,) in con.execute(
+        "SELECT key FROM receipts WHERE step='team_periods' AND status='ok'")}
+    con.close()
+    prow = []
+    if SEASON in ok:
+        for line in open(RAW / f"team_periods_{SEASON}.pages.jsonl"):
+            r = json.loads(line)
+            if r["period_type"] == "REG" and r["period"] <= 3:
+                prow.append({"game_id": r["game_id"], "period": r["period"],
+                             "team_id": r["team"]["id"], "goals": r["goals"]})
+    pdf = pd.DataFrame(prow)
+    mirror = pdf[["game_id", "period", "team_id", "goals"]].rename(
+        columns={"team_id": "opp_id", "goals": "opp_goals"})
+    pdf = pdf.merge(mirror, on=["game_id", "period"])
+    pdf = pdf[pdf["team_id"] != pdf["opp_id"]]
+    pdf["gd"] = pdf["goals"] - pdf["opp_goals"]
+    period_pg = pdf.groupby(["team_id", "period"]).apply(
+        lambda d: pd.Series({"gpg": d["goals"].sum() / d["game_id"].nunique(),
+                             "gdpg": d["gd"].sum() / d["game_id"].nunique()}),
+        include_groups=False)
+
+    rows = []
+    for tid, r in cur.iterrows():
+        tm = teams_map.get(tid, {"abbr": "?", "name": "?"})
+        g = reg[reg["team_id"] == tid].sort_values("game_date")
+
+        def rec(d):
+            if len(d) == 0:
+                return None
+            w = int((d["gf"] > d["ga"]).sum())
+            l = int((d["gf"] < d["ga"]).sum())
+            otl = int(((d["gf"] < d["ga"]) & (d["period"] > 3)).sum())
+            return {"gp": len(d), "w": w, "l": l, "otl": otl,
+                    "gf_pg": round(d["gf"].mean(), 2), "ga_pg": round(d["ga"].mean(), 2)}
+
+        home = rec(g[g["is_home"]])
+        away = rec(g[~g["is_home"]])
+        b2b = rec(g[g["is_b2b"]])
+        rested = rec(g[g["rest_days"] >= 3])
+        last10 = rec(g.tail(10))
+        ot_w = int(r["row"]) - int(r["rw"])          # OT wins
+        so_w = int(r["w"]) - int(r["row"])           # SO wins
+        # streak: walk backwards
+        streak = None
+        if len(g):
+            res = (g["gf"] > g["ga"]).tolist()
+            cur_res = res[-1]
+            n = 0
+            for v in reversed(res):
+                if v == cur_res:
+                    n += 1
+                else:
+                    break
+            streak = {"type": "W" if cur_res else "L", "n": n}
+        pg = period_pg.loc[tid] if tid in period_pg.index.get_level_values(0) else None
+
+        rows.append({
+            "abbr": tm["abbr"], "name": tm["name"], "id": int(tid),
+            "conf": ctx.get(tid, {}).get("conf"), "div": ctx.get(tid, {}).get("div"),
+            "gp": int(r["gp"]), "w": int(r["w"]), "l": int(r["l"]), "otl": int(r["otl"]),
+            "pts": int(r["pts"]), "pts_pct": round(r["pts"] / (2 * r["gp"]), 3),
+            "rw": int(r["rw"]), "row": int(r["row"]), "ot_w": ot_w, "so_w": so_w,
+            "otl_n": int(r["otl"]),
+            "gf": int(r["gf"]), "ga": int(r["ga"]), "gd": int(r["gd"]),
+            "gpg": round(r["gf"] / r["gp"], 2), "gapg": round(r["ga"] / r["gp"], 2),
+            "ppg_pct": round(r["pts"] / (2 * r["gp"]), 3),
+            "home": home, "away": away, "b2b": b2b, "rested": rested,
+            "last10": last10, "streak": streak,
+            "periods": {f"p{p}_{k}": round(float(v), 2)
+                        for p in (1, 2, 3)
+                        for k, v in (pg.loc[p].to_dict() if pg is not None else {}).items()},
+        })
+    rows.sort(key=lambda x: -x["pts"])
+    return {"season": SEASON, "teams": rows}
+
+
+def build_leaders() -> dict:
+    players = defaultdict(list)
+    teams = defaultdict(list)
+    try:
+        for line in open(RAW / "leaders.pages.jsonl"):
+            r = json.loads(line)
+            if r.get("postseason"):
+                continue
+            # r["name"] is the STAT name; the entity name lives in the nested object
+            if r["scope"] == "player":
+                pl = r["player"]
+                entry = {"name": pl["full_name"], "value": r["value"],
+                         "pos": pl.get("position_code"), "pid": pl["id"]}
+                players[f"{r['season']}_{r['type']}"].append(entry)
+            else:
+                entry = {"name": r["team"]["full_name"], "abbr": r["team"].get("tricode"),
+                         "value": r["value"]}
+                teams[f"{r['season']}_{r['type']}"].append(entry)
+    except FileNotFoundError:
+        pass
+    for d in (players, teams):
+        for k in d:
+            d[k] = sorted(d[k], key=lambda x: -x["value"])[:50]
+    return {"player": players, "team": teams}
+
+
+def build_odds() -> dict:
+    """§5 odds calibration — one observation PER GAME (vendor-averaged implied
+    probabilities), not per vendor row: vendors on the same game are correlated
+    and inflating n with them is fake precision (the §5 first-run bug)."""
+    tg = pd.read_parquet(MART / "mart" / "team_game.parquet")
+    res = tg[(tg["is_home"]) & (tg["season"].isin((2025, 2026))) & (~tg["postseason"])]
+    res_map = {int(r["id"]): bool(r["gf"] > r["ga"]) for _, r in res.iterrows()}
+
+    def p(ml):
+        return abs(ml) / (abs(ml) + 100) if ml < 0 else 100 / (ml + 100)
+
+    games = defaultdict(list)
+    seasons_of = {}
+    vendors = defaultdict(int)
+    for season in (2025, 2026):
+        for f in sorted(RAW.glob(f"odds_opening_{season}_b*.pages.jsonl")):
+            for line in open(f):
+                r = json.loads(line)
+                vendors[r.get("vendor") or "?"] += 1
+                hl, al = r.get("moneyline_home_odds"), r.get("moneyline_away_odds")
+                if hl is None or al is None:
+                    continue
+                games[r["game_id"]].append((int(hl), int(al)))
+                seasons_of[r["game_id"]] = season
+
+    buckets = {"0.50-0.55": [], "0.55-0.60": [], "0.60-0.65": [],
+               "0.65-0.70": [], "0.70-1.00": []}
+    by_season = defaultdict(lambda: [0, 0])
+    matched = 0
+    for gid, lines in games.items():
+        if int(gid) not in res_map:
+            continue
+        matched += 1
+        phome = sum(p(hl) / (p(hl) + p(al)) for hl, al in lines) / len(lines)
+        pfav = max(phome, 1 - phome)
+        fav_won = (res_map[int(gid)] == (phome >= 0.5))
+        b = ("0.50-0.55" if pfav <= 0.55 else "0.55-0.60" if pfav <= 0.60
+             else "0.60-0.65" if pfav <= 0.65 else "0.65-0.70" if pfav <= 0.70
+             else "0.70-1.00")
+        buckets[b].append(fav_won)
+        ssn = seasons_of[gid]
+        by_season[ssn][0] += 1
+        by_season[ssn][1] += fav_won
+
+    calib, rates = [], []
+    for b, wins in buckets.items():
+        if wins:
+            r = round(100 * sum(wins) / len(wins), 1)
+            calib.append({"bucket": b, "n": len(wins), "fav_win_pct": r,
+                          "small_n": len(wins) < 30})
+            rates.append(r)
+    monotonic = all(rates[i] <= rates[i + 1] for i in range(len(rates) - 1)) and len(rates) >= 2
+    spread = rates[-1] - rates[0] if len(rates) >= 2 else 0
+    big = bool(calib) and all(c["n"] >= 30 for c in calib)
+    ok = monotonic and spread >= 5 and big
+    all_fav = [w for wins in buckets.values() for w in wins]
+    totals = []
+    for season in (2025, 2026):
+        for f in sorted(RAW.glob(f"odds_opening_{season}_b*.pages.jsonl")):
+            for line in open(f):
+                r = json.loads(line)
+                if r.get("total_value"):
+                    try:
+                        totals.append(float(r["total_value"]))
+                    except ValueError:
+                        pass
+    return {
+        "seasons": "2025-2026",
+        "coverage": {"games_with_odds": len(games), "games_scored": matched,
+                     "coverage_pct": round(100 * len(games) / 2700, 1),
+                     "vendors": dict(sorted(vendors.items(), key=lambda kv: -kv[1])[:6]),
+                     "avg_total": round(sum(totals) / len(totals), 2) if totals else None},
+        "favorite_overall": {"n": len(all_fav),
+                             "win_pct": round(100 * sum(all_fav) / len(all_fav), 1) if all_fav else None},
+        "by_season": {str(k): {"n": v[0], "fav_win_pct": round(100 * v[1] / v[0], 1)}
+                      for k, v in sorted(by_season.items())},
+        "calibration": calib,
+        "validation": {
+            "gate": "§5 calibration: monotonic + spread>=5pts + n>=30/bucket",
+            "verdict": "PASS" if ok else "FAIL",
+            "measured": f"rates={rates} spread={spread:.1f} monotonic={monotonic}",
+            "note": "FAIL = gate (c) unsatisfiable: BDL opening-odds coverage is "
+                    "~4% of games (66 scored). Monotonicity and spread PASS; "
+                    "deferred until coverage grows. Per-game deduped method.",
+        },
+    }
+
+
+if __name__ == "__main__":
+    tm = teams_map()
+    ctx = standings_ctx()
+    docs = {
+        "stats.json": build_stats(tm, ctx),
+        "leaders.json": build_leaders(),
+        "odds.json": build_odds(),
+    }
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, doc in docs.items():
+        (OUT / name).write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"baked: {', '.join(docs)} -> {OUT}")
+    print("§5 verdict:", docs["odds.json"]["validation"])
