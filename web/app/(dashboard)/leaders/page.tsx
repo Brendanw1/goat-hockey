@@ -70,29 +70,36 @@ export default async function LeadersPage({
 
       {scope === "player" ? (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {entries.map((e, i) => (
-            <div key={`${e.pid}-${i}`}
-              className="tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2 flex items-center gap-3">
-              <span className={`tabular text-sm w-6 text-right ${i === 0 ? "text-lamp font-bold" : i < 3 ? "text-elite" : "text-text-dim"}`}>
-                {i + 1}
-              </span>
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm truncate">{e.name}</span>
-                <span className="text-[10px] text-text-dim uppercase flex items-center gap-1">
-                  {e.pos && <span>{e.pos}</span>}
-                  {e.team && (
-                    <span className="inline-flex items-center gap-1">
-                      <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold"
-                        style={{ background: `${clubColor(e.team)}30`, color: clubColor(e.team) }}>
-                        {e.team}
-                      </span>
-                    </span>
-                  )}
+          {entries.map((e, i) => {
+            const inner = (
+              <>
+                <span className={`tabular text-sm w-6 text-right ${i === 0 ? "text-lamp font-bold" : i < 3 ? "text-elite" : "text-text-dim"}`}>
+                  {i + 1}
                 </span>
-              </span>
-              <span className="tabular text-lg font-bold text-ice">{fmt(e.value)}</span>
-            </div>
-          ))}
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm truncate">{e.name}</span>
+                  <span className="text-[10px] text-text-dim uppercase flex items-center gap-1">
+                    {e.pos && <span>{e.pos}</span>}
+                    {e.team && (
+                      <span className="inline-flex items-center gap-1">
+                        <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold"
+                          style={{ background: `${clubColor(e.team)}30`, color: clubColor(e.team) }}>
+                          {e.team}
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <span className="tabular text-lg font-bold text-ice">{fmt(e.value)}</span>
+              </>
+            );
+            const cls = "tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2 flex items-center gap-3 hover:border-ice transition-colors";
+            return e.pid ? (
+              <Link key={`${e.pid}-${i}`} href={`/players/${e.pid}`} className={cls}>{inner}</Link>
+            ) : (
+              <div key={`${e.pid}-${i}`} className={cls}>{inner}</div>
+            );
+          })}
         </div>
       ) : (
         <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle max-w-xl">

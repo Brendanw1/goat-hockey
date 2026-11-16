@@ -120,7 +120,7 @@ def main() -> None:
                 "ty": TYPE_MAP[tk], "st": d.get("shotType"),
                 "x": round(nx, 1), "y": round(ny, 1),
                 "d": round(dist, 1), "a": round(angle, 1),
-                "fl": sign < 0,
+                "fl": sign < 0, "tm": e.get("timeInPeriod"),
             })
         games_doc[-1]["pct_flipped"] = round(100 * sum(1 for s in shots if s["g"] == gid and s["fl"])
                                              / max(1, sum(1 for s in shots if s["g"] == gid)), 1)

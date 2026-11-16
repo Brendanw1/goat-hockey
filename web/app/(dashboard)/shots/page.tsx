@@ -99,7 +99,7 @@ export default async function ShotsPage({
         )}
       </div>
 
-      {game && <ShotMap shots={gameShots} teamFilter={teamFilter} typeFilter={typeFilter} />}
+      {game && <ShotMap shots={gameShots} teamFilter={teamFilter} typeFilter={typeFilter} homeTeam={game.home} awayTeam={game.away} />}
     </div>
   );
 }

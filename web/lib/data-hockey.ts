@@ -108,3 +108,19 @@ export type ShotsDoc = {
   validation: Record<string, string>;
 };
 export const getShots = cache(async () => (await readDoc("shots.json")) as ShotsDoc);
+
+export type PlayerRow = {
+  pid: number | null; name: string; team: string | null;
+  pos: string | null; shoots: string | null; h: number | null; w: number | null;
+  birth: string | null; birthplace: string | null; age: number | null;
+  usage: { games: number; toi_min: number; toi_pg: number | null; shifts: number;
+           shift_pg: number | null; avg_shift_s: number; games_covered: number };
+  game_toi: Array<[number, number]>;
+  leaders: Record<string, { rank: number; value: number }>;
+  shots_pilot: number;
+};
+export type PlayersDoc = {
+  season: number; coverage: { games_pulled: number; note: string };
+  players: PlayerRow[];
+};
+export const getPlayers = cache(async () => (await readDoc("players.json")) as PlayersDoc);
