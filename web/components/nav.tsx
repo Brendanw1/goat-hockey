@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/stats", label: "Stats" },
   { href: "/leaders", label: "Leaders" },
   { href: "/odds", label: "Odds" },
+  { href: "/lines", label: "Lines" },
   { href: "/teams", label: "Teams" },
   { href: "/methods", label: "Methods" },
 ];

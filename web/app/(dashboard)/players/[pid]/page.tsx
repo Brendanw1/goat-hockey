@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShotMap } from "@/components/ShotMap";
-import { clubColor, getPlayers, getShots } from "@/lib/data-hockey";
+import { clubColor, getLinemates, getPlayers, getShots } from "@/lib/data-hockey";
 
 export const revalidate = 900;
 
@@ -10,9 +10,13 @@ const IN = (inches: number | null) =>
 
 export default async function PlayerPage({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = await params;
-  const [{ players }, { games, shots }] = await Promise.all([getPlayers(), getShots()]);
+  const [{ players }, { games, shots }, linemates] = await Promise.all([
+    getPlayers(), getShots(), getLinemates(),
+  ]);
   const p = players.find((x) => String(x.pid) === pid);
   if (!p) notFound();
+  const normKey = (p.name || "").toLowerCase().replace(/[.\-]/g, " ").replace(/[\u0300-\u036f]/g, "").split(/\s+/).join(" ").trim();
+  const lm = linemates.players[normKey];
 
   const myShots = shots.filter((s) => s.pid === Number(pid));
   const leaderCats = Object.entries(p.leaders ?? {})
@@ -95,6 +99,50 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
           </div>
         </section>
       )}
+
+      {/* linemates + period usage */}
+      <div className="grid lg:grid-cols-2 gap-6">
+        {lm && lm.linemates.length > 0 && (
+          <section>
+            <h2 className="font-display text-xl mb-1">
+              Top linemates <Link href="/lines" className="text-xs text-ice hover:underline font-sans">line combos →</Link>
+            </h2>
+            <p className="text-xs text-text-dim mb-2">Shared on-ice time, {linemates.season.split("(")[0].trim()}.</p>
+            <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle">
+              {lm.linemates.map((m) => {
+                const max = lm.linemates[0].toi_min;
+                return (
+                  <div key={m.name} className="px-3 py-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span>{m.name.replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+                      <span className="tabular text-ice font-bold">{m.toi_min.toLocaleString()} min</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${(m.toi_min / max) * 100}%`, background: "var(--color-ice)", opacity: 0.75 }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        {lm && Object.keys(lm.toi_by_period).length > 0 && (
+          <section>
+            <h2 className="font-display text-xl mb-1">TOI by period</h2>
+            <p className="text-xs text-text-dim mb-2">Full season + playoffs, minutes.</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {Object.entries(lm.toi_by_period).map(([k, v]) => (
+                <div key={k} className="scanlines tile-edge rounded border border-border-subtle bg-surface-2 p-2.5 text-center">
+                  <div className="tabular text-xl font-bold text-ice">{v}</div>
+                  <div className="text-[9px] text-text-dim uppercase tracking-widest mt-0.5">
+                    {k === "p1" ? "1st" : k === "p2" ? "2nd" : k === "p3" ? "3rd" : k === "p4" ? "OT" : k.toUpperCase()}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
 
       {/* personal shot map */}
       {myShots.length > 0 && (

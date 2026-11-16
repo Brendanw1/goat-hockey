@@ -325,3 +325,35 @@ surface (145,711 shots, 1,260 games) is validated; full-season shot maps
 are live. 2,093 events (>105 ft) dropped as feed perspective quirks —
 present in the RAW league feed itself (same events seen in our own
 NHL-direct probe), ~1.4%, symmetric, logged.
+
+## §9 — PRE-REGISTERED (2026-11-16, before any model run): RAPM v1
+
+**Data window.** 2025-26 complete season (regular; playoffs held out for
+validation). Events: all 148,418 shot attempts (Shot/Goal/Missed/Blocked)
+from the verified fastRhockey file. On-ice identification: shiftcharts
+interval membership (shifts mart) — the lineups data BDL cannot provide.
+**IMPORTANT — two id spaces**: shiftcharts playerIds are NHL ids; our
+leader/registry ids are BDL ids. RAPM works entirely in NHL-id space;
+presentation joins by name only.
+
+**Model.** Ridge regression (RAPM): per shot attempt, response = goal
+indicator (binary logistic form is the modern standard — DECISION: fit
+TWO models, (i) ridge on shot-differential ±1 response per attempt like
+classic RAPM, (ii) logistic xG-style; compare; report both, judge (i) on
+its own terms). Features: one-hot player-season (skaters present on ice),
+strength-state dummies (EV/PP/SH from strength_code), score-state dummies
+(leading/tied/trailing via running score), period dummies. Penalty
+λ selected by 5-fold CV over a log grid.
+
+**Gates.**
+(a) Stability: player coefficients' split-half correlation (random two
+halves of the season) ≥ 0.75 for players with ≥ 200 events.
+(b) Predictive: held-out-game shot-share (CF%-style) predictions
+correlate with actual next-10-games shot share ≥ 0.5.
+(c) Sanity: known-elite two-way players (e.g., top pair D per the
+eyeball list in the ledger discussion) land top-quartile EVD; Skylar-tier
+bottom feeders bottom-quartile. Named check: McDavid EVO top-3 F.
+**Failure = investigate; bands set from hockeyRAPM literature priors.**
+
+**Outputs.** player_rapm.parquet (defense-adjusted offensive/defensive
+rates per 60), a /rapm surface + player-page RAPM chips when gates pass.

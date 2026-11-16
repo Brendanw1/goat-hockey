@@ -139,3 +139,17 @@ export const getGameShots = cache(async (gid: string) => {
   const doc = await readDoc(`shots/game_${gid}.json`) as { shots: ShotRow[] };
   return doc.shots;
 });
+
+
+export type LinePair = { a: string; b: string; toi_min: number };
+export type LinematePlayer = {
+  pid: number | null; team: string;
+  toi_by_period: Record<string, number>;
+  linemates: Array<{ name: string; toi_min: number }>;
+};
+export type LinematesDoc = {
+  season: string; method: string;
+  teams: Record<string, LinePair[]>;
+  players: Record<string, LinematePlayer>;
+};
+export const getLinemates = cache(async () => (await readDoc("linemates.json")) as LinematesDoc);
