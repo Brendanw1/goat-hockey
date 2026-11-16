@@ -67,6 +67,9 @@ def get(url: str, attempts: int = 3) -> dict:
             with urllib.request.urlopen(req, timeout=30) as r:
                 return json.loads(r.read())
         except Exception as e:  # noqa: BLE001 — log and back off, league API has no doc'd codes
+            code = getattr(e, "code", None)
+            if code in (400, 401, 403, 404):   # terminal 4xx — no retry
+                raise
             if i == attempts - 1:
                 raise
             print(f"  retry {url.split('/v1')[-1][:60]}: {e}", flush=True)
