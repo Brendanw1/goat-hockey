@@ -121,6 +121,9 @@ export type PlayerRow = {
   impact?: { cf: number; ca: number; cf_pct: number | null; gf: number; ga: number;
              gf_pct: number | null; xgf: number; xca: number; xg_share: number | null;
              on_toi_min: number };
+  edge?: Record<string, { speed_max_mph: number | null; speed_pct: number | null;
+             speed_game: string | null; bursts_20plus: number | null; bursts_pct: number | null;
+             distance_mi: number | null; distance_pct: number | null; top_shot_mph: number | null }>;
 };
 export type PlayersDoc = {
   season: number; coverage: { games_pulled: number; note: string };

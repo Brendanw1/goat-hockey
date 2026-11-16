@@ -118,6 +118,42 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
         </section>
       )}
 
+      {/* skating speed (NHL EDGE) */}
+      {p.edge && Object.keys(p.edge).length > 0 && (
+        <section>
+          <h2 className="font-display text-xl mb-1">Skating speed <span className="text-[10px] text-text-dim font-sans uppercase tracking-widest">NHL EDGE</span></h2>
+          <p className="text-xs text-text-dim mb-2">League-tracked skating metrics; percentiles vs all NHL skaters.</p>
+          {(() => {
+            const seasons = Object.keys(p.edge).sort().reverse();
+            const season = seasons[0];
+            const e = p.edge[season];
+            if (!e) return null;
+            return (
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <Tile label="Top speed" value={e.speed_max_mph ? `${e.speed_max_mph.toFixed(1)} mph` : "—"}
+                    tone={e.speed_pct != null && e.speed_pct >= 0.9 ? "elite" : undefined} />
+                  <Tile label="Speed pct" value={e.speed_pct != null ? `${Math.round(e.speed_pct * 100)}th` : "—"} />
+                  <Tile label="Bursts 20+ mph" value={e.bursts_20plus != null ? String(e.bursts_20plus) : "—"}
+                    tone={e.bursts_pct != null && e.bursts_pct >= 0.9 ? "elite" : undefined} />
+                  <Tile label="Distance" value={e.distance_mi ? `${Math.round(e.distance_mi)} mi` : "—"} />
+                  <Tile label="Top shot" value={e.top_shot_mph ? `${e.top_shot_mph.toFixed(1)} mph` : "—"} />
+                </div>
+                {e.speed_game && (
+                  <p className="text-[10px] text-text-dim">
+                    {season}-{String(Number(season) + 1).slice(2)} · top speed recorded {e.speed_game}
+                    {e.distance_pct != null ? ` · distance ${Math.round(e.distance_pct * 100)}th percentile` : ""}
+                  </p>
+                )}
+                {seasons.length > 1 && (
+                  <p className="text-[10px] text-text-dim">Also available: {seasons.slice(1).join(", ")}</p>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+      )}
+
       {/* linemates + period usage */}
       <div className="grid lg:grid-cols-2 gap-6">
         {lm && lm.linemates.length > 0 && (

@@ -42,4 +42,5 @@ Working ledger for sessions on this repo (goat-hoops culture).
   "Skating speed" tile group (elite color at percentile ≥ .90); 4) npm
   build + restart + verify + commit. All data lands in
   raw_nhl/edge_skater_detail.pages.jsonl (keyed nhl_pid + season).
+- **2026-11-16 (build 18)** — EDGE integration: build_players `edge` block (speed_max + percentile + source-game overlay, bursts_20plus, distance, top_shot), player-page Skating-speed tile group (elite color at ≥90th pct) — verified live (Pettersson 22.9mph/82nd/112 bursts/92.8 shot). edge_bake_when_done.sh armed: waits for pull exit → full rebuild → verify → auto-commit. Zst reading fixed in zst_lines (suffix handling).
 

@@ -233,6 +233,38 @@ def main() -> None:
     impact_by_norm = {}
     for nhl_pid, nm in nhl_name_by_id.items():
         impact_by_norm[norm_name(nm)] = nhl_pid
+
+    # EDGE skating data (league api-web edge/skater-detail, pulled per NHL pid
+    # per season). Rows: {nhl_pid, season: "20242025", skatingSpeed: {...},
+    # burstsOver20, totalDistanceSkated, topShotSpeed}. Keyed for the player
+    # page by norm name (same join pattern as impact).
+    edge_by_norm = defaultdict(dict)
+    edge_path = RAW / "edge_skater_detail.pages.jsonl"
+    if edge_path.exists():
+        for line in open(edge_path):
+            r = json.loads(line)
+            nm = nhl_name_by_id.get(r.get("nhl_pid"))
+            if not nm:
+                continue
+            key = norm_name(nm)
+            ss = r.get("skatingSpeed") or {}
+            sm = ss.get("speedMax") or {}
+            bo = (ss.get("burstsOver20") or {})
+            td = r.get("totalDistanceSkated") or {}
+            ts = r.get("topShotSpeed") or {}
+            ov = sm.get("overlay") or {}
+            edge_by_norm[key][r.get("season")] = {
+                "speed_max_mph": sm.get("imperial"),
+                "speed_pct": sm.get("percentile"),
+                "speed_game": (f"{(ov.get('awayTeam') or {}).get('abbrev')} @ "
+                               f"{(ov.get('homeTeam') or {}).get('abbrev')} "
+                               f"{ov.get('gameDate', '')[:10]}" if ov else None),
+                "bursts_20plus": bo.get("value"),
+                "bursts_pct": bo.get("percentile"),
+                "distance_mi": td.get("imperial"),
+                "distance_pct": td.get("percentile"),
+                "top_shot_mph": ts.get("imperial"),
+            }
     for p in players:
         nhl_pid = impact_by_norm.get(norm_name(p["name"] or ""))
         if nhl_pid is None or nhl_pid not in counts.index:
@@ -255,6 +287,8 @@ def main() -> None:
             "xg_share": round(100 * x_f / (x_f + x_a), 1) if x_f + x_a else None,
             "on_toi_min": round(toi / 60),
         }
+        if key in edge_by_norm:
+            p["edge"] = edge_by_norm[key]
 
     doc = {
         "season": 2025,
