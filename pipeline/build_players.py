@@ -11,6 +11,7 @@ pilot shots doc (5 games — grows with the plays backfill).
 """
 
 import json
+import pandas as pd
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
@@ -166,6 +167,73 @@ def main() -> None:
             "leaders": {}, "shots_pilot": 0,
         })
     players.sort(key=lambda p: -(p["usage"]["toi_min"] or 0))
+
+    # on-ice impact descriptives from the verified external pbp (pure
+    # counting, no model): CF/CA/GF/GA per player while on ice, external-xG
+    # share where present. Block semantics: event_team_abbr = blocker.
+    import pyarrow.parquet as pq
+    pbp = pq.read_table(ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl" / "play_by_play_2026.parquet").to_pandas()
+    ATT = ("Shot", "Goal", "Missed Shot", "Blocked Shot")
+    ev = pbp[pbp["event"].isin(ATT)]
+    nhl_name_by_id = {}
+    sub = pbp[["event_player_1_id", "event_player_1_name"]].dropna()
+    for pid, nm in zip(sub["event_player_1_id"].astype(int), sub["event_player_1_name"]):
+        nhl_name_by_id[pid] = nm
+    cf = defaultdict(int); ca = defaultdict(int); gf = defaultdict(int)
+    ga = defaultdict(int); xgf = defaultdict(float); xca = defaultdict(float)
+    on_toi = defaultdict(int)
+    for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
+        pass  # toi already in game_toi? — on-ice TOI per NHL id built below
+    nhl_toi = defaultdict(int)
+    for line in open(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
+        r = json.loads(line)
+        if r.get("typeCode") != 517 or r.get("period") == 5:
+            continue
+        mm, ss = (r.get("duration") or "0:0").split(":")
+        nhl_toi[r.get("playerId")] += int(mm) * 60 + int(ss)
+    for _, r in ev.iterrows():
+        shot_team = r["event_team_abbr"]
+        shooting_home = shot_team == r["home_abbr"]
+        xg = r["xg"] if pd.notna(r["xg"]) else None
+        goal = r["event"] == "Goal"
+        for slots, side_is_home in ((("home_on_1_id", "home_on_2_id", "home_on_3_id", "home_on_4_id", "home_on_5_id", "home_on_6_id", "home_on_7_id"), True),
+                                    (("away_on_1_id", "away_on_2_id", "away_on_3_id", "away_on_4_id", "away_on_5_id", "away_on_6_id", "away_on_7_id"), False)):
+            for sc in slots:
+                pid = r[sc]
+                if pd.isna(pid):
+                    continue
+                pid = int(pid)
+                is_shooting = side_is_home == shooting_home
+                if is_shooting:
+                    cf[pid] += 1; xgf[pid] += xg or 0
+                    if goal: gf[pid] += 1
+                else:
+                    ca[pid] += 1; xca[pid] += xg or 0
+                    if goal: ga[pid] += 1
+    impact_by_norm = {}
+    for nhl_pid in cf:
+        nm = nhl_name_by_id.get(nhl_pid)
+        if nm:
+            impact_by_norm[norm_name(nm)] = nhl_pid
+    for p in players:
+        nhl_pid = impact_by_norm.get(norm_name(p["name"] or ""))
+        if nhl_pid is None:
+            continue
+        toi = nhl_toi.get(nhl_pid, 0)
+        if toi < 1200:   # ≥ 20 on-ice minutes
+            continue
+        c, a = cf[nhl_pid], ca[nhl_pid]
+        g_f, g_a = gf[nhl_pid], ga[nhl_pid]
+        x_f, x_a = xgf[nhl_pid], xca[nhl_pid]
+        p["impact"] = {
+            "cf": c, "ca": a,
+            "cf_pct": round(100 * c / (c + a), 1) if c + a else None,
+            "gf": g_f, "ga": g_a,
+            "gf_pct": round(100 * g_f / (g_f + g_a), 1) if g_f + g_a else None,
+            "xgf": round(x_f, 1), "xca": round(x_a, 1),
+            "xg_share": round(100 * x_f / (x_f + x_a), 1) if x_f + x_a else None,
+            "on_toi_min": round(toi / 60),
+        }
 
     doc = {
         "season": 2025,

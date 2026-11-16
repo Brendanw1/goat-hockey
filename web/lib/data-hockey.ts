@@ -118,6 +118,9 @@ export type PlayerRow = {
   game_toi: Array<[number, number]>;
   leaders: Record<string, { rank: number; value: number }>;
   shots_pilot: number;
+  impact?: { cf: number; ca: number; cf_pct: number | null; gf: number; ga: number;
+             gf_pct: number | null; xgf: number; xca: number; xg_share: number | null;
+             on_toi_min: number };
 };
 export type PlayersDoc = {
   season: number; coverage: { games_pulled: number; note: string };
@@ -153,3 +156,18 @@ export type LinematesDoc = {
   players: Record<string, LinematePlayer>;
 };
 export const getLinemates = cache(async () => (await readDoc("linemates.json")) as LinematesDoc);
+
+
+export type RapmPlayer = {
+  nhl_pid: number; name: string; pos: string | null;
+  coef: number; per60: number | null; events: number; toi_min: number;
+};
+export type RapmDoc = {
+  season: string;
+  model: { lambda: number; attempts: number; skaters: number; response: string };
+  gates: { stability: { r: number; pass: boolean };
+           predictive: { r: number; pass: boolean };
+           sanity_mcdavid_rank: number | null; pass: boolean };
+  players: RapmPlayer[];
+};
+export const getRapm = cache(async () => (await readDoc("rapm.json")) as RapmDoc);

@@ -100,6 +100,24 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
         </section>
       )}
 
+      {/* on-ice impact descriptives */}
+      {p.impact && (
+        <section>
+          <h2 className="font-display text-xl mb-1">On-ice impact</h2>
+          <p className="text-xs text-text-dim mb-2">
+            Counting stats while on ice, 2025-26 (verified pbp). {p.impact.on_toi_min < 300 ? "⚠ small sample — treat as descriptive only." : ""}
+          </p>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <Tile label="CF%" value={p.impact.cf_pct ? `${p.impact.cf_pct}%` : "—"} tone={p.impact.cf_pct && p.impact.cf_pct > 50 ? "pos" : "neg"} />
+            <Tile label="GF%" value={p.impact.gf_pct ? `${p.impact.gf_pct}%` : "—"} tone={p.impact.gf_pct && p.impact.gf_pct > 50 ? "pos" : "neg"} />
+            <Tile label="xG share" value={p.impact.xg_share ? `${p.impact.xg_share}%` : "—"} />
+            <Tile label="CF" value={String(p.impact.cf)} />
+            <Tile label="CA" value={String(p.impact.ca)} />
+            <Tile label="On-ice TOI" value={`${p.impact.on_toi_min}m`} />
+          </div>
+        </section>
+      )}
+
       {/* linemates + period usage */}
       <div className="grid lg:grid-cols-2 gap-6">
         {lm && lm.linemates.length > 0 && (
@@ -159,10 +177,14 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
   );
 }
 
-function Tile({ label, value, tone }: { label: string; value: string; tone?: "elite" }) {
+function Tile({ label, value, tone }: { label: string; value: string; tone?: "pos" | "neg" | "elite" }) {
+  const color = tone === "pos" ? "var(--color-pos)"
+    : tone === "neg" ? "var(--color-neg)"
+    : tone === "elite" ? "var(--color-elite)"
+    : "var(--color-text-primary)";
   return (
     <div className="scanlines tile-edge rounded border border-border-subtle bg-surface-2 p-2.5 text-center">
-      <div className="tabular text-xl font-bold" style={{ color: tone === "elite" ? "var(--color-elite)" : "var(--color-text-primary)" }}>
+      <div className="tabular text-xl font-bold" style={{ color }}>
         {value}
       </div>
       <div className="text-[9px] text-text-dim uppercase tracking-widest mt-0.5">{label}</div>

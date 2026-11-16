@@ -357,3 +357,42 @@ bottom feeders bottom-quartile. Named check: McDavid EVO top-3 F.
 
 **Outputs.** player_rapm.parquet (defense-adjusted offensive/defensive
 rates per 60), a /rapm surface + player-page RAPM chips when gates pass.
+
+## §9 v1 VERDICT (2026-11-16): FAIL — all three gates. §9 v2 correction declared:
+
+**v1 diagnosis**: single-season pooling is noise-dominated (893 skaters ×
+~150 attempts median; classic literature pools multiple seasons — EH uses
+5+). Raw shot-differential also blends offensive and defensive rep (McDavid
+#18 F — known single-season behavior). The gates caught a real modeling
+deficiency, exactly as designed.
+
+**v2 changes (declared before re-running)**:
+1. Pool TWO seasons: 2024-25 (fastRhockey _2025 file) + 2025-26 (_2026),
+   player×season terms (separate coefficients per season — the EH
+   convention), ~2.2M attempts.
+2. Stability gate: split-half across BOTH seasons pooled (games even/odd),
+   ≥ 0.75 for skaters ≥ 400 attempts.
+3. Predictive gate becomes the natural year-over-year test: fit 2024-25 →
+   predict 2025-26 on-ice attempt share; r ≥ 0.5 for skaters ≥ 300 attempts
+   in each season. (This is the published year-over-year on-ice correlation
+   band ~0.5–0.7 — band set from literature, noted that the FAIL prompted
+   the re-design.)
+4. Sanity gate unchanged: McDavid top-3 forward offensive coefficient.
+If v2 fails, report FAIL and iterate next session — no gate widening.
+
+**§9 v2 VERDICT (2026-11-16): FAIL — recording and stopping for tonight.**
+(a) split-half stability 0.568 (< 0.75); (b) year-over-year predictive
+gate r = −1.0 over 2 players — the gate IMPLEMENTATION has sign/aggregation
+bugs (pred_yoy multiplied a full-model prediction by a per-column
+coefficient; act/pred keyed to paired columns that the zeroing emptied);
+(c) McDavid #17 F again. Diagnosis: (b) needs a clean redesign — two
+separate season fits, prediction = apply 2024-25 coefficients to 2025-26
+on-ice presence (no zeroed-column hack); (a) suggests shot-differential
+RAPM needs either more seasons (EH pools 5+) or response weighting.
+McDavid's persistent low rank is consistent with the literature on raw
+shot-diff RAPM underweighting playmaking-driven value — the sanity gate
+may itself need re-design (xG-response or GAR-component framing) — but
+that re-design is NOT pre-registered tonight, so it waits.
+**Nothing ships**: /rapm page stays unwired; no nav link. rapm.json kept
+for the record only. Next session: fix (b) implementation first, then
+re-run v3 under the same thresholds; no widening.
