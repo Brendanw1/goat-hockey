@@ -16,3 +16,4 @@ Working ledger for sessions on this repo (goat-hoops culture).
   the KB (pause-point note) and a commit here.
 - Validation reference for any computed stat: Natural Stat Trick published
   numbers (Corsi/xG), Evolving-Hockey for GSAx/GAR sanity ranges.
+- **2026-11-15 (build 1)** — games mart built (`pipeline/build_games_mart.py`: games/team_game/team_season parquet, era-correct points). §1 standings gate **PASS** (32 teams × 10 cols exact vs API pull; one caught code bug: regulation-loss convention — see RESULTS-HOCKEY §1). Plays parser skeleton + fixture (`pipeline/plays_schema.py`): clock/sort/strength/Corsi-Fenwick extraction ready for the real pull (~Nov 20).
