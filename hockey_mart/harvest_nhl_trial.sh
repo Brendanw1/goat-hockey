@@ -20,6 +20,12 @@ while pgrep -f "nhl_pull.py" >/dev/null 2>&1; do sleep 60; done
   $PY nhl_pull.py --registry              || echo "FAILED registry $(date)"
   $PY nhl_pull.py --periods-all 2010 2026 || echo "FAILED periods-all $(date)"
   $PY nhl_pull.py --trial-snapshot        || echo "FAILED trial-snapshot $(date)"
+  # GATED FIRST (owner direction 2026-11-16: pull player period stats; the
+  # window closes 2026-11-22 while box/plays survive it). Newest seasons
+  # first — if the window closes mid-run, we lose old seasons, not recent.
+  for ss in 2026 2025 2024 2023 2022 2021 2020 2019 2018 2017 2016 2015 2014 2013 2012 2011 2010; do
+    $PY nhl_pull.py --player-periods $ss  || echo "FAILED player-periods $ss $(date)"
+  done
   $PY nhl_pull.py --box-all 2005 2026     || echo "FAILED box-all $(date)"
   $PY nhl_pull.py --plays-all 2010 2026   || echo "FAILED plays-all $(date)"
   $PY nhl_pull.py --props-opening 2025    || echo "FAILED props-2025 $(date)"

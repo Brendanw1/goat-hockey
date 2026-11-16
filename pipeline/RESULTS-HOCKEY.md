@@ -210,3 +210,27 @@ parsing (relative-path split bug was why season extraction crashed).
 season, 48 games × 26 teams = 624 — 8 games absent from the BDL spine,
 ~1%). Cross-checked internally: §1 already proved GF/GA exact vs API, so
 the era table inherits that validation.
+
+## OPS REVERSAL (2026-11-16, owner challenge): player_period_stats UN-rejected
+
+The owner challenged the §-table rejection ("I gave you the documentation").
+Re-examination found the rejection rested on two flaws:
+1. "Redundant with plays" was UNPROBED — plays attribution was only ever
+   verified for shot events (shooter/scorer/assists); faceoff/hit/giveaway/
+   takeaway player attribution in plays was never tested. The endpoint
+   probe showed per-player-per-period goals, assists, points, SOG, missed,
+   blocked attempts+blocks, faceoffs won/lost, Gv/Tk, hits, PIM, and
+   GOALIE saves/shots-against/GA — a superset of what plays can safely
+   reconstruct.
+2. It violated the repo's own gated-first rule: player_period_stats is
+   GOAT-gated (dies 2026-11-22) while box/plays are ungated and survive.
+   Ordering ungated pulls ahead of a gated one was backwards.
+
+**New order:** props tail → player_period_stats 2026→2010 (newest first —
+if the window closes mid-run we lose old seasons, not recent) → box 2005-26
+→ plays 2010-26. Density measured on first season; capacity ~50K requests
+to the window close covers all 17 seasons at the estimated ~2.2K/season.
+Cost stated plainly: §2 Corsi/xG slips to ~Dec 1. Nothing gated is lost.
+Two copies of the chain were briefly running (stacked relaunches) — killed
+to one; the one-puller rule now also guards against THIS failure mode.
+
