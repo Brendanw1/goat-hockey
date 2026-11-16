@@ -468,3 +468,86 @@ full fastRhockey archive — 17 seasons (2010-2026), ~1.5M EV xg-attempts —
 downloads running (historical parquets ~500MB). Extend λ grid to 10³
 scale. Thresholds unchanged. Pre-registration for v5 to be written fresh
 (covering the pooled-window design) before its run.
+
+## §10 — PRE-REGISTERED (2026-11-16, before any build): GOAT Hockey xG model v1
+
+**Objective.** Own, calibrated xG on our 17-season verified archive — the
+response for §9 v5 RAPM, the shot-map tooltips, and future GAR. Replaces
+the external fastRhockey/hockeyR xg (kept as an external reference).
+
+**Model-selection policy (the "data decides" mechanism).** A small
+pre-declared zoo, selected on VALIDATION (2024-25) only; the TEST set
+(2025-26) is touched exactly once, at the end: (M1) logistic regression
+with monotonic transforms (distance/angle splines) — interpretability
+baseline; (M2) LightGBM with shallow depth + early stopping — main
+candidate (tabular event data regime where GBMs are established best-in-
+class); (M3) logistic on binned features. No deep nets: they do not beat
+GBMs in this regime and cost interpretability. The winner is chosen by
+validation Brier + AUC; if within 0.005 Brier of each other, M1 wins
+(parsimony). "The data decides" = this zoo + temporal CV — never test-set
+selection, never a 50-model search (feature-engineering search
+overfits silently; families are pre-declared below).
+
+**Data split (TEMPORAL — the #1 pitfall in this domain).** Train:
+2010-2023 seasons; validation: 2024-25; test: 2025-26. Random K-fold
+across seasons is FORBIDDEN (autocorrelation, era leakage, team/arena
+effects inflate AUC ~0.05+). Playoffs excluded from train/val; the test
+season is regular-season-only for calibration claims.
+
+**Feature families (pre-declared; nothing else ships in v1):**
+distance + angle (§8-normalized coordinates, cross-checked vs x_fixed
+agreement), shot type, one-timer flag, rebound (same-team prior event ≤ 3s,
+pre-registered window), rush (zone transition ≤ 4s into shot), strength
+(EV/PP/SH via skater counts), score state (up/tied/down), period, empty
+net flag, season-era dummies, team rest (b2b flag). EXCLUDED by
+pre-registration: shooter identity (finishing is post-shot), goalie
+identity (xG = chance quality pre-save; goalie-adjusted xG is a separate
+future variant), fastRhockey xg as a feature (circularity).
+
+**Pitfalls → mitigations (each maps to a failure mode documented in the
+field):** temporal leakage → the split above; coordinate perspective
+errors → §8 normalization + per-season coordinate sanity (mean shot x by
+home/away must be symmetric within ±5 ft); rebound definition using
+future info → prior-event-only construction; selection bias (xG sees
+only shots taken — passing up bad shots is invisible) → documented
+interpretation limit, never sold as "total threat"; data drift across 17
+seasons (gear/rules/scoring environment) → era dummies + per-era
+calibration check; class imbalance → calibration metrics (Brier,
+reliability slope), never accuracy; empty-net regime change → EN flag
+feature (rows kept); blocked/missed rows → excluded (no xg exists;
+on-net-only definition, matches the RAPM response); spatial autocorr in
+CV → temporal split (above); order instability → §8 clock sort;
+distance/angle collinearity → M1 uses splines, GBM handles natively.
+
+**Gates (test set, touched once).**
+(a) Discrimination: test AUC ≥ 0.70 (published public-model band
+0.71-0.74; floor set just under — a miss means investigate, not ship).
+(b) Calibration: decile reliability slope in [0.9, 1.1] AND league-total
+xG vs actual goals within ±3% for the test season.
+(c) Era robustness: per-era (3 bands) calibration slopes within [0.85,
+1.15].
+(d) External reference: per-player season xG totals rank-correlate ≥ 0.90
+with MoneyPuck skaters.csv xG-for (same underlying shots; soft sanity).
+On any FAIL: investigate, iterate on validation only, re-touch test once.
+If still FAIL after one loop: record and ship nothing.
+
+**Ops.** lightgbm added to the KB venv; artifacts (model + feature list +
+hashes) stored under hockey_mart/models/xg_v1/; training reproducible
+from the archive via a single script. Owner decisions below default to
+the recommended values unless overridden before the run.
+
+**OWNER DECISIONS (hockey sense — confirm or override before the fresh-
+session run):**
+(OD1) Era window: all 17 seasons w/ era dummies (recommended) vs modern-
+only 2019+. Overriding changes the RAPM response distribution.
+(OD2) On-net-only target (recommended) vs all-attempts-with-0-imputation
+(MoneyPuck style; keeps blocked/missed in the RAPM response).
+(OD3) Goalie identity excluded (recommended) vs included (turns xG into
+goalie-adjusted chance quality; changes player-page semantics).
+(OD4) Rebound window 3s (recommended) vs 2s (MoneyPuck-style flurry
+handling differs; we borrow the ADJUSTMENT concept, not the window).
+(OD5) Playoffs excluded from train/val (recommended; reported separately).
+(OD6) Coordinates: §8-verified normalization as primary (recommended),
+x_fixed as cross-check only.
+(OD7) Season weighting: flat with era dummies (recommended) vs recency-
+weighted (shifts the model toward current scoring environment).
