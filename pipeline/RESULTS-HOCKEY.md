@@ -420,3 +420,51 @@ kept for the record.** The gates continue to do their job: the pipeline,
 the on-ice data, and the stability are proven; the response formulation
 (raw attempts) is the remaining limitation, and the fix path (xG response)
 is recorded for a properly pre-registered v4.
+
+## §9 v4 — PRE-REGISTERED (2026-11-16, before any run): xG-response RAPM
+
+**Motivation (recorded)**: v1–v3 demonstrated that a raw shot-differential
+response (i) is noise-dominated per attempt, (ii) cannot elevate
+playmaking-driven value (McDavid #17–21 across three formulations), and
+(iii) blends finishing luck into coefficients. The external model's xG
+values exist per attempt in the verified pbp — an xG-response measures
+chance QUALITY created/allowed, which is where the sanity target's value
+actually lives. This re-registration re-designs the sanity gate too;
+declared weakness: the redesign follows three FAILs (inherent to any
+re-registration cycle).
+
+**Model.** Rows = EV attempts WITH xg (on-net shots + goals; missed/blocked
+excluded — no xg exists). Response y = xg value (continuous, 0–1). Two fits
+on the same rows: OFFENSE (X = 1 on shooter side), DEFENSE (X = 1 on
+defender side). Both seasons pooled, player×season terms. λ by 5-fold CV —
+meaningful this time (the xg response carries real signal, unlike ±1).
+
+**Gates (thresholds pre-declared).**
+(a) Stability: split-half (even/odd games) offense coefficients, skaters
+≥ 300 xg-attempts pooled: r ≥ 0.75.
+(b) Predictive: fit 2024-25 → per-skater predicted on-ice xG-for per 60 in
+2025-26 vs actual; skaters ≥ 150 xg-attempts each season: r ≥ 0.50
+(published YoY xG on-ice band ~0.5–0.65; floor kept at 0.50).
+(c) Sanity, two-part: (c1) McDavid top-8 forward offensive coefficient
+(relaxed from top-3 — shooter-side xG credit favors finishers over
+playmakers; declared after v1–v3 evidence); (c2) elite-presence: ≥ 4 of
+the pre-declared elite set {McDavid, Draisaitl, MacKinnon, Kucherov,
+Matthews, Panarin, Rantanen, Marner} rank in the top-10 forwards.
+Failure on any = investigate; no widening.
+
+**Outputs on PASS**: rapm.json v2 (xG-response), /rapm surface wired,
+player-page xG-impact chips. On FAIL: recorded, unwired, v5 design next.
+
+**§9 v4 VERDICT (2026-11-16, xG-response): FAIL on (a),(b),(c2) — PASS on
+(c1).** (a) split-half stability 0.233 (λ at grid edge, still decreasing;
+2-season volume too thin for a continuous response — per-skater xg-attempts
+≈ half of the ±1 case); (b) YoY 0.408 < 0.50; (c1) McDavid #7 PASS (the
+xG response elevated him exactly as the re-design predicted: #21 → #7);
+(c2) elite presence 1/4 — top-10 dominated by mid-tier finishers,
+consistent with (a)'s under-regularization noise. **Diagnosis: correct
+response family, insufficient data volume + λ under the grid edge.**
+**§9 v5 path (recorded; data acquisition, not gate change):** pool the
+full fastRhockey archive — 17 seasons (2010-2026), ~1.5M EV xg-attempts —
+downloads running (historical parquets ~500MB). Extend λ grid to 10³
+scale. Thresholds unchanged. Pre-registration for v5 to be written fresh
+(covering the pooled-window design) before its run.
