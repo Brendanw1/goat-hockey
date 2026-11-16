@@ -45,8 +45,12 @@ def main() -> int:
     print(era[cols].round(3).to_string())
     print(f"\n§3(b): seasons out of band {lo}-{hi}: {list(bad.index)} | "
           f"pooled home win% = {pooled:.3f} (band {lo}-{hi})")
-    print(f"§3(b) verdict: {'PASS' if ok_b else 'FAIL'}")
-    return 0 if ok_b else 1
+    print(f"§3(b) verdict: {'PASS' if ok_b else 'FAIL'} (standing FAIL — superseded "
+          f"by §3d pooled home points share; not an operational failure)")
+    # exit code = artifact health (parquet written), NOT gate verdicts. The
+    # §3(b) FAIL is historical (ledger §3d supersedes) and must not fail the
+    # nightly refresh; gate re-judgment lives in the ledger.
+    return 0 if (MART / "era_season.parquet").exists() else 1
 
 
 if __name__ == "__main__":

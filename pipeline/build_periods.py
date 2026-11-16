@@ -17,12 +17,25 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
-SEASONS = range(2010, 2022)  # §4 window
+STATE = ROOT / "hockey_mart" / "nhl_state.db"
+
+
+def receipt_ok_seasons() -> list[int]:
+    """Seasons whose team_periods pull is receipt-ok (complete), 2010+.
+    Self-extends as the harvest chain lands them; §4's judged window stays
+    2010-2021 in the ledger, later seasons extend the descriptive bake."""
+    import sqlite3
+    con = sqlite3.connect(STATE)
+    keys = [r[0] for r in con.execute(
+        "SELECT key FROM receipts WHERE step='team_periods' AND status='ok'")]
+    con.close()
+    return sorted(int(k.split("_")[-1]) for k in keys if k.startswith("team_periods_"))
 
 
 def load() -> pd.DataFrame:
+    seasons = receipt_ok_seasons()
     rows = []
-    for season in SEASONS:
+    for season in seasons:
         f = RAW / f"team_periods_{season}.pages.jsonl"
         for line in open(f):
             r = json.loads(line)
@@ -38,6 +51,7 @@ def load() -> pd.DataFrame:
 
 
 def main() -> int:
+    seasons = receipt_ok_seasons()
     df = load()
     n_games = df["game_id"].nunique()
 
@@ -87,8 +101,9 @@ def main() -> int:
         season_rows.append(d)
     season_rows.sort(key=lambda x: x["season"])
 
+    win_label = f"{min(seasons)}-{max(seasons)}" if seasons else "none"
     doc = {
-        "window": {"seasons": "2010-2021", "games": int(n_games)},
+        "window": {"seasons": win_label, "games": int(n_games)},
         "league": {"p1_g": round(g1, 2), "p2_g": round(g2, 2), "p3_g": round(g3, 2),
                    "p1_s": round(s1, 1), "p2_s": round(s2, 1), "p3_s": round(s3, 1)},
         "teams": team_rows,
@@ -102,14 +117,17 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "periods.json").write_text(json.dumps(doc, separators=(",", ":")))
 
-    print(f"window: {len(SEASONS)} seasons, {n_games:,} games")
+    print(f"window: {min(seasons)}-{max(seasons)} ({len(seasons)} seasons), {n_games:,} games")
     print(f"team-goals/period: P1={g1:.2f} P2={g2:.2f} P3={g3:.2f}")
     print(f"team-SOG/period:   P1={s1:.1f} P2={s2:.1f} P3={s3:.1f}")
     print(f"lifts: P2-P1={g2-g1:+.2f} P3-P1={g3-g1:+.2f}")
     print(f"§4(a) goals monotonic + P1 band: {'PASS' if ok_a else 'FAIL'}")
     print(f"§4(b) SOG monotonic + P1 band:   {'PASS' if ok_b else 'FAIL'}")
     print(f"§4(c) P3 push > P2 lift:         {'PASS' if ok_c else 'FAIL'}")
-    return 0 if (ok_a and ok_b and ok_c) else 1
+    # exit code = artifact health (did the bake write), NOT gate verdicts —
+    # §4(b) is a standing REFUTED read and must not fail the nightly refresh.
+    # Gate re-judgment happens in the ledger (§4b rerun), not via exit codes.
+    return 0 if (OUT / "periods.json").exists() else 1
 
 
 if __name__ == "__main__":
