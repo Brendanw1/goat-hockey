@@ -34,4 +34,12 @@ Working ledger for sessions on this repo (goat-hoops culture).
 - **2026-11-16 (build 15)** — history rewritten to drop oversized raw jsonl from GitHub (filter-branch, force-push, solo private repo); raws stay local-only (rebuildable). NHL-direct plays pull COMPLETED: 1,389/1,394 games of 2025-26 pbp now banked in raw_nhl — our own archive, independent of fastRhockey. BDL chain resumed (props → player_period_stats → box).
 - **2026-11-16 (build 16)** — quality/ops pass: (1) CORRECTNESS FIX — player impact descriptives had blocks attributed to the blocker's team (26% of events); rebuilt with correct semantics (McDavid CF% 56.2→59.7). (2) Storage — completed raw jsonls compressed 577MB→27MB (zstd 18-22x, verified), raws deleted (rebuildable); zst_lines helper for the pipeline. (3) Code quality — impact loop vectorized (iterrows→concat+groupby); zst path-resolution lesson (suffix handling; the pipe-to-head masking of exceptions bit twice — never mask). (4) EDGE speed data CONFIRMED on the open league API (api-web/v1/edge/skater-detail: speedMax+percentile, bursts, distance, topShotSpeed) — puller added (--edge), 1,041 skaters × 2 seasons pulling (~50 min), bakes into player pages when done.
 - **2026-11-16 (build 17)** — process fix from owner challenge: the Zmalski reference (in-corpus since Oct 2025) was treated as a lookup doc, not inventoried. FULL endpoint sweep done: ~60 api-web endpoints incl. 20+ EDGE variants (speed/bursts/zone-time/shot-location/distance, per-skater + goalie + team + top-10 boards), draft picks/rankings. Zone-time-detail probed 404 (discontinued); draft/picks/now live (32 R1 picks). get() now treats 4xx terminal (no retry — EDGE pull 3x faster). EDGE skater-detail pull resumed with receipts. Corrections to 'no public API' claims recorded in KB.
+- **QUEUED (EDGE bake, run when `--edge` pull exits ~12:45)**: 1) extend
+  build_players.py to read edge_skater_detail.pages.jsonl (join by NHL pid
+  via the name-join pattern in the impact block) → players.json `edge`
+  block (speed_max_mph, speed_percentile, bursts_20plus, distance_mi,
+  top_shot_mph per season); 2) rerun build_players.py; 3) player page
+  "Skating speed" tile group (elite color at percentile ≥ .90); 4) npm
+  build + restart + verify + commit. All data lands in
+  raw_nhl/edge_skater_detail.pages.jsonl (keyed nhl_pid + season).
 
