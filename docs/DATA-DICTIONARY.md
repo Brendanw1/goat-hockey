@@ -1,0 +1,148 @@
+# GOAT Hockey — Data Dictionary
+
+The standard reference for every field we hold: meaning, type, source, and
+the semantic hazards proven by test. Rule: **any code touching a field
+treats it per this document**; changes go through here first, then code.
+
+Generated 2026-11-16 from live schema dumps (not memory). Maintained as
+fields are added. Companion: `pipeline/RESULTS-HOCKEY.md` (gates/verdicts).
+
+---
+
+## 0. Global conventions (read first)
+
+| Convention | Standard | Hazard notes |
+|---|---|---|
+| **Player IDs** | TWO spaces: `NHL id` (int, 847xxxx, in pbp/shiftcharts/EDGE) vs `BDL id` (int, small, in registry/leaders/box). Joins ONLY by normalized name (`nfd`-stripped, lower, no periods/dashes) | Never join ids across spaces |
+| **Team IDs** | NHL numeric (e.g. FLA=13) in league feeds; BDL numeric (FLA=17) in BDL; tricode (`FLA`) is the interchange key everywhere | Verify tricode set per source (UTA vs ARI era) |
+| **Coordinates** | NHL rink frame: feet from center ice, x ∈ [−100,100] (goal lines ±89), y ∈ [−42.5,42.5]. FIXED frame, NOT home-relative; teams swap ends per period | Direction = §8 votes (per game-period-team, O-zone x-sign modal). `x_fixed` in pbp is NOT attack-normalized. ~1.4% events >105 ft are feed perspective quirks — drop+log |
+| **Season labels** | `YYYY` = start year (`2025` = 2025-26). fastRhockey filenames are END year (`play_by_play_2026.parquet` = 2025-26; `season` column inside = "20252026") | One-off trap; checked in every loader |
+| **Clock** | `period_time` = mm:ss ELAPSED in period; OT is 5:00 clock; SO rounds are period 5 (excluded from all rate stats) | shiftcharts start/end are also period-elapsed |
+| **Strength** | EV/PP/SH. Derive from `home_skaters` vs `away_skaters` (equal = EV) | `strength_code` is SPARSE on fastRhockey parquets (~65K/758K rows in some seasons; pre-~2021 seasons lack it entirely) — never filter on it alone |
+| **Blocked shots** | RAW league feed: `eventOwnerTeamId` = SHOOTING team. fastRhockey parquet: `event_team_abbr` = BLOCKING team (distance-sanity proven 0/191 vs 191/191) | The one field that INVERTS between sources; both proofs in ledger §8 |
+| **zst policy** | Completed raw JSONLs compressed `.zst` (level 10, 18-22×), raw deleted (rebuildable from receipts). Readers use `zst_lines()` | raw `.pages.jsonl` never exceeds 100MB in git |
+
+---
+
+## 1. Source layer A — fastRhockey pbp parquets (`data/external/fastRhockey-nhl/`)
+
+17 seasons 2010–2026, ~9.7M rows total. One row per game event.
+Provenance: scraped from api-web.nhle.com (identical to our own pulls;
+event-count identity proven on every overlap game — ledger §2).
+
+**Key events** (`event`): `Goal, Shot, Missed Shot, Blocked Shot, Faceoff,
+Hit, Takeaway, Giveaway, Penalty, Stoppage, Change, Period Start/End,
+Game End, Delayed Penalty, SHOOTOUT_COMPLETE`. Shot attempts = first four.
+
+| Field | Type | Meaning / standard treatment |
+|---|---|---|
+| `game_id` | int | NHL game id: YYYYTGNNNN (chars 4-5: 01 pre, 02 reg, 03 playoffs) |
+| `season` / `season_type` | str | "20252026" / "R" (regular) |
+| `event`, `event_type` | str | Event vocabulary (above) / secondary code |
+| `event_idx` | int | Stable sort key within game (unlike raw feed `order`) |
+| `period`, `period_type` | int/str | 1-3 REG, 4+ OT, SO rounds = period 5 |
+| `period_time`, `period_seconds` | str/int | Elapsed in period (see conventions) |
+| `game_seconds` | int | Elapsed since game start (across periods) |
+| `x`, `y` | int | Rink-frame feet from center (see conventions; §8-normalize before use) |
+| `x_fixed`, `y_fixed` | int | Their "fixed" coords — NOT attack-normalized; cross-check only |
+| `shot_distance`, `shot_angle` | double | Computed in THEIR frame conventions — recompute after §8 normalization |
+| `secondary_type` | str | Shot kind: wrist/snap/slap/tip-in/backhand/deflected/wrap-around |
+| `reason` | str | Miss vocabulary: `wide-left/right, above-crossbar, high-and-wide-*, short, hit-left-post, hit-right-post, hit-crossbar, failed-bank-attempt` — frame-hits = the three `hit-*` |
+| `event_player_{1,2,3}_{id,name,type}` | int/str/str | NHL ids. Roles by event: p1=shooter/scorer/hitter/facoff-winner/penalty-committed; p2=goalie/assist/hittee/fo-loser/drawn-by; p3=second assist |
+| `event_team_abbr`, `event_team_type` | str | **See block hazard (§0)**; type = "home"/"away" |
+| `home/away_on_{1..7}_{id,name}` | int/str | On-ice skaters at event, NHL ids (skaters only — goalies never in slots; proven zero overlap) |
+| `home/away_goalie_{id,name}`, `*_goalie_in` | int/str/int | Goalie + in-net flag (0 = empty net side) |
+| `home/away_skaters` | int | Skater counts incl. goalie? NO — these are the strength counts (5/5 = EV). EV = counts equal |
+| `home/away_score` | int | Running score after event |
+| `empty_net`, `extra_attacker` | bool | EN flag; extra-attacker situation |
+| `strength`, `strength_code`, `strength_state` | str | EV/PP/SH — SPARSE, see hazard |
+| `xg` | double | External xG (fastRhockey/hockeyR model) on Shot/Goal rows (~98% coverage; null on miss/block). Attribution required when displayed |
+| `penalty_minutes`, `penalty_severity` | int/str | On Penalty events |
+| `description`, `pptReplayUrl` | str | Human text; replay URL |
+| `players_on/off`, `ids_on/off`, `num_on/off` | str/int | Line-change metadata (Change events) |
+
+## 2. Source layer B — BDL NHL v1 (`data/raw/`, trial window ends 2026-11-22)
+
+BDL ids (see §0). Receipts in `nhl_state.db` (steps: games, registry,
+team_periods, player_periods, lineups, odds_opening, odds_current,
+props_opening, leaders, player_injuries).
+
+| File pattern | Fields (type) | Notes |
+|---|---|---|
+| `games_{season}.pages.jsonl` | id int, season int (start yr), game_date str, start_time_utc str, home/away_team {id,full_name,tricode,...} obj, home/away_score int, home/away_sog int, game_state/status_state str (final/in_progress/...), period int, in_intermission bool, postseason bool, venue obj | Coverage 1988+; `period` at final = decisive period (3=reg, 4+=OT, 5=SO per our probes on modern; historical ties: >3 + equal score) |
+| `box_{season}` | per player-game: goals, assists, points, plus_minus, penalty_minutes, power_play_goals, shots_on_goal, faceoff_winning_pctg, time_on_ice (mm:ss str), blocked_shots, hits, shifts, giveaways, takeaways; goalie: saves, shots_against, save_pctg, goals_against, starter, decision; player/team nested objs | 2005+ |
+| `team_periods_{season}` | per team-period: goals, assists, shots_on_goal, missed_shots, blocked_shot_attempts, blocked_shots, faceoffs_won/lost, hits, giveaways, takeaways, penalty_minutes, period, period_type; team obj | 2010+, trial-gated ✓ secured |
+| `player_periods_{season}` | same fields per player-period + goalie saves/SA/GA | 2010+, trial-gated, pulling now |
+| `trial_lineups_{season}` | game_id, team_id, forwards/defense/goalies (obj lists), injured, scratched | Pre-game projected; trial-gated ✓ |
+| `odds_opening_{season}_b*` | moneyline_home/away_odds int (American), spread_* value+odds, total_value str + over/under odds, vendor str, opened_at | Sparse: BDL stores ~4% of games (74 games for 2 seasons). American odds → prob: |ML|/(|ML|+100) neg, 100/(ML+100) pos |
+| `odds_current_{date}` | same shape, current lines | Daily snapshot while trial open |
+| `props_opening_{season}` | prop_type (anytime_goal, points_1p-3p, shots_on_goal, saves...), line_value, over/under odds | Per game |
+| `leaders.pages.jsonl` | season, scope (player/team), type (stat key), name (STAT name — entity is in player/team obj!), value, postseason bool | Per-season tops; name-field trap proven |
+| `player_injuries.pages.jsonl` | player obj, injury_type, status/status_abbreviation, return_date, comment | Current-state snapshot, overwrite semantics |
+
+## 3. Source layer C — NHL direct (`data/raw_nhl/`, free league API)
+
+| File | Fields | Notes |
+|---|---|---|
+| `schedule_{season}` | nhl_id int, date str, away/home tricode | Our sweep, reg+playoffs only (type chars in id) |
+| `nhl_plays_{season}.jsonl.zst` | full api-web play objects: eventId, periodDescriptor{number,periodType}, timeInPeriod, situationCode "1551" (away-goalie-home-skaters…actually AHHSS form), homeTeamDefendingSide (NOT period-aware — never use), details{xCoord,yCoord,zoneCode O/N/D (owner-relative),shotType,scoringPlayerId,assist1/2PlayerId + running totals,goalieInNetId,eventOwnerTeamId (shooter for ALL events incl blocks — raw-feed convention),discreteClip/highlightClip ids}, scores | 1,389/1,394 games banked for 2025-26; 443K events |
+| `nhl_shiftcharts_{season}.jsonl.zst` | per shift: playerId, firstName/lastName, teamAbbrev/teamId, period, startTime/endTime/duration (mm:ss elapsed), shiftNumber, typeCode (517=shift, 505=goal marker), detailCode, eventDescription/Details | 1.06M rows, complete 2025-26+playoffs. THE on-ice source (RAPM unlock) |
+| `edge_skater_detail.pages.jsonl` | nhl_pid, season "20242025", skatingSpeed{speedMax{imperial,metric,percentile,leagueAvg,overlay{game context}}, burstsOver20{value,percentile,leagueAvg}}, totalDistanceSkated{imperial,percentile}, topShotSpeed{imperial,percentile} | Per skater-season; ~40% of skaters 404 (no report) |
+| `boxscores/{gid}.json` | api-web gamecenter boxscore: homeTeam/awayTeam{id,abbrev}, playerByGameStats{forwards/defense/goalies: [{playerId, name{default}, position, sweaterNumber, goals, assists, ...}]} | Cached per game; name.default is the join surface |
+
+## 4. Source layer D — MoneyPuck reference (`data/external/moneypuck/`)
+
+Season-summary CSVs (skaters/goalies/lines × 2025/2026 regular). Key
+fields: `situation` (ALL/5v5/...), `icetime` (seconds), `I_F_xGoals`
+(individual xG), `I_F_flurryAdjustedxGoals`, `onIce_xGoalsPercentage`,
+danger-band splits, `I_F_xGoalsFromxReboundsOfShots`. Per-shot download
+surface discontinued (2026-11-16). Use: external validation reference only.
+
+## 5. Mart layer (`data/mart/`)
+
+| Table | Fields beyond source | Notes |
+|---|---|---|
+| `shifts.parquet` | game_id, period, team, pid (NHL), name, norm_name, pos (registry join), start_s/end_s/dur_s (int) | typeCode 517 only; SO excluded; 20 bad-duration rows logged |
+| `games/team_game/team_season/era_season` | era-correct points (OTL pt from 1999, ties ≤2004, SO≠ROW), rest_days, is_b2b, games_last_7, rest_delta, streak | §1-validated (standings exact), §3 gates |
+
+## 6. Export layer (`data/export/web/*.json` — the app's only data surface)
+
+| Doc | Key fields | Producer |
+|---|---|---|
+| `meta.json` | asof, season, validation stamps | hockey_export.py |
+| `era.json` | per season: gp, gpg, home_win_pct, home_pts_share, ot/so/tie rates, label | build_era_analytics |
+| `periods.json` | window, league{p1-3_g/s}, teams[{p*_gd_pg}], seasons | build_periods (§4 verdicts baked) |
+| `stats.json` | teams[{record, pts_pct, splits home/away/b2b/rested/last10, streak, periods}] | build_stats |
+| `leaders.json` | player/team {season_type: [{name (entity), pid, pos, team, value}]} | build_stats |
+| `odds.json` | coverage, favorite_overall, by_season, calibration[{bucket,n,fav_win_pct,small_n}] | build_stats (§5 verdict in-doc) |
+| `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,pid,ty,st,x,y (§8-normalized),d,a,tm,xg?,str?,en?}] | build_shots_full |
+| `players.json` | bio + usage{games,toi_min,toi_pg,shifts,...} + impact{cf,ca,cf_pct,gf,ga,xg_share} (corrected block attr.) + edge{speed_max_mph,...} + leaders + game_toi | build_players |
+| `linemates.json` | teams[{a,b,toi_min}], players[{pid,toi_by_period,linemates}] | build_linemates |
+| `rapm.json` | players[{nhl_pid,season,off/def coef}] + gates | build_rapm (§9 verdict stamped; currently UNWIRED) |
+| `reads.json` | ledger §-sections parsed | hockey_export |
+
+## 7. Models (`hockey_mart/models/xg_v1/`)
+
+`xg_v1_lightgbm.txt` + `report.json`: selected M1 logistic + isotonic
+calibration (fit on validation only). Features (the only sanctioned set):
+dist, angle, time_since_prev, empty_net, rebound (≤3s, data-confirmed),
+is_pp/is_sh, shot_type, prev_event, strength, era. Test: AUC 0.7423,
+slope 0.993, league −3.0%.
+
+---
+
+## 8. Hazard register (proven traps — cite, don't rediscover)
+
+1. Block ownership inverts between raw feed and fastRhockey (§0).
+2. `x_fixed` not attack-normalized; frame is period-rotated (§0 coords).
+3. `homeTeamDefendingSide` not period-aware — banned.
+4. BDL leaders `name` = stat name; entity nested.
+5. fastRhockey filename = end-year season.
+6. `strength_code` sparse/absent — derive from skater counts.
+7. Two id spaces; join by norm-name only.
+8. BDL `seasons[]=` array syntax; `postseason=true` lowercase.
+9. NHL EDGE zone-time-detail discontinued (404); draft/picks live.
+10. pandas `merge_asof` needs globally-sorted on-key and matching dtypes.
+11. Never mask pipeline exits through `head` (two crashes hidden this way).
+12. `qcut` bins drift between frames (M3 failure) — store train edges.
+13. json.dumps writes literal NaN — sanitize every nullable field.
