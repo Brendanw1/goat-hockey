@@ -40,5 +40,11 @@
   "era"
  ],
  "rebound_window_s": 3,
- "registered": "RESULTS-HOCKEY \u00a710"
+ "registered": "RESULTS-HOCKEY \u00a710",
+ "gate_d_moneypuck": {
+  "n": 619,
+  "spearman": 0.72,
+  "pearson": 0.727,
+  "pass": false
+ }
 }

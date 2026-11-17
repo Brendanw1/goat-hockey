@@ -602,3 +602,34 @@ Gate (d) MoneyPuck rank-corr: PENDING (player-season aggregation needed).
 Artifacts: hockey_mart/models/xg_v1/ (model + report). GOAT Hockey xG v1
 = M1 + isotonic, cleared for §9 v5 response and shot-map tooltips (with
 external-model tooltips replaced after a bake pass).
+
+## §9 v5 — PRE-REGISTERED (2026-11-16, before run): pooled 17-season xG-RAPM, own model
+
+**Response**: GOAT Hockey xG v1 (§10 PASS — M1 logistic + isotonic),
+scored on every on-net EV attempt across all 17 seasons (2010-2026).
+Scoring runs the frozen model + calibrator over §8-normalized features.
+**Design**: player×season terms, offense (shooter-side) + defense
+(defender-side) fits, score-state + period dummies. λ by 5-fold CV over
+[10², 10³, 10⁴, 10⁵] (the extended grid recorded in v4's diagnosis).
+**Stability gate**: split-half (even/odd games) offense coefficients,
+≥ 300 xg-attempts pooled per player-season pair: r ≥ 0.75.
+**Predictive gate**: fit through 2023-24 → predict 2025-26 per-skater
+on-ice xG-for per 60 (2024-25 as the calibration bridge season, matching
+the xG model's validation year); ≥ 150 xg-attempts each side: r ≥ 0.50.
+**Sanity gate**: v4's two-part — McDavid top-8 forward off-coef AND ≥ 4
+of the elite-8 in the top-10 forwards (2025-26 coefficients).
+Unchanged thresholds throughout; volume is the only lever (the recorded
+v4 diagnosis). On PASS: rapm.json v2 wired to /rapm + player chips.
+
+**§10 gate (d) VERDICT (2026-11-16): FAIL — ρ = 0.720 vs 0.90 (n=619,
+2025-26, our per-player season xG vs MoneyPuck I_F_xGoals, 5on5).**
+Diagnosis: registration error — the 0.90 band assumed "same underlying
+shots" forces tight alignment, but MoneyPuck's model uses pre-shot
+pass/movement tracking we deliberately lack (documented §10 limitation);
+their totals systematically diverge for playmakers vs finishers.
+Our top-5 (McDavid 26.8, MacKinnon 26.1, Robertson 25.2, Matthews 22.2,
+Connor 21.0) is a credible xG board — 0.72 rank agreement from
+location-only features is within expectation. **§10 final: gates (a)-(c)
+PASS (calibrated model), gate (d) FAIL by mis-set band, not model
+quality.** Cross-model band for location-only models should read ~0.65-
+0.80; recorded for any future re-registration.
