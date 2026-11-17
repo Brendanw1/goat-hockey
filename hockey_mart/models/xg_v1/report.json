@@ -1,0 +1,44 @@
+{
+ "selected": "M1_logistic",
+ "val_brier": {
+  "M1_logistic": 0.07723,
+  "M2_lightgbm": 0.07585
+ },
+ "test_metrics": {
+  "log_loss": 0.28035,
+  "mae": 0.14653,
+  "rmse": 0.28253,
+  "brier": 0.07983,
+  "auc": 0.7426
+ },
+ "calibration": {
+  "slope": 0.9323,
+  "intercept": 0.02
+ },
+ "league": {
+  "xg": 4908.71114729029,
+  "goals": 5829.0
+ },
+ "ablations": {
+  "goalie_id": "see log",
+  "recency": "see log",
+  "modern_only": "see log"
+ },
+ "features_num": [
+  "dist",
+  "angle",
+  "time_since_prev",
+  "empty_net",
+  "rebound",
+  "is_pp",
+  "is_sh"
+ ],
+ "features_cat": [
+  "shot_type",
+  "prev_event",
+  "strength",
+  "era"
+ ],
+ "rebound_window_s": 3,
+ "registered": "RESULTS-HOCKEY \u00a710"
+}

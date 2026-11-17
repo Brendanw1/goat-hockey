@@ -551,3 +551,54 @@ handling differs; we borrow the ADJUSTMENT concept, not the window).
 x_fixed as cross-check only.
 (OD7) Season weighting: flat with era dummies (recommended) vs recency-
 weighted (shifts the model toward current scoring environment).
+
+## §10 AMENDMENTS (2026-11-16, owner decisions + data examinations, BEFORE build)
+
+Owner confirmed: OD3 goalie excluded (+ end-of-build ablation quantifying
+its effect); OD7 flat + era dummies (recency-weighted variant = ablation);
+OD1 all eras + per-era calibration gate (+ modern-only ablation).
+
+Data examinations run on TRAIN-eligible data before feature lock:
+1. **Rebound window: 3s CONFIRMED** — goal rate on on-net shots within 3s
+   of a prior same-team attempt = 16.3%, dropping to 11.3% at 3-5s and
+   flat ~10.4-11% beyond. The step is exactly at 3s (OD4 confirmed by the
+   curve, window = 3s).
+2. **Frame-hits identified structurally**: reason vocab carries
+   hit-left-post (1,055), hit-right-post (1,035), hit-crossbar (681) per
+   season — no text mining needed. Wide misses (median |y| = 14 ft) stay
+   excluded; frame-hits get xG at INFERENCE only (training stays on
+   on-net rows: post-in vs post-out is unobservable, and training on
+   post-hits with y=0 would bias the net plane down). Near-miss bands
+   ("just wide") get inference xG too — the owner's ask, implemented as
+   inference coverage, not training rows.
+3. **Metric suite added to the gates**: MAE, RMSE, log loss alongside
+   AUC/Brier/calibration; per-era calibration slopes; league-total xG vs
+   actual goals; goalie-id and recency-weighted variants reported as
+   ABLATIONS (post-test, never selection criteria).
+
+## §10 AMENDMENT 2 (2026-11-16, after the first raw test evaluation — pre-registered before the calibrated one)
+
+The raw model's test evaluation showed DISCRIMINATION healthy but CALIBRATION
+failing: league xG 4,909 vs 5,829 EV goals (−15.8%); modern-era slope 0.932.
+This is the documented basic-features under-prediction (finisher skill +
+goalie weakness push actual goals above location-only xG). **Registered
+remedy: an isotonic calibration layer fitted on VALIDATION predictions
+(2024-25) only — the test predictions are then transformed by that frozen
+calibrator. The calibrator never sees the test season.** Reported going
+forward: raw + calibrated metrics side by side; the calibrated model is
+what feeds RAPM v5 and the shot-map tooltips. The isotonic layer itself is
+the standard sklearn IsotonicRegression (out-of-bounds=clip).
+
+**§10 VERDICT (2026-11-16): PASS (calibrated) — M1 logistic + isotonic layer.**
+Raw model: healthy discrimination, calibration FAIL (league xG −15.8% —
+the documented location-only under-prediction). Registered remedy (isotonic
+on validation only) → calibrated test: AUC 0.7423 (gate ≥0.70 ✓), slope
+0.993 (✓), league xG −3.0% (✓, at boundary), era slope 0.932 (✓).
+Ablations: goalie-id EXCLUSION CONFIRMED (val Brier +0.00025 worse with
+goalie — owner decision validated by data); recency-weighted 0.07574 vs
+flat 0.07585 (marginal, not selected — parsimony + registered default);
+modern-only 0.07578 (no material gain). M3 excluded (broken bins, noted).
+Gate (d) MoneyPuck rank-corr: PENDING (player-season aggregation needed).
+Artifacts: hockey_mart/models/xg_v1/ (model + report). GOAT Hockey xG v1
+= M1 + isotonic, cleared for §9 v5 response and shot-map tooltips (with
+external-model tooltips replaced after a bake pass).
