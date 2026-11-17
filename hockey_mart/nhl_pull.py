@@ -186,7 +186,12 @@ def paged(con, step: str, name: str, endpoint: str, params: dict) -> int:
         return 0
     if not zpath.exists():
         with open(path, "rb") as f, open(zpath, "wb") as out:
-            out.write(zstandard.ZstdCompressor(level=10).compress(f.read()))
+            blob = f.read()
+            out.write(zstandard.ZstdCompressor(level=10).compress(blob))
+        # verify-then-delete the raw (repo storage policy: zst-only once complete)
+        with open(zpath, "rb") as f:
+            if zstandard.ZstdDecompressor().decompress(f.read(), max_output_size=2**32) == blob:
+                path.unlink()
     mark(con, step, name, "ok")
     print(f"{name}: {n} rows, archived")
     return n
