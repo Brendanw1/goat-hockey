@@ -633,3 +633,25 @@ location-only features is within expectation. **§10 final: gates (a)-(c)
 PASS (calibrated model), gate (d) FAIL by mis-set band, not model
 quality.** Cross-model band for location-only models should read ~0.65-
 0.80; recorded for any future re-registration.
+
+**§9 v5 VERDICT (2026-11-17, 17 seasons, own-xG response): FAIL.**
+- (a) stability 0.514 over 7,379 player-seasons (0.233→0.514 with volume;
+  λ=1000 interior. Short of 0.75.)
+- (b) YoY 0.235 — **IMPLEMENTATION FLAW, documented**: with player×season
+  terms, held-out-season rows activate only (skater, 2025) columns that
+  have no training data → predictions collapse toward dummies for
+  everyone. v4's explicit coefficient-mapping (2024 β applied to 2025
+  presence) is the correct implementation; v5 dropped it. The 0.235
+  measures the bug, not the model. Fix is mechanical (v4's Xpred pattern).
+- (c1) **McDavid #1** — PASS. The own-xG response ranks him FIRST among
+  forwards (#21 → #7 → #1 across v3→v4→v5). Response family vindicated.
+- (c2) elite 2/4 — top-10 includes McDavid+MacKinnon but rookie/small-
+  sample terms (Graf, Sennecke) inflate: single-season coefficients with
+  few attempts under the shared λ. Min-attempts floors per season or
+  empirical-Bayes shrinkage = the standard fix.
+Also recorded: league our_xg +14% over goals across 17 seasons (isotonic
+tuned on 2024-25 only; era shift) — tolerable for RAPM (absorbed by
+intercept) but noted for any absolute-xG use.
+**v6 design (recorded, not run): (b) v4-style explicit β-mapping;
+(c2) per-season attempt floors (≥150) for rank lists; λ fixed at CV
+interior. Same thresholds.**
