@@ -655,3 +655,57 @@ intercept) but noted for any absolute-xG use.
 **v6 design (recorded, not run): (b) v4-style explicit β-mapping;
 (c2) per-season attempt floors (≥150) for rank lists; λ fixed at CV
 interior. Same thresholds.**
+
+## §11 — PRE-REGISTERED (2026-11-17, before any run): feature-engineering pass v6.5 + RAPM v6
+
+**Research basis (KB-sourced, in-corpus):**
+- MoneyPuck (moneypuck-com-5d4fb21066): Flurry Adjusted xG = P(not scored
+  in flurry yet) × regular xG; claimed "more repeatable and more
+  predictive of future winning." Formula reproduced in our data: goal
+  rate by flurry position 10.5%→17.1%→19.7%→42.9% (n=63.7K/6.0K/0.9K/0.2K,
+  2025-26). FEATURE LOCKED.
+- MetricGate (metricgate-com-c11b897315): professional xG AUC 0.78-0.82;
+  "below 0.70 suggests feature set too thin" — our 0.7423 = thin-features
+  zone; isotonic post-hoc endorsed (already ours). Feature-importance
+  reporting recommended.
+- §10 examinations on our archive (2025-26, 70,924 on-net shots):
+  puck-travel-before-shot monotone 15.6%→10.2% (≤10ft vs >50ft) — FEATURE
+  LOCKED. Rush probe WRONG-SIGN with naive |x| zone (×0.53): re-specified
+  below with attack-relative zones. Time-into-shift probe INVALID
+  (game-cumulative vs period-elapsed clock mix — dictionary hazard #4);
+  redo with period_time before locking.
+
+**v6.5 features (pre-declared, added to §10's sanctioned list):**
+F1 flurry_position + flurry_discount target variant (P(not-yet-scored)
+per in-corpus formula) — primary;
+F2 puck_travel_ft (consecutive-event coordinate distance);
+F3 rush_v2: possession-start event (takeaway/faceoff-win/recovery) in
+  own defensive-or-neutral ATTACK-RELATIVE zone (§8 signs), shot within
+  4s with no intervening zone exit against;
+F4 time_into_shift_s (shooter's team's active shift, period-elapsed
+  clocks only) — locks only if the corrected probe shows a monotone or
+  U-shaped effect ≥ ±10% from baseline;
+F5 one_timer flag if present in feed details (verify; else drop).
+EXCLUDED still: shooter/goalie identity (§10), external-xg-as-feature.
+
+**Gates for v6.5 (test 2025-26, single touch, same discipline):**
+(a) AUC ≥ 0.75 (up from raw v1's 0.7423; MetricGate thin-band floor);
+(b) calibration slope ∈ [0.9,1.1] (isotonic as before);
+(c) per-feature importance reported (gain + permutation); features that
+    contribute < 0.5% gain are dropped in the FINAL frozen spec (reported,
+    not silently);
+(d) repeatability (MoneyPuck's claim, tested): player-season flurry-
+    adjusted xG YoY rank-corr vs raw-xG YoY rank-corr — report both; no
+    gate (observational).
+
+**RAPM v6 fixes (from §9 v5 ledger, mechanical, thresholds unchanged):**
+predictive gate uses v4-style explicit β-mapping (2024-25 coefficients
+applied to 2025-26 on-ice presence — v5's player×season column collapse
+was an implementation flaw); rank lists require ≥150 attempts in the
+season; λ at CV interior. Response = v6.5 xG (if §11 v6.5 passes) else
+xG v1. Gates: same as v5 registration (0.75 / 0.50 / McDavid top-8 +
+elite ≥4).
+
+**Run order**: corrected F4 probe → feature build → zoo re-eval on
+validation (selection may change) → single test touch → RAPM v6 → wire
+on PASS. Owner compacts between registration and run.
