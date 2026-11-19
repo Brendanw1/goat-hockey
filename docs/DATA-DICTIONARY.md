@@ -102,7 +102,8 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 
 | Table | Fields beyond source | Notes |
 |---|---|---|
-| `shifts.parquet` | game_id, period, team, pid (NHL), name, norm_name, pos (registry join), start_s/end_s/dur_s (int) | typeCode 517 only; SO excluded; 20 bad-duration rows logged |
+| `shifts.parquet` | game_id, period, team, pid (NHL), name, norm_name, pos (registry join), start_s/end_s/dur_s (int) | typeCode 517 only; SO excluded; **16 seasons 2010-2026 (15.99M rows, 20,533 games; backfill completed 2026-11-19)**; 71 bad-duration + malformed-clock rows skipped; pos from CURRENT roster registry → historical players pos=null (pid joins unaffected; name-keyed sanity prints collide on same-name players — use pid) |
+| `xg_features_v65.parquet` | v1 sanctioned features + §11 F1 flurry_pos (all-strengths chain, ≤3s), F2 puck_travel_ft, F3 rush_v2, **F4 time_into_shift_s (§12; 88.1% on-net coverage, 87-93%/season; period-elapsed clocks both sides; NaN = no covering shift)** + target + on-ice ids | producer hockey_features.py (shared by ALL xG/RAPM builds — single source) |
 | `games/team_game/team_season/era_season` | era-correct points (OTL pt from 1999, ties ≤2004, SO≠ROW), rest_days, is_b2b, games_last_7, rest_delta, streak | §1-validated (standings exact), §3 gates |
 
 ## 6. Export layer (`data/export/web/*.json` — the app's only data surface)

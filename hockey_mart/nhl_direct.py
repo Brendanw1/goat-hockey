@@ -84,10 +84,16 @@ def append_rows(path: Path, rows, extra: dict | None = None):
 
 
 def archive(path: Path):
+    """Compress to .zst then verify-then-delete the raw (same policy as
+    nhl_pull.paged(); ops 2026-11-19 — raws had been duplicating ~2.7GB)."""
     zpath = path.with_suffix(".jsonl.zst")
     if not zpath.exists() and path.exists():
-        with open(path, "rb") as f, open(zpath, "wb") as out:
-            out.write(zstandard.ZstdCompressor(level=10).compress(f.read()))
+        blob = path.read_bytes()
+        zpath.write_bytes(zstandard.ZstdCompressor(level=10).compress(blob))
+    if zpath.exists() and path.exists():
+        blob = path.read_bytes()
+        if zstandard.ZstdDecompressor().decompress(zpath.read_bytes(), max_output_size=2 ** 32) == blob:
+            path.unlink()
 
 
 def season_game_ids(season: int) -> list:

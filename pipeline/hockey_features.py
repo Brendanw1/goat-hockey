@@ -13,8 +13,10 @@ Extends the frozen §10 v1 set with the pre-registered F1/F2/F3:
      (Takeaway or faceoff-win) by the shooting team in attack-relative
      nx ≤ +25 (own D/neutral), all intervening events by the shooting team
      (any opposing/stoppage event breaks it).
-  F4 time_into_shift_s — NOT here: shifts cover 2025-26 only (backfill in
-     flight); handled by probe_f4_shiftclock.py + ledger decision.
+  F4 time_into_shift_s — shooter's active shift at the attempt, period-
+     elapsed clocks both sides (§11 corrected probe: +87.9% 0-20s → −92.5%
+     60-90s, monotone). Computable for all 16 seasons since the shifts
+     backfill completed 2026-11-19; probe tool = probe_f4_shiftclock.py.
   F5 one_timer — DROPPED (0 mentions in 70,924 descriptions; §11 rule).
 
 Base v1 features are computed on the Shot/Goal/Missed frame EXACTLY as
@@ -114,6 +116,48 @@ def build_all(verbose=True):
     # flurry_pos inherited from the pre-filter chain (all-strengths anchors)
     base["flurry_pos"] = base["flurry_pos"].astype(int)
     base["target"] = (base["event"] == "Goal").astype(float)
+
+    # ---- F4 time_into_shift_s (shooter's active shift; BOTH clocks
+    # period-elapsed — the §11 corrected-probe convention; 16-season
+    # coverage since the shifts backfill completed 2026-11-19) ----
+    base = _f4_time_into_shift(base, verbose)
+    return base
+
+
+def _to_s(mmss):
+    try:
+        mm, ss = str(mmss).split(":")
+        return int(mm) * 60 + int(ss)
+    except Exception:
+        return np.nan
+
+
+def _f4_time_into_shift(base, verbose=True):
+    sh = pd.read_parquet(MART / "shifts.parquet",
+                         columns=["game_id", "period", "pid", "start_s", "end_s"])
+    sh = sh[sh["pid"].notna()]
+    sh["pid"] = sh["pid"].astype("int64")
+    b = base[base["event_player_1_id"].notna()].copy()
+    b["pid"] = b["event_player_1_id"].astype("int64")
+    b["_t"] = b["period_time"].map(_to_s)
+    b = b[b["_t"].notna()]
+    b["_t"] = b["_t"].astype("int64")
+    m = b[["_t", "pid", "game_id", "period"]].merge(
+        sh, on=["game_id", "period", "pid"], how="left")
+    cov = m[(m["start_s"] <= m["_t"]) & (m["_t"] < m["end_s"])]
+    tis = dict(zip(zip(cov["game_id"], cov["period"], cov["pid"], cov["_t"]),
+                   cov["_t"] - cov["start_s"]))
+    base["time_into_shift_s"] = [
+        tis.get((g, p, i, t), np.nan) for g, p, i, t in
+        zip(base["game_id"], base["period"],
+            pd.to_numeric(base["event_player_1_id"], errors="coerce"),
+            base["period_time"].map(_to_s))]
+    if verbose:
+        n_shot = int(base["event"].isin(("Shot", "Goal")).sum())
+        n_cov = int(base.loc[base["event"].isin(("Shot", "Goal")),
+                             "time_into_shift_s"].notna().sum())
+        print(f"[F4] time_into_shift matched on {n_cov:,}/{n_shot:,} on-net rows "
+              f"({n_cov / max(n_shot, 1):.1%}) across 16 seasons", flush=True)
     return base
 
 

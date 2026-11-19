@@ -823,3 +823,36 @@ the xG response (probe LOCKED at +87.9%/−92.5%; shifts backfill
 completes 2026-11-19), shrinking residual variance the coefficients
 fight over; (c) M2-family xG re-registration (owner decision — val
 0.7607, test untouched). /rapm stays UNWIRED per registration (FAIL).
+
+## §12 — PRE-REGISTERED (2026-11-19, before any run): multi-model xG suite + RAPM basin comparison
+
+**Operative implementation plan: `docs/PLAN-12.md`** (targets, basins,
+gates, budgets, run order — nothing executed at registration time).
+Summary of what is registered:
+- xG SUITE, four targets: XG-G (goal, continuity), XG-OT (on-target
+  hurdle — first use of Missed rows; frame-hits = stage-1 misses),
+  XG-HD (high-danger chance creation; HD := dist≤20ft ∪ rebound,
+  sensitivity: dist≤20 alone), XG-FA (flurry discount, inference
+  transform, repeatability reported). Families M1/M2 guaranteed;
+  CatBoost/GAM optional at run time.
+- SELECTION AMENDMENT (fixes the §11 tension, declared in advance):
+  val-Brier selection; M1 preferred within ΔBrier ≤0.002, BUT the
+  complex family wins when it leads on BOTH Brier (Δ>0.002) and AUC
+  (Δ>0.010).
+- RAPM basins on the pruned design: B1 player×season (v6 continuity),
+  B2 pooled player terms (~2.8K) + season dummies, B3 elastic-net
+  (time-boxed), B4 closed-form empirical-Bayes shrink toward career
+  mean. Primary response = frozen best XG-G; XG-HD/XG-FA secondary on
+  the winning basin.
+- GATES RECALIBRATED (field-anchored; full source table in the gate
+  audit of 2026-11-19 and PLAN-12 §4): XG-G AUC ≥0.70 (location-only
+  class; 0.75 = tracking class, not gated), OT stage ≥0.55, HD ≥0.70,
+  slope [0.9,1.1], league ±5%; RAPM stability ≥0.55, YoY ≥0.50,
+  McDavid ≤8, elite ≥2/8; MoneyPuck ρ reported vs 0.65-0.80 band, no
+  gate.
+- Features: v6.5 sanctioned set + F4 time_into_shift_s (16-season
+  coverage landed 2026-11-19) + M1 standardization + puck_travel
+  missing-indicator. Shooter/goalie identity still excluded.
+- Run order R1-R4 with budgets in PLAN-12 §7; owner starts. Ops landed
+  at registration: shifts mart 16 seasons, nhl_direct verify-then-delete
+  (5.64 GB deduped), pruned RAPM design (~28× compute, 9× memory).
