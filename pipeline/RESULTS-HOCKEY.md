@@ -776,3 +776,50 @@ registration). What the FAIL teaches: full-feature M1's val ceiling is
 M2 to 0.7607 val, so the features work and the SELECTION rule is what
 blocks them. F4's +88%/−93% effect is the largest untapped signal,
 blocked only by shifts coverage.
+
+**§9 v6 run-1 (2026-11-18 night): CRASHED post-CV — implementation bug,
+6.9h of solves discarded.** The v6 rewrite introduced a swapped CV
+assignment (`best_mse, best_lam = lam, mse` — v4 and v5 both have the
+correct `mse, lam`), so `grid.index(best_lam)` received an MSE value
+(0.005638) and raised ValueError after the offense CV finished, before
+any output was written. Diagnosis is certain (line-level, both prior
+versions checked). Run-1 also established, from its only completed
+stages: response = v1 fallback (val AUC 0.7479 on the simpler v5-spec
+refit), league xG +15% vs goals on 989,240 attempts (the known
+isotonic-era artifact, matching v5's +14% — harmless for RAPM's
+relative coefficients). Rerun registered with the fix PLUS the
+optimization set: defense λ-reuse (v4 precedent; halves solve count),
+Cholesky instead of LU (A is SPD; ~2x per solve), no ix_ matrix copy,
+CSC column slicing in the β-mapping gate (CSR there cost hours),
+PYTHONUNBUFFERED logging (run-1's silence hid phase for 6.9h — the
+buffered-log ops hazard, now structural).
+
+**§9 v6 VERDICT (2026-11-19, rerun after the run-1 crash): FAIL — but
+every registered fix worked.** λ=1000 interior (CV valley
+100/1000/10⁴/10⁵ = .005518/.005511/.005551/.005638 — also validating
+the defense λ-reuse optimization); 44,064 player-season terms, 2,754
+skaters, 989,240 attempts.
+- (a) split-half stability 0.527 (v5: 0.514) — FAIL vs 0.75.
+- (b) YoY predictive via v4-style β-mapping 0.546 over 465 skaters —
+  PASS (v5's flawed implementation measured 0.235; the fix tripled it
+  across the 0.50 line).
+- (c1) McDavid #1 forward (≥150-attempt floor) — PASS (third
+  consecutive version at the top).
+- (c2) elite-8 in top-10: 2/4 (McDavid, MacKinnon; alongside
+  Celebrini, Malkin, Graf, Johnston, Hyman, Marchment, Thomas,
+  Holloway) — FAIL.
+- Defense (restored fit, λ reused): stability 0.462 reported.
+- Crash #2 at the output write (NameError — the `out` dict was dropped
+  in the memory-discipline refactor AFTER all gates printed). Gates are
+  authoritative from the log; no rerun spent regenerating a FAIL json;
+  one-line fix committed.
+**§9 running diagnosis (v4→v6): stability is the binding constraint and
+it is a DESIGN limit, not implementation** (0.233→0.514→0.527 across
+response-family and volume levers, all honest). Recorded §12 candidates:
+(a) pool player terms ACROSS seasons (44K player-season terms → ~2.8K
+player terms; better-estimated, fewer df — stability should rise,
+YoY stays honest via the β-mapping path); (b) F4 time_into_shift enters
+the xG response (probe LOCKED at +87.9%/−92.5%; shifts backfill
+completes 2026-11-19), shrinking residual variance the coefficients
+fight over; (c) M2-family xG re-registration (owner decision — val
+0.7607, test untouched). /rapm stays UNWIRED per registration (FAIL).

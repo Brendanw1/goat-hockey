@@ -37,11 +37,20 @@ LAM_GRID = [100.0, 1000.0, 10_000.0, 100_000.0]
 
 
 def ridge_solve(G, b, lam, n_fix):
+    """Ridge on normal equations. A = G + λD is symmetric positive-definite
+    (λ > 0 on penalized diag; fixed dummies present in G), so Cholesky
+    solves it at half LU's cost with no ix_ matrix copy."""
+    from scipy.linalg import cho_factor, cho_solve
     A = G + np.eye(G.shape[0]) * lam * (np.arange(G.shape[0]) >= n_fix)
-    diag = np.diag(A)
-    keep = np.where(diag != 0)[0]
     sol = np.zeros(A.shape[0])
-    if len(keep):
+    keep = np.where(np.diag(A) != 0)[0]
+    try:
+        if len(keep) == A.shape[0]:
+            return cho_solve(cho_factor(A, lower=True), b)
+        sol[keep] = cho_solve(cho_factor(A[np.ix_(keep, keep)], lower=True), b[keep])
+    except np.linalg.LinAlgError:   # float-indefinite edge: fall back to LU
+        if len(keep) == A.shape[0]:
+            return np.linalg.solve(A, b)
         sol[keep] = np.linalg.solve(A[np.ix_(keep, keep)], b[keep])
     return sol
 
@@ -164,8 +173,9 @@ def fit_side(ev, defend, label, reuse_lam=None):
                     beta = ridge_solve(Gf, bf, lam, n_fix)
                     mse += float(((X[fm] @ beta - y[fm]) ** 2).sum())
                 mse /= len(ev)
+                print(f"  [{label}] λ={lam:>9.0f} CV MSE={mse:.6f}", flush=True)
                 if mse < best_mse:
-                    best_mse, best_lam = lam, mse
+                    best_mse, best_lam = mse, lam
             interior = grid.index(best_lam) not in (0, len(grid) - 1)
             if interior:
                 break
@@ -230,7 +240,7 @@ def main() -> int:
     Xmap = sparse.csr_matrix((Xmap.data, (Xmap.row, remap)), shape=Xmap.shape)
     pred_rows = np.zeros(len(ev))
     pred_rows[test_mask] = Xmap @ beta_t
-    sk_cols = X[:, :st["n_terms"]]
+    sk_cols = X[:, :st["n_terms"]].tocsc()   # column slicing O(nnz_col) — CSR here cost hours
     sidx = {pid: i for i, pid in enumerate(st["sids"])}
     pred60, act60 = [], []
     for pid in st["sids"]:
@@ -269,6 +279,7 @@ def main() -> int:
     dof.pop("G"), dof.pop("b"), dof.pop("X")
 
     overall = gate_a and gate_b and gate_c1 and gate_c2
+    out = {"season": "2010-2026 pooled (EV)", "response": response_tag}
     didx = {p: i for i, p in enumerate(dof["sids"])}
     players = []
     for pid in st["sids"]:
