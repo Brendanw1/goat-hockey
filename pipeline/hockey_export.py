@@ -45,8 +45,27 @@ def era_label(season: int) -> str:
     return "Modern"
 
 
+def zst_lines(path: Path):
+    """Lines from a jsonl that may exist as raw OR .zst-only (verify-then-
+    delete policy, ops 2026-11-17). Same semantics as build_players'."""
+    import zstandard
+    path = Path(path)
+    if path.suffix != ".zst" and not path.exists():
+        path = Path(str(path) + ".zst")
+    if path.suffix == ".zst":
+        with open(path, "rb") as f:
+            blob = zstandard.ZstdDecompressor().decompress(f.read(), max_output_size=2 ** 32)
+        for l in blob.decode().splitlines():
+            if l.strip():
+                yield l
+    else:
+        for l in open(path):
+            if l.strip():
+                yield l
+
+
 def load_teams_map() -> dict:
-    rows = [json.loads(l) for l in open(RAW / "teams.pages.jsonl")]
+    rows = [json.loads(l) for l in zst_lines(RAW / "teams.pages.jsonl")]
     return {r["id"]: {"abbr": r["tricode"], "name": r["full_name"]} for r in rows}
 
 
@@ -78,7 +97,7 @@ def bake() -> dict:
     season = int(ts["season"].max())
     cur = ts[ts["season"] == season].set_index("team_id")
     standings = {}
-    for l in open(RAW / "standings_2026.pages.jsonl"):
+    for l in zst_lines(RAW / "standings_2026.pages.jsonl"):
         s = json.loads(l)
         standings[s["team"]["id"]] = {"conf": s["conference_name"], "div": s["division_name"]}
     sched = tg[(tg["season"] == season) & (~tg["postseason"])].sort_values("game_date")
