@@ -9,6 +9,7 @@ while pgrep -f "nhl_direct.py" >/dev/null 2>&1; do sleep 60; done
 {
   for ss in $(seq 2024 -1 2010); do
     echo "=== shifts season $ss $(date) ==="
+    $PY nhl_direct.py --schedule $ss || echo "FAILED schedule $ss"
     $PY nhl_direct.py --shifts $ss || echo "FAILED shifts $ss"
   done
   echo "=== shifts history done $(date) ==="

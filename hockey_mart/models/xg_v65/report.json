@@ -1,0 +1,99 @@
+{
+ "selected": "M1_logistic",
+ "val_metrics": {
+  "M1_logistic": {
+   "log_loss": 0.27995,
+   "mae": 0.14993,
+   "rmse": 0.28261,
+   "brier": 0.07987,
+   "auc": 0.7414
+  },
+  "M2_lightgbm": {
+   "log_loss": 0.27155,
+   "mae": 0.14933,
+   "rmse": 0.27867,
+   "brier": 0.07766,
+   "auc": 0.7607
+  }
+ },
+ "loop": "retouch-1 (drop-rule corrected to per-family; first touch AUC 0.7283 recorded in ledger)",
+ "dropped_by_gain_rule": [
+  "time_since_prev",
+  "empty_net",
+  "rebound",
+  "is_pp",
+  "is_sh",
+  "flurry_pos",
+  "puck_travel_ft",
+  "rush_v2",
+  "prev_event",
+  "strength",
+  "era"
+ ],
+ "gain_shares_m2": {
+  "dist": 0.423,
+  "angle": 0.0986,
+  "time_since_prev": 0.2029,
+  "empty_net": 0.0,
+  "rebound": 0.001,
+  "is_pp": 0.0,
+  "is_sh": 0.0,
+  "flurry_pos": 0.0108,
+  "puck_travel_ft": 0.1301,
+  "rush_v2": 0.0019,
+  "shot_type": 0.0463,
+  "prev_event": 0.0783,
+  "strength": 0.0,
+  "era": 0.0071
+ },
+ "m1_drop_one_contrib": {
+  "dist": 0.17247,
+  "angle": 0.03026,
+  "time_since_prev": 0.00036,
+  "empty_net": 0.0,
+  "rebound": -0.00213,
+  "is_pp": 0.00044,
+  "is_sh": 0.00044,
+  "flurry_pos": 0.00025,
+  "puck_travel_ft": -0.00495,
+  "rush_v2": -0.00038,
+  "shot_type": 0.01085,
+  "prev_event": -0.00798,
+  "strength": -0.00011,
+  "era": 0.00068
+ },
+ "test_metrics_calibrated": {
+  "log_loss": 0.28794,
+  "mae": 0.16597,
+  "rmse": 0.28824,
+  "brier": 0.08308,
+  "auc": 0.7368
+ },
+ "calibration_slope": 0.947,
+ "league_xg_vs_goals_pct": 0.6,
+ "repeatability_yoy": {
+  "_xg_raw": 0.784,
+  "_xg_flurry": 0.784
+ },
+ "gates": {
+  "auc_ge_075": false,
+  "slope_09_11": true
+ },
+ "pass": false,
+ "features": {
+  "num": [
+   "dist",
+   "angle"
+  ],
+  "cat": [
+   "shot_type"
+  ]
+ },
+ "deferred": {
+  "F4_time_into_shift": "probe LOCKED (+87.9% 0-20s monotone); deferred for training coverage (shifts backfill in flight)"
+ },
+ "dropped_pre_run": {
+  "F5_one_timer": "0/70,924 descriptions"
+ },
+ "registered": "RESULTS-HOCKEY \u00a711"
+}

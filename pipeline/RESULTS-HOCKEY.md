@@ -709,3 +709,70 @@ elite ≥4).
 **Run order**: corrected F4 probe → feature build → zoo re-eval on
 validation (selection may change) → single test touch → RAPM v6 → wire
 on PASS. Owner compacts between registration and run.
+
+## §11 RUN (2026-11-18): v6.5 verdict + probe record (pre-registered §11, one loop used)
+
+**Pre-run declarations (made before code executed, in run order):**
+- F5 one-timer DROPPED: 0 "timer" mentions in 70,924 shot/goal
+  descriptions (registered rule: verify; else drop).
+- F4 DEFERRED, probe LOCKED: corrected period-elapsed probe (both clocks
+  period-elapsed, hazard #4 eliminated) → goal rate by time-into-shift
+  band: +87.9% (0-20s, 4.68%), −28.3% (20-40s), −81.1% (40-60s), −92.5%
+  (60-90s); monotone, Spearman −0.90; 92.7% of EV on-net shots matched an
+  active shooter shift (51,931/56,047, 2025-26). Largest single effect we
+  have measured. DEFERRED from the zoo: shiftcharts cover 2025-26 only;
+  the 2010-2024 backfill (schedule sweep + per-game shiftcharts, ~10h
+  ETA) cannot land inside the run window, and a feature absent from
+  train/val cannot enter. Backfill continues; F4 enters a future §.
+- F1 chain definition VERIFIED against the registration anchors: on-net
+  same-team chain, gap ≤3s, computed on the ALL-STRENGTHS on-net frame —
+  goal rate by position 10.8%→16.3%→22.0%→47.4% (n=65.6K/4.5K/0.6K/0.2K)
+  vs registered 10.5→17.1→19.7→42.9 (63.7K/6.0K/0.9K/0.2K); deltas are
+  same-second tie-order noise. Build corrected to chain pre-EV-filter
+  (net effect: 1 row moved; chains rarely cross strength boundaries).
+- F2 puck_travel: EV training population reproduces the claimed monotone
+  signal (14.3%→11.6%→9.0%→8.7%, ≤10ft→>50ft). The registered anchor
+  values (15.6→10.2) were NOT exactly reproduced on any reconstructable
+  population; on all-strengths the curve is U-shaped (12.4/11.5/8.2/12.4
+  — PP cross-seam one-timers lift the far band). Definition implemented
+  exactly as registered ("consecutive-event coordinate distance",
+  same-period, coord-bearing prior event of any type). 13,005/871K train
+  rows NaN-filled at the train median (45.5 ft).
+- F3 rush_v2: 0.47% of EV on-net shots; goal rate 5.0% vs 9.8% baseline —
+  NEGATIVE direction. The registered 4s window from a D/neutral-zone
+  possession start flags transition QUICK-SHOTS (clears, stretch shots),
+  not odd-man rushes (which develop past 4s). Kept as a feature — signal
+  is signal; direction recorded as measured.
+- Flurry discount implemented as the in-corpus INFERENCE formula:
+  flurryAdjXG = xG × P̂(not-yet-scored | flurry position), P̂ train-only =
+  p1 1.000, p2 0.926, p3 0.810, p4 0.624. Training target stays raw.
+
+**Zoo (selection + drop-rule + single loop, §10 protocol):**
+- Validation: M1 logistic 0.7414 AUC / 0.07987 Brier; M2 LightGBM 0.7607
+  AUC / 0.07766 Brier. Registered parsimony tiebreak (Δ Brier ≤0.005 →
+  M1) selected M1. NOTE: M2 leads on BOTH val metrics — the tiebreak and
+  the 0.75 gate are in tension; recorded for owner re-registration.
+  M2's test touch has NEVER been spent.
+- Touch-1 (drop-rule mis-specified — M2 gain shares used to prune M1;
+  trees mark rebound/empty_net/is_pp redundant via time_since_prev's
+  20.3% share, the linear model does not): test AUC 0.7283, slope 0.948,
+  league +0.6% → FAIL (a).
+- Loop-1 correction (per-family drop-one, relative val-AUC): new flaw
+  documented — collinear pairs (time_since_prev↔rebound↔flurry_pos;
+  dist↔angle splines) each measure <0.5% individually (each redundant
+  GIVEN the other), so a joint drop over-prunes. Sequential backward
+  elimination is the correct implementation for any future use.
+  Re-touch: test AUC 0.7368, slope 0.947, league +0.6% → FAIL (a).
+  One loop used; per §10 protocol: record, ship nothing.
+- Gate (d) observational: YoY repeatability (≥50 attempts both seasons,
+  n=419 skaters): flurry-adjusted 0.784 = raw 0.784. MoneyPuck's "more
+  repeatable" claim NOT confirmed on our EV on-net population.
+
+**§11 v6.5 VERDICT: FAIL — gate (a) 0.7368 < 0.75 after the single
+allowed loop (slope 0.947 PASS, league +0.6% PASS).** xG v1 remains the
+shipped model and the RAPM v6 response (frozen fallback, per
+registration). What the FAIL teaches: full-feature M1's val ceiling is
+0.7414 — the 0.75 gate effectively demands the GBM family; F1/F2/F3 lift
+M2 to 0.7607 val, so the features work and the SELECTION rule is what
+blocks them. F4's +88%/−93% effect is the largest untapped signal,
+blocked only by shifts coverage.
