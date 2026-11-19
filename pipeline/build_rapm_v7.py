@@ -71,12 +71,12 @@ def score_response(ev):
             p = lgb.Booster(model_file=str(SUITE / "model.txt")).predict(L)
             return art["iso"].predict(p), "suite XG-G (M2)"
         spl, sc, m1, cc = art["spl"], art["sc"], art["model"], art["cat_cols"]
+        med = art.get("medians", {})
         f = ev.copy()
-        f["tis_fill"] = f["time_into_shift_s"].fillna(f["time_into_shift_s"].median())
-        spline_cols = list(spl.feature_names_in_) if hasattr(spl, "feature_names_in_") \
-            else ["dist", "angle"]
-        F = np.hstack([spl.transform(f[spline_cols].to_numpy()),
-                       sc.transform(f[list(sc.feature_names_in_)].to_numpy()),
+        f["tis_fill"] = f["time_into_shift_s"].fillna(med.get("tis_median"))
+        f["pt_fill"] = f["puck_travel_ft"].fillna(med.get("pt_median"))
+        F = np.hstack([spl.transform(f[list(art["spline_cols"])].to_numpy()),
+                       sc.transform(f[list(art["lin_cols"])].to_numpy()),
                        pd.get_dummies(f[cat], columns=cat)
                        .reindex(columns=cc, fill_value=0).to_numpy()])
         return art["iso"].predict(m1.predict_proba(F)[:, 1]), "suite XG-G (M1)"
@@ -268,11 +268,12 @@ def main() -> int:
     for label, st in basins.items():
         meta, n_terms = st["meta"], st["n_terms"]
         tidx = meta["tidx"]
-        pids_25 = ({p for p, s in tidx if s == 2025} if tidx
-                   else {p for p in meta["pids"]})
+        if tidx:
+            cand = [(tidx[(p, 2025)], p) for (p, s) in tidx if s == 2025]
+        else:
+            cand = list(enumerate(meta["pids"]))
         ranked = []
-        for pid in pids_25:
-            col = tidx[(pid, 2025)] if tidx else meta["pids"].index(pid)
+        for col, pid in cand:
             if st["cnt"][col] >= 150 and pos_by_pid.get(pid) in ("C", "L", "R"):
                 ranked.append((col, names.get(pid, str(pid))))
         ranked.sort(key=lambda t: -st["beta"][t[0]])

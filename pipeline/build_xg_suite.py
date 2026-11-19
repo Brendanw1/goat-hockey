@@ -86,7 +86,11 @@ def prep_families(frame):
     return f, {"tis_median": med, "pt_median": med_pt}
 
 
-def fit_target(name, frame, artifacts):
+SPLINE_SRC = {"dist": "dist", "angle": "angle",
+              "puck_travel_ft": "pt_fill", "time_into_shift_s": "tis_fill"}
+
+
+def fit_target(name, frame, med, artifacts):
     tr = (frame["season"] <= 2023).to_numpy()
     va = (frame["season"] == 2024).to_numpy()
     te = (frame["season"] == 2025).to_numpy()
@@ -96,12 +100,10 @@ def fit_target(name, frame, artifacts):
 
     # ---- M1: logistic + splines + standardized linears ----
     spl = SplineTransformer(n_knots=5, degree=3)
-    spline_cols = [c + "_fill" if c in ("puck_travel_ft", "time_into_shift_s") else c for c in SPLINE]
-    spline_cols = [c if c in frame.columns else c.replace("_fill", "") for c in spline_cols]
+    spline_cols = [SPLINE_SRC[c] for c in SPLINE]     # NaN-free source columns
     spl.fit(frame.loc[tr, spline_cols].to_numpy())
-    lin_cols = [c for c in NUM if c not in SPLINE and c != "time_into_shift_s"] + \
-               ["tis_fill", "tis_missing", "pt_missing"]
-    lin_cols = [c for c in lin_cols if c in frame.columns]
+    lin_cols = [c for c in NUM if c not in SPLINE] + ["tis_missing", "pt_missing"]
+    sc = StandardScaler().fit(frame.loc[tr, lin_cols].to_numpy())
     sc = StandardScaler().fit(frame.loc[tr, lin_cols].to_numpy())
     cc = None
 
@@ -177,7 +179,8 @@ def fit_target(name, frame, artifacts):
     art = OUTROOT / name
     art.mkdir(parents=True, exist_ok=True)
     if best == "M1_logistic":
-        joblib.dump({"spl": spl, "sc": sc, "model": m1, "iso": iso, "cat_cols": cc},
+        joblib.dump({"spl": spl, "sc": sc, "model": m1, "iso": iso, "cat_cols": cc,
+                     "spline_cols": spline_cols, "lin_cols": lin_cols, "medians": med},
                     art / "model.joblib")
     else:
         m2.booster_.save_model(str(art / "model.txt"))
@@ -192,30 +195,60 @@ def fit_target(name, frame, artifacts):
 
 def main() -> int:
     base = pd.read_parquet(MART / "xg_features_v65.parquet")
-    frames, prep = targets(base), None
+    frames = targets(base)
     artifacts = {}
     results = {}
     for name, fr in frames.items():
         f, med = prep_families(fr)
-        results[name] = fit_target(name, f, artifacts)
+        results[name] = fit_target(name, f, med, artifacts)
         print(flush=True)
 
-    # ---- XG-FA: flurry transform of XG-G (inference formula) + repeatability ----
+    # ---- XG-FA: flurry transform of XG-G (inference formula) + the
+    # registered repeatability comparison (raw vs flurry YoY rank-corr) ----
     if "XG-G" in artifacts:
         from scipy.stats import spearmanr
-        g = frames["XG-G"]
-        gr = g[g["season"] <= 2023].groupby("flurry_pos")["y"].mean()
+        g_frame, _ = prep_families(frames["XG-G"])
+        gr = g_frame[g_frame["season"] <= 2023].groupby("flurry_pos")["y"].mean()
         p_noyet, prod = {}, 1.0
         for pos in (1, 2, 3, 4):
             p_noyet[pos] = prod
             prod *= (1.0 - float(gr.get(pos, 0.0)))
-        art = joblib.load(OUTROOT / "XG-G" / "model.joblib")
-        print(f"[XG-FA] P(not-yet-scored) by position: "
-              + ", ".join(f"p{p}={v:.3f}" for p, v in p_noyet.items()))
+        # score XG-G on val+test with the frozen model for the comparison
+        sel = artifacts["XG-G"]["selected"]
+        va = (g_frame["season"] == 2024).to_numpy()
+        te = (g_frame["season"] == 2025).to_numpy()
+        if sel == "M2_lightgbm":
+            import lightgbm as lgb
+            L = g_frame[NUM + CAT].copy()
+            for c in CAT:
+                L[c] = L[c].astype("category")
+            p = lgb.Booster(model_file=str(OUTROOT / "XG-G" / "model.txt")).predict(L)
+        else:
+            art_m = joblib.load(OUTROOT / "XG-G" / "model.joblib")
+            cats = pd.get_dummies(g_frame[CAT], columns=CAT)
+            F = np.hstack([art_m["spl"].transform(g_frame[art_m["spline_cols"]].to_numpy()),
+                           art_m["sc"].transform(g_frame[art_m["lin_cols"]].to_numpy()),
+                           cats.reindex(columns=art_m["cat_cols"], fill_value=0).to_numpy()])
+            p = art_m["model"].predict_proba(F)[:, 1]
+        g_frame["xg_raw"] = np.nan
+        g_frame.loc[va | te, "xg_raw"] = p[va | te]
+        g_frame["xg_flurry"] = g_frame["xg_raw"] * g_frame["flurry_pos"].map(p_noyet).fillna(1.0)
+        sh = g_frame[(va | te) & g_frame["event_player_1_id"].notna()].copy()
+        sh["pid"] = sh["event_player_1_id"].astype(int)
+        rep = {}
+        for col in ("xg_raw", "xg_flurry"):
+            tot = sh.groupby(["pid", "season"])[col].sum().unstack()
+            n = sh.groupby(["pid", "season"]).size().unstack()
+            okt = tot.dropna(subset=[2024, 2025])
+            n = n.loc[okt.index]
+            okt = okt[(n[2024] >= 50) & (n[2025] >= 50)]
+            rep[col] = round(float(spearmanr(okt[2024], okt[2025]).statistic), 3)
+        print(f"[XG-FA] P(not-yet): " + ", ".join(f"p{q}={v:.3f}" for q, v in p_noyet.items())
+              + f" | repeatability raw {rep['xg_raw']} vs flurry {rep['xg_flurry']}")
         (OUTROOT / "XG-FA").mkdir(parents=True, exist_ok=True)
         (OUTROOT / "XG-FA" / "report.json").write_text(json.dumps(
             {"p_noyet": {str(k): round(v, 4) for k, v in p_noyet.items()},
-             "note": "inference transform of XG-G; repeatability in ledger"}, indent=1))
+             "repeatability_yoy": rep}, indent=1))
     n_pass = sum(results.values())
     print(f"SUITE: {n_pass}/{len(results)} targets PASS")
     return 0
