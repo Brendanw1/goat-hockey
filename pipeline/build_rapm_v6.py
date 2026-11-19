@@ -106,13 +106,29 @@ def score_response(ev):
 
 def design(ev, defend=False):
     """Offense: 1 on shooter-side skaters. Defense: 1 on defender-side.
-    Player×season terms + intercept/score-state/period dummies."""
+    Player×season terms + intercept/score-state/period dummies.
+
+    PRUNED design (2026-11-19 audit): only player×season combos that
+    actually occur get a column — 14,506 of 44,064 possible terms are
+    present (32.9%); the absent 29,558 columns are structurally zero and
+    their coefficients are exactly 0 in the unpenalized fit. Solving the
+    pruned system is mathematically identical and ~28× cheaper
+    (1.7GB/1.0 TFLOP vs 15.5GB/28.5 TFLOP per solve)."""
     if defend:
         team = np.where(ev["event_team_abbr"] == ev["home_abbr"], ev["away_abbr"], ev["home_abbr"])
         ev = ev.assign(event_team_abbr=team)
-    sids = sorted({int(v) for i in range(1, 8)
-                   for v in pd.concat([ev[f"home_on_{i}_id"], ev[f"away_on_{i}_id"]]).dropna().unique()})
-    sidx = {pid: i for i, pid in enumerate(sids)}
+    season_arr = ev["season"].to_numpy()
+    pairs = set()
+    for i in range(1, 8):
+        for side in ("home", "away"):
+            c = ev[f"{side}_on_{i}_id"]
+            m = c.notna().to_numpy()
+            pairs.update(zip(c[m].astype(int).to_numpy(), season_arr[m]))
+    terms = sorted(pairs)
+    tidx = {t: k for k, t in enumerate(terms)}
+    n_terms = len(terms)
+    term_pid = np.array([t[0] for t in terms], dtype=int)
+    term_season = np.array([t[1] for t in terms], dtype=int)
     hs = (ev["event_team_abbr"] == ev["home_abbr"]).to_numpy()
     rows, cols, vals = [], [], []
     for i in range(1, 8):
@@ -120,28 +136,24 @@ def design(ev, defend=False):
             c = ev[f"{side}_on_{i}_id"]
             m = c.notna().to_numpy() & on
             rr = np.where(m)[0]
-            cc = c[m].astype(int).map(sidx).to_numpy()
+            cc = [tidx[(p, s)] for p, s in zip(c[m].astype(int).to_numpy(), season_arr[m])]
             rows.extend(rr); cols.extend(cc); vals.extend([1.0] * len(cc))
-    season_codes = {y: k for k, y in enumerate(sorted(ev["season"].unique()))}
-    n_sk, n_sc = len(sids), len(season_codes)
-    n_terms = n_sk * n_sc
-    season_arr = ev["season"].to_numpy()
-    cols2 = [c * n_sc + season_codes[season_arr[r]] for c, r in zip(cols, rows)]
     n_fix = 8
     score_rel = (ev["home_score"].to_numpy() - ev["away_score"].to_numpy()) * np.where(hs, 1, -1)
     base = n_terms
-    rows.extend(range(len(ev))); cols2.extend([base] * len(ev)); vals.extend([1.0] * len(ev))
+    rows.extend(range(len(ev))); cols.extend([base] * len(ev)); vals.extend([1.0] * len(ev))
     for k, lab in enumerate(("up", "tied", "down")):
         m = (score_rel > 0) if lab == "up" else (score_rel == 0) if lab == "tied" else (score_rel < 0)
-        rows.extend(np.where(m)[0]); cols2.extend([base + 1 + k] * int(m.sum()))
+        rows.extend(np.where(m)[0]); cols.extend([base + 1 + k] * int(m.sum()))
         vals.extend([1.0] * int(m.sum()))
     per = ev["period"].clip(upper=4).to_numpy().astype(int)
     for k in range(1, 5):
         m = per == k
-        rows.extend(np.where(m)[0]); cols2.extend([base + 4 + k - 1] * int(m.sum()))
+        rows.extend(np.where(m)[0]); cols.extend([base + 4 + k - 1] * int(m.sum()))
         vals.extend([1.0] * int(m.sum()))
-    X = sparse.csr_matrix((vals, (rows, cols2)), shape=(len(ev), n_terms + n_fix))
-    return X, sids, season_codes, n_terms, n_fix
+    X = sparse.csr_matrix((vals, (rows, cols)), shape=(len(ev), n_terms + n_fix))
+    season_codes = {y: k for k, y in enumerate(sorted(set(term_season.tolist())))}
+    return X, tidx, term_pid, term_season, season_codes, n_terms, n_fix
 
 
 def fit_side(ev, defend, label, reuse_lam=None):
@@ -153,7 +165,7 @@ def fit_side(ev, defend, label, reuse_lam=None):
     design structure/scale halves the wall clock. The v6 run of
     2026-11-18 did run the defense CV; its selected λ is recorded in the
     ledger next to the offense λ for comparison."""
-    X, sids, season_codes, n_terms, n_fix = design(ev, defend=defend)
+    X, tidx, term_pid, term_season, season_codes, n_terms, n_fix = design(ev, defend=defend)
     y = ev["our_xg"].to_numpy()
     G = (X.T @ X).toarray()
     b = X.T @ y
@@ -185,7 +197,7 @@ def fit_side(ev, defend, label, reuse_lam=None):
     cnt = np.asarray((X != 0).sum(axis=0)).ravel()[:n_terms]
     print(f"[{label}] λ={best_lam:.0f} "
           f"({'reused from offense' if reuse_lam is not None else 'interior'}) | "
-          f"terms {n_terms:,} | skaters {len(sids):,}", flush=True)
+          f"terms {n_terms:,} (present) | skaters {len(set(term_pid.tolist())):,}", flush=True)
 
     # split-half stability (computed while G still alive; halves freed eagerly)
     even = (ev["game_id"] % 2 == 0).to_numpy()
@@ -200,8 +212,9 @@ def fit_side(ev, defend, label, reuse_lam=None):
     both = [i for i in range(n_terms) if c_e[i] + c_o[i] >= 300]
     stab = corr([be[i] for i in both], [bo[i] for i in both])
     print(f"(a-{label}) split-half stability: r = {stab:.3f} over {len(both):,} player-seasons")
-    return {"X": X, "y": y, "beta": beta, "cnt": cnt, "sids": sids,
-            "season_codes": season_codes, "n_terms": n_terms, "n_fix": n_fix,
+    return {"X": X, "y": y, "beta": beta, "cnt": cnt, "tidx": tidx,
+            "term_pid": term_pid, "term_season": term_season,
+            "n_terms": n_terms, "n_fix": n_fix,
             "lam": best_lam, "stab": stab, "G": G, "b": b}
 
 
@@ -225,27 +238,30 @@ def main() -> int:
 
     # ---- (b) predictive: fit ≤2024, score 2025-26 via EXPLICIT β-mapping ----
     X, y = st["X"], st["y"]
-    n_sc = len(st["season_codes"])
-    c24, s25 = st["season_codes"][2024], st["season_codes"][2025]
+    tidx, term_pid, term_season = st["tidx"], st["term_pid"], st["term_season"]
     test_mask = (ev["season"] == 2025).to_numpy()
     G_t = st["G"] - (X[test_mask].T @ X[test_mask]).toarray()
     b_t = st["b"] - X[test_mask].T @ y[test_mask]
     beta_t = ridge_solve(G_t, b_t, st["lam"], st["n_fix"])
     del G_t, b_t
     st.pop("G"), st.pop("b")          # free the offense Gram before the defense fit
+    term_map24 = np.array([tidx.get((p, 2024), -1) for p in term_pid])
     Xmap = X[test_mask].tocoo()
     remap = Xmap.col.copy()
     is_term = remap < st["n_terms"]
-    remap[is_term] = (remap[is_term] // n_sc) * n_sc + c24
-    Xmap = sparse.csr_matrix((Xmap.data, (Xmap.row, remap)), shape=Xmap.shape)
+    ok = np.ones(len(remap), dtype=bool)
+    ok[is_term] = term_map24[remap[is_term]] >= 0
+    remap[is_term] = term_map24[remap[is_term]]
+    Xmap = sparse.csr_matrix((Xmap.data[ok], (Xmap.row[ok], remap[ok])), shape=Xmap.shape)
     pred_rows = np.zeros(len(ev))
     pred_rows[test_mask] = Xmap @ beta_t
     sk_cols = X[:, :st["n_terms"]].tocsc()   # column slicing O(nnz_col) — CSR here cost hours
-    sidx = {pid: i for i, pid in enumerate(st["sids"])}
     pred60, act60 = [], []
-    for pid in st["sids"]:
-        col25 = sidx[pid] * n_sc + s25
-        col24 = sidx[pid] * n_sc + c24
+    for pid in {int(p) for p, s in zip(term_pid, term_season) if s == 2025}:
+        col25 = tidx[(pid, 2025)]
+        col24 = tidx.get((pid, 2024))
+        if col24 is None:
+            continue
         on = np.asarray((sk_cols[:, col25] != 0).todense()).ravel() & test_mask
         n_on = int(on.sum())
         if n_on < 150 or st["cnt"][col24] < 150:
@@ -259,8 +275,8 @@ def main() -> int:
 
     # ---- (c) sanity: 2025-26 forward ranks, ≥150-attempt floor ----
     s25_terms = []
-    for pid in st["sids"]:
-        col = sidx[pid] * n_sc + s25
+    for pid in {int(p) for p, s in zip(term_pid, term_season) if s == 2025}:
+        col = tidx[(pid, 2025)]
         if st["cnt"][col] >= 150 and pos_by_pid.get(pid) in ("C", "L", "R"):
             s25_terms.append((col, names.get(pid, str(pid))))
     ranked = sorted(s25_terms, key=lambda t: -st["beta"][t[0]])
@@ -280,23 +296,19 @@ def main() -> int:
 
     overall = gate_a and gate_b and gate_c1 and gate_c2
     out = {"season": "2010-2026 pooled (EV)", "response": response_tag}
-    didx = {p: i for i, p in enumerate(dof["sids"])}
+    dtidx = dof["tidx"]
     players = []
-    for pid in st["sids"]:
-        for sy, code in st["season_codes"].items():
-            col = sidx[pid] * n_sc + code
-            if col < st["n_terms"] and st["cnt"][col] >= 50:
-                dcoef = None
-                di = didx.get(pid)
-                if di is not None:
-                    dcol = di * len(dof["season_codes"]) + dof["season_codes"].get(sy, -1)
-                    if 0 <= dcol < dof["n_terms"] and dof["cnt"][dcol] >= 50:
-                        dcoef = round(float(dof["beta"][dcol]), 5)
-                players.append({"nhl_pid": pid, "season": f"{sy}-{str(sy + 1)[2:]}",
-                                "name": names.get(pid, str(pid)), "pos": pos_by_pid.get(pid),
-                                "off_xg_coef": round(float(st["beta"][col]), 5),
-                                "def_xg_coef": dcoef,
-                                "events": int(st["cnt"][col])})
+    for i in range(st["n_terms"]):
+        if st["cnt"][i] < 50:
+            continue
+        pid, sy = int(term_pid[i]), int(term_season[i])
+        dcol = dtidx.get((pid, sy))
+        dcoef = round(float(dof["beta"][dcol]), 5) if (dcol is not None and dof["cnt"][dcol] >= 50) else None
+        players.append({"nhl_pid": pid, "season": f"{sy}-{str(sy + 1)[2:]}",
+                        "name": names.get(pid, str(pid)), "pos": pos_by_pid.get(pid),
+                        "off_xg_coef": round(float(st["beta"][i]), 5),
+                        "def_xg_coef": dcoef,
+                        "events": int(st["cnt"][i])})
     players.sort(key=lambda p: -p["off_xg_coef"])
 
     def clean(o):
@@ -312,7 +324,7 @@ def main() -> int:
     doc = {**out,
            "model": {"lambda_off": st["lam"], "lambda_def": dof["lam"],
                      "attempts": len(ev), "terms": len(players)},
-           "gates": {"stability_off": round(stab["off"], 3), "stability_def": round(stab["def"], 3),
+           "gates": {"stability_off": round(stab_off, 3), "stability_def": round(stab_def, 3),
                      "predictive": round(pc, 3),
                      "sanity": {"mcdavid_rank": mcd_rank, "elite_hits": elite_hits},
                      "pass": bool(overall)},
