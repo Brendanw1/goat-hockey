@@ -120,7 +120,9 @@ export type PlayerRow = {
   shots_pilot: number;
   impact?: { cf: number; ca: number; cf_pct: number | null; gf: number; ga: number;
              gf_pct: number | null; xgf: number; xca: number; xg_share: number | null;
-             on_toi_min: number };
+             on_toi_min: number;
+             ixg?: number; ixg60?: number | null; gf_minus_ixg?: number;
+             ixg_attempts?: number };
   edge?: Record<string, { speed_max_mph: number | null; speed_pct: number | null;
              speed_game: string | null; bursts_20plus: number | null; bursts_pct: number | null;
              distance_mi: number | null; distance_pct: number | null; top_shot_mph: number | null }>;
@@ -174,3 +176,15 @@ export type RapmDoc = {
   players: RapmPlayer[];
 };
 export const getRapm = cache(async () => (await readDoc("rapm.json")) as RapmDoc);
+
+export type XgBoardRow = {
+  pid: number; name: string; team: string | null; pos: string | null;
+  toi_min: number; ixg: number; ixg60: number | null;
+  gf_minus_ixg: number; attempts: number;
+};
+export type XgDoc = {
+  asof: string | null; season: string;
+  model: { name: string; val_auc: number; spec: string; coverage: string };
+  by_ixg: XgBoardRow[]; by_ixg60: XgBoardRow[]; by_finishing: XgBoardRow[];
+};
+export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);

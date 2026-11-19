@@ -115,6 +115,19 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
             <Tile label="CA" value={String(p.impact.ca)} />
             <Tile label="On-ice TOI" value={`${p.impact.on_toi_min}m`} />
           </div>
+          {p.impact.ixg != null && (
+            <div className="mt-2">
+              <p className="text-[10px] text-text-dim mb-1.5 uppercase tracking-widest">
+                GOAT xG v1 — own attempts (EV on-net, {p.impact.ixg_attempts ?? 0} attempts)
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                <Tile label="ixG" value={String(p.impact.ixg)} />
+                <Tile label="ixG / 60" value={p.impact.ixg60 != null ? String(p.impact.ixg60) : "—"} />
+                <Tile label="G − ixG" value={String(p.impact.gf_minus_ixg ?? 0)}
+                  tone={(p.impact.gf_minus_ixg ?? 0) > 0 ? "pos" : (p.impact.gf_minus_ixg ?? 0) < 0 ? "neg" : undefined} />
+              </div>
+            </div>
+          )}
         </section>
       )}
 

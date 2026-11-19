@@ -41,5 +41,6 @@ LOG=refresh.log
   $PY ../pipeline/build_era_analytics.py || echo "FAILED era"
   $PY ../pipeline/build_periods.py || echo "FAILED periods"
   $PY ../pipeline/hockey_export.py || echo "FAILED bake"
+  $PY ../pipeline/build_xg_surface.py || echo "FAILED xg surface"
   echo "=== refresh done $(date) ==="
 } >> "$LOG" 2>&1

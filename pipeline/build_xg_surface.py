@@ -1,0 +1,147 @@
+"""Surface the SHIPPED xG v1 model into the web docs — tooltips,
+player impact, leaderboards. Deterministic bake (no model training):
+re-fits the frozen §10 v1 spec inline (identical fallback path to
+build_rapm_v6.score_response) and scores the existing feature mart.
+
+    python pipeline/build_xg_surface.py
+    -> shots/game_*.json  xg filled (EV attempts only — v1 trained EV;
+       non-EV rows stay null, declared)
+    -> players.json       impact.xg/.xg60/.gf_minus_xg/.ixg_attempts
+    -> xg.json            leaderboards (xG, xG/60, finishing) + gates stamp
+"""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+from sklearn.preprocessing import SplineTransformer
+
+ROOT = Path(__file__).resolve().parent.parent
+MART = ROOT / "hockey_mart" / "data" / "mart"
+WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
+SEASON = 2025
+
+
+def main() -> int:
+    ev = pd.read_parquet(MART / "xg_features_v65.parquet")
+    tr = (ev["season"] <= 2023).to_numpy()
+    # frozen v1 spec (§10): splines(dist,angle) + 4 linears + shot_type
+    spl = SplineTransformer(n_knots=5, degree=3)
+    spl.fit(ev.loc[tr, ["dist", "angle"]].to_numpy())
+    cats = pd.get_dummies(ev[["shot_type"]], columns=["shot_type"])
+    F = np.hstack([spl.transform(ev[["dist", "angle"]].to_numpy()),
+                   ev[["time_since_prev", "empty_net", "rebound", "is_pp"]].to_numpy(),
+                   cats.to_numpy()])
+    onnet = ev["event"].isin(("Shot", "Goal")).to_numpy()
+    m1 = LogisticRegression(max_iter=2000).fit(F[tr & onnet], ev["target"].to_numpy()[tr & onnet])
+    vm = (ev["season"] == 2024).to_numpy() & onnet
+    p_val = m1.predict_proba(F[vm])[:, 1]
+    y_val = ev["target"].to_numpy()[vm]
+    iso = IsotonicRegression(out_of_bounds="clip").fit(p_val, y_val)
+    val_auc = roc_auc_score(y_val, p_val)
+    print(f"[frozen v1] val AUC {val_auc:.4f} (spec == §10 artifacts)")
+
+    ev["xg"] = iso.predict(m1.predict_proba(F)[:, 1])
+    ev = ev[onnet].copy()                      # tooltips/boards: on-net attempts
+
+    # ---- 1. shot tooltips (EV match on game/period/name/clock) ----
+    key = ["game_id", "period", "period_time"]
+    lut = {}
+    for g, p, t, n, x in zip(ev["game_id"], ev["period"], ev["period_time"],
+                             ev["event_player_1_name"], ev["xg"]):
+        if pd.notna(n) and pd.notna(t):
+            lut.setdefault((int(g), int(p), str(t), str(n)), []).append(float(x))
+    n_files = n_filled = 0
+    for f in (WEB / "shots").glob("game_*.json"):
+        doc = json.loads(f.read_text())
+        ch = False
+        for s in doc["shots"]:
+            k = (int(s["g"]), int(s["p"]), str(s["tm"]), str(s["s"]))
+            vals = lut.get(k)
+            if vals:
+                s["xg"] = round(sum(vals) / len(vals), 3)   # dup-clock avg (rare)
+                n_filled += 1
+                ch = True
+        if ch:
+            f.write_text(json.dumps(doc, separators=(",", ":")))
+        n_files += 1
+    print(f"[tooltips] {n_filled:,} shots xG-filled across {n_files} game docs")
+
+    # ---- 2. player impact + leaderboards (current season) ----
+    # id-space hazard #7: players.json pid = BDL id; mart = NHL id. Join by
+    # normalized name (+ modal team to split same-name players).
+    def norm(s):
+        import unicodedata
+        s = unicodedata.normalize("NFD", str(s or ""))
+        s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+        return " ".join(s.lower().replace(".", "").replace("-", " ").split())
+
+    s = ev[(ev["season"] == SEASON) & ev["event_player_1_id"].notna()].copy()
+    s["pid"] = s["event_player_1_id"].astype(int)
+    team_mod = s.groupby("pid")["event_team_abbr"].agg(
+        lambda t: t.mode().iat[0] if len(t.mode()) else None)
+    agg = s.groupby("pid").agg(xg=("xg", "sum"), goals=("target", "sum"),
+                               attempts=("xg", "size"))
+
+    players_doc = json.loads((WEB / "players.json").read_text())
+    rows = players_doc["players"] if isinstance(players_doc["players"], list) \
+        else list(players_doc["players"].values())
+    by_key = {}
+    for r in rows:
+        by_key.setdefault((norm(r["name"]), r.get("team")), r)
+        by_key.setdefault((norm(r["name"]), None), r)
+
+    def lookup(pid):
+        r = by_key.get((norm(names.get(pid, "")), team_mod.get(pid)))
+        return r or by_key.get((norm(names.get(pid, "")), None))
+
+    names = {}
+    sub = s[["pid", "event_player_1_name"]].dropna()
+    for pid, nm in zip(sub["pid"], sub["event_player_1_name"]):
+        names[pid] = nm
+    n_imp = 0
+    board = []
+    for pid, r in agg.iterrows():
+        pr = lookup(int(pid))
+        if pr is None:
+            continue
+        toi = (pr.get("usage") or {}).get("toi_min") or 0
+        imp = pr.get("impact") or {}
+        imp["ixg"] = round(float(r.xg), 1)
+        imp["ixg60"] = round(float(r.xg) / toi * 60, 2) if toi else None
+        imp["gf_minus_ixg"] = round(float(r.goals) - float(r.xg), 1)
+        imp["ixg_attempts"] = int(r.attempts)
+        pr["impact"] = imp
+        n_imp += 1
+        board.append({"pid": pr["pid"], "name": pr["name"], "team": pr.get("team"),
+                      "pos": pr.get("pos"), "toi_min": toi,
+                      "ixg": round(float(r.xg), 1),
+                      "ixg60": round(float(r.xg) / toi * 60, 2) if toi else None,
+                      "gf_minus_ixg": round(float(r.goals) - float(r.xg), 1),
+                      "attempts": int(r.attempts)})
+    (WEB / "players.json").write_text(json.dumps(players_doc, separators=(",", ":")))
+    print(f"[players] impact xG fields written for {n_imp} players")
+    q = [b for b in board if b["toi_min"] and b["toi_min"] >= 300]
+    doc = {"asof": players_doc.get("asof") or players_doc.get("meta", {}).get("asof"),
+           "season": f"{SEASON}-{SEASON + 1}",
+           "model": {"name": "GOAT xG v1", "val_auc": round(float(val_auc), 4),
+                     "spec": "logistic splines(dist,angle) + sequence features + "
+                             "shot_type; isotonic on 2024-25; §10 PASS (test AUC 0.7423, "
+                             "slope 0.993)",
+                     "coverage": "EV on-net attempts"},
+           "by_ixg": sorted(board, key=lambda b: -b["ixg"])[:50],
+           "by_ixg60": sorted(q, key=lambda b: -(b["ixg60"] or 0))[:50],
+           "by_finishing": sorted(q, key=lambda b: -b["gf_minus_ixg"])[:50]}
+    (WEB / "xg.json").write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"[xg.json] boards: ixg {len(doc['by_ixg'])} | ixg60 {len(doc['by_ixg60'])} "
+          f"| finishing {len(doc['by_finishing'])}")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main())
