@@ -894,3 +894,31 @@ hot-lines last-10. Feeds D2 features; ships to /lines page extension.
 
 Run: same go as §12 (R5 after R3). D1/D3 marts are data prep; D2 is the
 gated model.
+
+## §12 CORRECTION 1 (2026-11-20, pre-run — leak caught by gate alarm, run VOIDED and restarted)
+
+R2 launch-1 (build_xg_suite) printed XG-G val AUC 0.9362 / test 0.9467,
+slope 1.277, league −18.3% — gates (slope/league) correctly FAILed it.
+AUC ~0.94 for a goal model is impossible without leakage; investigation:
+- Mart bisect: dist+angle alone = 0.7419 (== v1 honest); +sequence = 0.7407
+  (clean). Suite-path ablation: full 0.9362 → **0.7411 with tis removed**.
+  Distribution tables looked honest (goal rate decays 5.5%→0.26% across
+  shift-time bands — the F4 effect is real), so the leak was not the value
+  but the MISSINGNESS: describe counts showed ~76% of GOALS lack tis vs
+  ~7% of shots.
+- Root cause proven 2998/3000: an uncovered goal's shift has end_s ==
+  goal second EXACTLY. The typeCode-505 goal marker ends the scorer's
+  recorded shift at the goal moment; the strict `t_s < end_s` coverage
+  condition excluded precisely those rows → tis_missing ≈ goal detector.
+- Fixes: coverage condition now INCLUSIVE of end_s in
+  hockey_features._f4_time_into_shift and probe_f4_shiftclock.py; mart
+  rebuild (R1-rerun) then R2 rerun. tis_missing retained (near-constant
+  post-fix, harmless).
+- Discipline: run-1 of R2 is VOID — construction error, caught by its own
+  gates before any selection/decision used the test metrics. Single-touch
+  budget restarts with the corrected feature (the touch was spent on a
+  leaked artifact, not on a model choice).
+- The F4 probe LOCK (§11) stands: its band table was computed on covered
+  rows only and the per-second mart table confirms the same monotone
+  decay (5.5% at 4-8s → 0.26% at 60s+); magnitudes shift slightly with
+  full coverage; re-verified post-fix in the rerun log.

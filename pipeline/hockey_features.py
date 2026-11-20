@@ -144,7 +144,12 @@ def _f4_time_into_shift(base, verbose=True):
     b["_t"] = b["_t"].astype("int64")
     m = b[["_t", "pid", "game_id", "period"]].merge(
         sh, on=["game_id", "period", "pid"], how="left")
-    cov = m[(m["start_s"] <= m["_t"]) & (m["_t"] < m["end_s"])]
+    # INCLUSIVE end: a goal marker ends the scorer's recorded shift AT the
+    # goal second — strict t<end excluded exactly the goal rows and made
+    # tis-missingness a label leak (§12 correction 2026-11-20: suite val
+    # AUC 0.9362 → 0.7411 without the feature; 2998/3000 uncovered goals
+    # had shift end == goal second exactly).
+    cov = m[(m["start_s"] <= m["_t"]) & (m["_t"] <= m["end_s"])]
     tis = dict(zip(zip(cov["game_id"], cov["period"], cov["pid"], cov["_t"]),
                    cov["_t"] - cov["start_s"]))
     base["time_into_shift_s"] = [

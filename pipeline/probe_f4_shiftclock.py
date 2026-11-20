@@ -48,7 +48,7 @@ def main():
 
     m = d.merge(sh, on=["game_id", "period", "pid"], how="left")
     m = m[m["t_s"].notna() & m["start_s"].notna()
-          & (m["t_s"] >= m["start_s"]) & (m["t_s"] < m["end_s"])].copy()
+          & (m["t_s"] >= m["start_s"]) & (m["t_s"] <= m["end_s"])].copy()
     m["tis"] = m["t_s"] - m["start_s"]
     print(f"matched {len(m):,} of {len(d):,} EV on-net shots to an active shooter shift "
           f"({len(m) / len(d):.1%})")
