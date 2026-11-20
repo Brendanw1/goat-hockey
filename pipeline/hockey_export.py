@@ -136,14 +136,29 @@ def bake() -> dict:
     # ---- reads.json: parse the ledger
     ledger = LEDGER.read_text()
     reads = []
-    for m in re.finditer(r"^## (§[\w]+) — ([^\n]+)\n(.*?)(?=^## |\Z)", ledger, re.M | re.S):
-        body = m.group(3)
-        verdict = re.search(r"\*\*VERDICT[^*]*\*\*:?[^—\n]*—?\s*([A-Z/]+)", body)
-        pre = "PRE-REGISTERED" in m.group(2) or "PRE-REGISTERED" in body[:200]
+    # Variant headers (## §10 AMENDMENTS ..., ## §9 v6 ...) share a base id:
+    # merge their bodies so verdicts recorded in later sub-sections surface
+    # on the base § (latest VERDICT line wins).
+    pat = re.compile(r"^## (§[\w]+)[^\n]*\n(.*?)(?=^## |\Z)", re.M | re.S)
+    merged: dict = {}
+    order: list = []
+    for m in pat.finditer(ledger):
+        base = re.match(r"§\w+", m.group(1)).group(0)
+        title = m.group(0).split("\n")[0][3:].strip()
+        if base not in merged:
+            merged[base] = {"id": base, "title": title, "bodies": []}
+            order.append(base)
+        merged[base]["bodies"].append(m.group(2))
+        if "PRE-REGISTERED" in title:
+            merged[base]["preregistered"] = True
+    for base in order:
+        sec = merged[base]
+        body = "\n".join(sec["bodies"])
+        hits = re.findall(r"VERDICT[^*\n]*?:\s*\**\s*(PASS|FAIL)", body, re.I)
         reads.append({
-            "id": m.group(1), "title": m.group(2).strip(),
-            "verdict": verdict.group(1) if verdict else None,
-            "preregistered": pre,
+            "id": base, "title": sec["title"],
+            "verdict": hits[-1].upper() if hits else None,
+            "preregistered": bool(sec.get("preregistered")),
             "body": body.strip()[:4000],
         })
     reads_doc = {"sections": reads}

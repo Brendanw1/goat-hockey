@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getLeaders, getXg } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
+import XgBoards from "@/components/XgBoards";
 
 export const metadata = { title: "Leaderboards" };
 export const revalidate = 900;
@@ -121,7 +122,7 @@ export default async function LeadersPage({
         not mart-derived.
       </p>
 
-      {/* GOAT xG v1 boards — our own validated model (§10 PASS) */}
+      {/* GOAT xG v1 boards — our own validated model (§10 PASS); interactive */}
       <section className="pt-4 space-y-3">
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -134,43 +135,15 @@ export default async function LeadersPage({
             our model
           </span>
         </header>
-        <div className="grid md:grid-cols-3 gap-3">
-          {([
-            { rows: xg.by_ixg, title: "Individual xG", sub: "total, EV on-net",
-              fmt: (v: number) => v.toFixed(1) },
-            { rows: xg.by_ixg60, title: "xG / 60", sub: "min 300 min",
-              fmt: (v: number) => v.toFixed(2) },
-            { rows: xg.by_finishing, title: "Goals − xG", sub: "finishing vs expectation",
-              fmt: (v: number) => (v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1)) },
-          ] as const).map(({ rows, title, sub, fmt }) => (
-            <div key={title} className="tile-edge rounded border border-border-subtle bg-surface-2">
-              <div className="px-3 pt-2.5 pb-1.5 border-b border-border-subtle">
-                <div className="text-xs font-bold uppercase tracking-widest text-ice">{title}</div>
-                <div className="text-[10px] text-text-dim">{sub}</div>
-              </div>
-              <div className="divide-y divide-border-subtle max-h-96 overflow-y-auto">
-                {rows.slice(0, 25).map((b, i) => (
-                  <Link key={`${b.pid}-${i}`} href={`/players/${b.pid}`}
-                    className="flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-surface-3 transition-colors">
-                    <span className={`tabular w-5 text-right ${i === 0 ? "text-lamp font-bold" : "text-text-dim"}`}>
-                      {i + 1}
-                    </span>
-                    <span className="flex-1 min-w-0 truncate">{b.name}</span>
-                    {b.team && (
-                      <span className="w-3.5 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold shrink-0"
-                        style={{ background: `${clubColor(b.team)}30`, color: clubColor(b.team) }}>
-                        {b.team}
-                      </span>
-                    )}
-                    <span className="tabular font-bold text-ice w-12 text-right">
-                      {fmt(title === "xG / 60" ? (b.ixg60 ?? 0) : title === "Individual xG" ? b.ixg : b.gf_minus_ixg)}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <XgBoards boards={[
+          ["Individual xG", "total, EV on-net", xg.by_ixg, (r) => r.ixg,
+            (v) => v.toFixed(1)],
+          ["xG / 60", "min 300 min TOI", xg.by_ixg60, (r) => r.ixg60 ?? 0,
+            (v) => v.toFixed(2)],
+          ["Goals − xG", "finishing vs expectation", xg.by_finishing,
+            (r) => r.gf_minus_ixg,
+            (v) => (v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1))],
+        ]} />
       </section>
     </div>
   );
