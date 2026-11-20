@@ -184,7 +184,9 @@ def fit_target(name, frame, med, artifacts):
                     art / "model.joblib")
     else:
         m2.booster_.save_model(str(art / "model.txt"))
-        joblib.dump({"iso": iso}, art / "model.joblib")
+        joblib.dump({"iso": iso, "feats": feats,
+                     "cat_dtypes": {c: list(L[c].cat.categories) for c in CAT}},
+                    art / "model.joblib")
     (art / "report.json").write_text(json.dumps(
         {"selected": best, "val": val, "test": tm, "slope": round(slope, 3),
          "league_pct": round(league, 1), "gates": {"auc": GATES.get(name),

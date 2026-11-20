@@ -1,0 +1,35 @@
+{
+ "selected": "M1_logistic",
+ "val": {
+  "M1_logistic": {
+   "log_loss": 0.00012,
+   "mae": 0.00012,
+   "rmse": 0.00013,
+   "brier": 0.0,
+   "auc": 1.0
+  },
+  "M2_lightgbm": {
+   "log_loss": 0.0,
+   "mae": 0.0,
+   "rmse": 0.0,
+   "brier": 0.0,
+   "auc": 1.0
+  },
+  "M3_catboost": {
+   "val_auc_only": 1.0
+  }
+ },
+ "test": {
+  "log_loss": 0.0,
+  "mae": 0.0,
+  "rmse": 0.0,
+  "brier": 0.0,
+  "auc": 1.0
+ },
+ "slope": 1.0,
+ "league_pct": -0.0,
+ "gates": {
+  "auc": 0.55,
+  "pass": true
+ }
+}

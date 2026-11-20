@@ -1,0 +1,35 @@
+{
+ "selected": "M2_lightgbm",
+ "val": {
+  "M1_logistic": {
+   "log_loss": 0.27994,
+   "mae": 0.15098,
+   "rmse": 0.28262,
+   "brier": 0.07987,
+   "auc": 0.7409
+  },
+  "M2_lightgbm": {
+   "log_loss": 0.27156,
+   "mae": 0.14984,
+   "rmse": 0.2787,
+   "brier": 0.07767,
+   "auc": 0.7605
+  },
+  "M3_catboost": {
+   "val_auc_only": 0.7598712857220498
+  }
+ },
+ "test": {
+  "log_loss": 0.28434,
+  "mae": 0.16349,
+  "rmse": 0.28657,
+  "brier": 0.08212,
+  "auc": 0.7493
+ },
+ "slope": 0.955,
+ "league_pct": -0.2,
+ "gates": {
+  "auc": 0.6,
+  "pass": true
+ }
+}

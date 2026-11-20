@@ -65,9 +65,11 @@ def score_response(ev):
         cat = ["shot_type"]
         if (SUITE / "model.txt").exists():            # M2 selected
             import lightgbm as lgb
-            L = ev[num + ["puck_travel_ft", "time_into_shift_s"] + cat].copy()
-            for c in cat:
-                L[c] = L[c].astype("category")
+            feats = art["feats"]
+            L = ev[[c for c in feats if c not in art["cat_dtypes"]]].copy()
+            for c, cats in art["cat_dtypes"].items():
+                L[c] = pd.Categorical(ev[c], categories=cats)
+            L = L[feats]                                   # exact training order
             p = lgb.Booster(model_file=str(SUITE / "model.txt")).predict(L)
             return art["iso"].predict(p), "suite XG-G (M2)"
         spl, sc, m1, cc = art["spl"], art["sc"], art["model"], art["cat_cols"]
