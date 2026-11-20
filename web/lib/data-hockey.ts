@@ -182,9 +182,18 @@ export type XgBoardRow = {
   toi_min: number; ixg: number; ixg60: number | null;
   gf_minus_ixg: number; attempts: number;
 };
+export type XgStatRow = {
+  pid: number; name: string; team: string | null; pos: string | null;
+  toi_min: number; games: number; attempts: number; goals: number;
+  ixg: number; ixg60: number | null; gf_minus_ixg: number;
+  xg_per_att: number; avg_dist_ft: number;
+  reb_share: number | null; reb60: number | null;
+  rush60: number | null; early_share: number; early60: number | null;
+};
 export type XgDoc = {
   asof: string | null; season: string;
   model: { name: string; val_auc: number; spec: string; coverage: string };
   by_ixg: XgBoardRow[]; by_ixg60: XgBoardRow[]; by_finishing: XgBoardRow[];
+  players: XgStatRow[];
 };
 export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);

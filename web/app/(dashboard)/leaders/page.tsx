@@ -135,15 +135,7 @@ export default async function LeadersPage({
             our model
           </span>
         </header>
-        <XgBoards boards={[
-          ["Individual xG", "total, EV on-net", xg.by_ixg, (r) => r.ixg,
-            (v) => v.toFixed(1)],
-          ["xG / 60", "min 300 min TOI", xg.by_ixg60, (r) => r.ixg60 ?? 0,
-            (v) => v.toFixed(2)],
-          ["Goals − xG", "finishing vs expectation", xg.by_finishing,
-            (r) => r.gf_minus_ixg,
-            (v) => (v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1))],
-        ]} />
+        <XgBoards players={xg.players} />
       </section>
     </div>
   );

@@ -125,6 +125,47 @@ def main() -> int:
                       "attempts": int(r.attempts)})
     (WEB / "players.json").write_text(json.dumps(players_doc, separators=(",", ":")))
     print(f"[players] impact xG fields written for {n_imp} players")
+
+    # ---- full stat table (per-player, 2025-26) for the interactive boards:
+    # rebound / rush / early-shift / shot-quality profile columns ----
+    s["reb_att"] = s["rebound"]
+    s["reb_goal"] = s["rebound"] * s["target"]
+    s["reb_xg"] = s["xg"] * s["rebound"]
+    s["rush_att"] = s["rush_v2"]
+    s["rush_goal"] = s["rush_v2"] * s["target"]
+    s["early_att"] = np.where(s["time_into_shift_s"] <= 20, 1.0, 0.0)
+    s["early_goal"] = s["early_att"] * s["target"]
+    s["early_xg"] = s["xg"] * s["early_att"]
+    full = s.groupby("pid").agg(
+        attempts=("xg", "size"), goals=("target", "sum"), ixg=("xg", "sum"),
+        avg_dist=("dist", "mean"), reb_att=("reb_att", "sum"),
+        reb_goal=("reb_goal", "sum"), reb_xg=("reb_xg", "sum"),
+        rush_att=("rush_att", "sum"), rush_goal=("rush_goal", "sum"),
+        early_att=("early_att", "sum"), early_goal=("early_goal", "sum"),
+        early_xg=("early_xg", "sum"))
+    stats = []
+    for pid, r in full.iterrows():
+        pr = lookup(int(pid))
+        if pr is None:
+            continue
+        toi = (pr.get("usage") or {}).get("toi_min") or 0
+        games = (pr.get("usage") or {}).get("games") or 0
+        stats.append({
+            "pid": pr["pid"], "name": pr["name"], "team": pr.get("team"),
+            "pos": pr.get("pos"), "toi_min": toi, "games": games,
+            "attempts": int(r.attempts), "goals": int(r.goals),
+            "ixg": round(float(r.ixg), 1),
+            "ixg60": round(float(r.ixg) / toi * 60, 2) if toi else None,
+            "gf_minus_ixg": round(float(r.goals) - float(r.ixg), 1),
+            "xg_per_att": round(float(r.ixg) / max(int(r.attempts), 1), 3),
+            "avg_dist_ft": round(float(r.avg_dist), 1),
+            "reb_share": round(float(r.reb_xg) / max(float(r.ixg), 1e-9) * 100, 1)
+                         if r.ixg > 0 else None,
+            "reb60": round(float(r.reb_att) / toi * 60, 2) if toi else None,
+            "rush60": round(float(r.rush_att) / toi * 60, 2) if toi else None,
+            "early_share": round(float(r.early_att) / max(int(r.attempts), 1) * 100, 1),
+            "early60": round(float(r.early_att) / toi * 60, 2) if toi else None,
+        })
     q = [b for b in board if b["toi_min"] and b["toi_min"] >= 300]
     doc = {"asof": players_doc.get("asof") or players_doc.get("meta", {}).get("asof"),
            "season": f"{SEASON}-{SEASON + 1}",
@@ -135,7 +176,8 @@ def main() -> int:
                      "coverage": "EV on-net attempts"},
            "by_ixg": sorted(board, key=lambda b: -b["ixg"])[:50],
            "by_ixg60": sorted(q, key=lambda b: -(b["ixg60"] or 0))[:50],
-           "by_finishing": sorted(q, key=lambda b: -b["gf_minus_ixg"])[:50]}
+           "by_finishing": sorted(q, key=lambda b: -b["gf_minus_ixg"])[:50],
+           "players": stats}
     (WEB / "xg.json").write_text(json.dumps(doc, separators=(",", ":")))
     print(f"[xg.json] boards: ixg {len(doc['by_ixg'])} | ixg60 {len(doc['by_ixg60'])} "
           f"| finishing {len(doc['by_finishing'])}")
