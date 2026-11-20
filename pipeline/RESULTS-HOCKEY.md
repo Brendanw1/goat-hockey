@@ -922,3 +922,28 @@ AUC ~0.94 for a goal model is impossible without leakage; investigation:
   rows only and the per-second mart table confirms the same monotone
   decay (5.5% at 4-8s → 0.26% at 60s+); magnitudes shift slightly with
   full coverage; re-verified post-fix in the rerun log.
+
+## §12 CORRECTION 2 (2026-11-20, post-R2-rerun — two suite targets VOIDED, amended verdict)
+
+R2 rerun (post leak-fix) printed "4/4 PASS" — but XG-OT_s1 (AUC 1.0,
+Brier 0.0) and XG-HD (AUC 1.0) are perfect scores, and perfect is the
+tell. Both are LEAKAGE-BY-CONSTRUCTION, registration errors of the suite
+design, not model results:
+- **XG-OT_s1**: flurry_pos is computed on ON-NET attempts only; Missed
+  rows keep 0 by construction → flurry_pos > 0 ⟺ on-target ⟺ y=1.
+  Perfect separation. VOID.
+- **XG-HD**: the label (dist ≤ 20ft ∪ rebound) is a deterministic function
+  of two model features (dist, rebound). The model re-derives its own
+  label. VOID. Any re-registration needs an OUTCOME label the features
+  don't encode (e.g., rebound-or-goal within 3s AFTER the attempt).
+- **XG-OT_s2** = XG-G exactly (same population, same y) — the hurdle
+  reduces to stage 1; stage 2 is redundant. Recorded, not scored twice.
+- **XG-G: the honest result.** M2 selected by the registered amendment
+  (leads Brier by 0.0022 AND AUC by 0.0196). TEST AUC 0.7493, slope
+  0.955, league −0.2% — **all gates PASS**; the reserved M2 test touch
+  consumed by design. This is GOAT xG v2's test line.
+- **XG-FA**: observational only — repeatability raw 0.777 = flurry 0.777
+  (MoneyPuck claim not confirmed again, n=419).
+AMENDED SUITE VERDICT: 1 honest target PASS (XG-G), 1 observational
+(XG-FA), 2 VOID (OT_s1, HD — re-registerable with outcome-based labels).
+R3 basins run on the XG-G artifacts (honest) — unaffected.
