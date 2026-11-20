@@ -1048,3 +1048,86 @@ requires the §12-b amendment (primary response = v1 for RAPM; suite M2
 remains the xG model) confirmed by the owner. The two roles are now
 measured as different jobs: M2 = discriminate attempts (tooltips/boards),
 v1-smooth = attribute to players (RAPM response).
+
+## §14 — PRE-REGISTERED (2026-11-20, before any run): component GAR on the B2 pooled design
+
+Structure per public practice (Evolving-Hockey: separate RAPMs per stat
+family, summed; components EVO/EVD/PP/PK/FAC/PEN): ONE design (B2 pooled
+player terms, the §12-b cell), MULTIPLE responses, each fit separately,
+summed into a goal-unit composite with weights MEASURED FROM OUR PBP
+(no invented constants):
+- EVO = xG-for (EV), response = v1-smooth (the §12-b finding: smooth
+  responses attribute; M2 discriminates) — already measured: stab 0.574.
+- EVD = xG-against (EV), defense design.
+- PPO = PP attempts-for (incidence response, count units) → goal units ×
+  league PP-goals-per-PP-attempt (measured).
+- SHD = SH attempts-against → × league SH-goals-per-SH-attempt-against.
+- FAC = faceoff differential (dot-design: winner/loser columns at the
+  dot) → × 0.006 goals/win (declared approximation, reported separately).
+- PEN = on-ice penalties drawn / taken (two responses) → minor drawn ×
+  league PP-xG-per-2min (measured), taken negated.
+GATES per component: split-half stability ≥ 0.55 (B2 design, ≥300-attempt
+terms; FAC/PEN reported with their own floors, gate noted per component).
+Composite = sum in goal units; ALSO reported per-component raw per-82.
+KNOWN LIMITATIONS declared: PP/PK attempts scored as counts (xG model is
+EV-trained — all-strengths xG = future suite extension); responses v1
+(suited to attribution); no QoC/QoT adjustments (teammate/opponent terms
+in-design cover it partially).
+Output: gar.json (per-player components + composite + stability stamps).
+
+## §15 — PRE-REGISTERED (2026-11-20, before any run): player archetypes via clustering
+
+Feature vector per player (2025-26, ≥300 min): usage (TOI/60, games,
+shift-pg), output (ixG/60, G−ixG, CF%, GF%), style (xG/attempt, avg shot
+distance, rebound ixG share, reb/60, rush/60, early-shift %/60), role
+(D1 line unit), position (F/D split models). STANDARDIZED. Methods
+(compared, selection by metrics not vibes):
+1. KMeans (k by silhouette across 4-10)
+2. GaussianMixture (k by BIC; soft probabilities kept)
+3. UMAP+HDBSCAN (density; no k; noise flag) — deps installed if missing
+4. Agglomerative (Ward) as a hierarchical reference
+VALIDATION (declared): silhouette, Davies-Bouldin, bootstrap stability
+(ARI over 20 resamples ≥ 0.7 target), and INTERPRETABILITY (top-3
+distinguishing features per cluster must read as hockey roles — the
+honest gate). Clustering is DESCRIPTIVE: it labels pages and feeds the
+§16 candidate (cluster-mean pooling prior replacing B4's career-mean
+shrink), never contribution attribution.
+Output: clusters.json (labels, probabilities, 2-D embedding coords for
+the frontend, per-cluster profiles).
+
+## §14 RUN VERDICT (2026-11-20): components built; per-component stability mixed; composite scoped to goal-unit terms
+
+Stability stamps (B2 pooled, split-half, floors as registered): **EVO
+0.574 ✓ | EVD 0.404 ✗ | PPO 0.449 ✗ | SHD 0.575 ✓ | FAC 0.771 ✓ |
+PEN 0.366 ✗.** Defense/offense asymmetry matches the literature
+(defensive RAPM is noisier). FAC's 0.771 after the formulation fix
+(y=+1; the first pass with y=0 was structurally null — b=0 → β→0 →
+split-half sign-flip noise −1.000, caught at the sanity step).
+Construction errors caught and fixed in-run (the depth-check process
+working): paired-design null, per-event-vs-total conflation, per-82
+normalization exploding on 2-game call-ups (career-gp normalization
+replaced it), sign conventions (EVD/SHD subtract). Composite scoped to
+the four goal-unit components: **gar82 = EVO + PPO×w_pp − EVD − SHD×w_sh**
+(FAC/PEN reported as raw per-82 differentials; their goal-value
+conversion needs a calibration pass — future). Display floor ≥100 career
+gp. Board (credible): McDavid 7.09, Hutson 5.57, Marner 4.70, Hyman 4.60,
+Stone 4.46, Crosby 4.43. weights: PP 0.0995 (measured 30,688/308,402),
+SH 0.0588, FAC 0.006 (declared), PEN 0.348 (declared ×3.5).
+
+## §15 RUN VERDICT (2026-11-20): KMeans descriptive partition usable; density methods say the space is CONTINUOUS
+
+- KMeans: forwards k=4 (sil 0.140, DB 1.87, ARI 0.65); defensemen k=10
+  (sil 0.128, ARI 0.43) — below the 0.7 stability target: marginal.
+- **HDBSCAN: 0 clusters, 100% noise at min_cluster_size 25→15→10 with
+  min_samples=5** — the honest finding: 13-D standardized stat vectors
+  form a CONTINUOUS skill spectrum, not discrete archetypes. Recorded;
+  density clustering is the wrong tool for this feature space.
+- GMM: BIC k=2 forwards / k=3 defensemen — broad spectra again.
+- Interpretability gate: KMeans profiles read as hockey roles (e.g.,
+  rush specialists +3.1σ rush/60; net-front cluster +1.7σ reb ixG%).
+- Verdict: descriptive labels ship (clusters.json, soft GMM
+  probabilities, PCA coords); the cluster-mean pooling prior (§16
+  candidate) is NOT justified by these stability numbers — B4's
+  career-mean shrink stays. Cluster-mean pooling would need the §12-b
+  stability insight applied differently (shrink toward POSITION×ROLE
+  means, not clusters).

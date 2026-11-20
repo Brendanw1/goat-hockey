@@ -147,3 +147,14 @@ slope 0.993, league −3.0%.
 11. Never mask pipeline exits through `head` (two crashes hidden this way).
 12. `qcut` bins drift between frames (M3 failure) — store train edges.
 13. json.dumps writes literal NaN — sanitize every nullable field.
+
+## 9. Environment hazard (ops, 2026-11-20)
+
+The KB venv was created with system-site-packages enabled: pandas, scipy,
+sklearn and lightgbm resolve to anaconda's site-packages. Installing
+compiled deps via pip into the venv SHADOWS anaconda's numpy and breaks
+the shared stack ABI-wide (umap-learn pulled numba, numba downgraded
+numpy, sklearn imports failed). Rule: NO compiled pip installs into this
+venv - use sklearn-native implementations (sklearn 1.9 ships HDBSCAN) or
+ask the owner for a dedicated env. Recovered by uninstalling the shadow;
+verified back on numpy 1.26.4 / sklearn 1.9.1.
