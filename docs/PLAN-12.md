@@ -130,3 +130,18 @@ v6 both sides chose 1000).
 - Tracking-data acquisition (the honest path to 0.75+ AUC class) — separate
   proposal when wanted.
 - CatBoost/pygam installs into the KB venv.
+
+## 9. §13 workstream — TOI projection + lineup intelligence (same go signal)
+
+Added 2026-11-19 at owner direction; full registration in ledger §13.
+
+| # | Deliverable | Kind | Gate |
+|---|---|---|---|
+| R5a | **D1 lines mart** — F-lines/D-pairs/PP units per team-game from shift co-occurrence (16-season shifts) | data prep | sanity checks only |
+| R5b | **D2 TOI projection** — next-game TOI per player: EWMA usage + line role + projected-lineup override + injury rules (OUT→0) + recent-form (ixG60, CF%) + B2B | gated model | MAE ≤ 3.5 min, ρ ≥ 0.80, beats last-5 baseline |
+| R5c | **D3 combos surface** — together-vs-apart xG/60 (our xG v1, on-ice ids), team line cards, hot lines last-10 | data prep + frontend | sanity checks only |
+
+External news/reporter source = adapter stub (owner picks: DailyFaceoff,
+ESPN MCP). v1 runs entirely on our docs. Staged: `build_lines_mart.py`
+(D1+D3 data); D2 script follows the suite scaffold pattern and is built
+at run time on the verified D1/D3 marts.

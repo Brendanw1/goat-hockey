@@ -856,3 +856,41 @@ Summary of what is registered:
 - Run order R1-R4 with budgets in PLAN-12 §7; owner starts. Ops landed
   at registration: shifts mart 16 seasons, nhl_direct verify-then-delete
   (5.64 GB deduped), pruned RAPM design (~28× compute, 9× memory).
+
+## §13 — PRE-REGISTERED (2026-11-19, before any run): TOI projection + lineup intelligence
+
+Added to the §12 batch at owner direction ("past lineups + news/reporter
+info to project TOI; combinations + who-is-hot trends"). Research basis:
+xG-based lineup optimization w/ player archetypes (Princeton thesis,
+2026); line-level xG evaluation practice (NaturalStatTrick/Evolving-Hockey
+line xG% with min-TOI filters); DFS optimizers tracking injuries + PP
+units. Data audited at registration: 602 BDL trial_lineups records
+(pre-game PROJECTED F/D/G + injured/scratched lists, 2024-2026), 116
+injury records (status/return_date), 15.99M-row 16-season shifts mart
+(actual usage), game_toi series + linemates mart.
+
+**D1 line reconstruction (deterministic, no gates):** forward lines +
+D-pairs + PP units per team-game from shift-start co-occurrence in
+shifts.parquet; line number = TOI rank. Sanity: per-team line TOI sums
+plausible; lines/game ~4F+3D.
+
+**D2 TOI projection model (gated):** predict next-game TOI per player.
+Features (all from our docs): EWMA game TOI (3/5/10), season avg, line
+role from D1 (line 1-4 + PP1 flag), position, linemate-stability share,
+projected-lineup override (trial_lineups tonight), injury status (OUT→0
+hard rule; day-to-day decays), B2B, recent-form performance (last-5
+ixG60, CF% — the "who's playing well" coach-reward channel), return-
+from-injury games-back. Families: baseline (last-5 mean) / ridge /
+LightGBM; temporal holdout (train Oct-Nov 2025, test Dec 2025+; random
+split forbidden). GATES: MAE ≤ 3.5 min AND Spearman ≥ 0.80 vs actual
+AND strictly beats last-5 baseline on both. External reporter/news
+adapter = interface stub; v1 uses ONLY our docs (owner picks source
+later — DailyFaceoff/ESPN MCP flagged).
+
+**D3 combinations surface (deterministic + frontend):** together-vs-
+apart xG/60 per forward pair/trio (our OWN xG v1 from the mart summed
+over attempts while both on ice — on-ice id columns), team line cards,
+hot-lines last-10. Feeds D2 features; ships to /lines page extension.
+
+Run: same go as §12 (R5 after R3). D1/D3 marts are data prep; D2 is the
+gated model.
