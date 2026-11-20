@@ -468,6 +468,10 @@ def main():
                     help="player_period_stats — EXPENSIVE: ~1.6K req/season and "
                          "redundant with plays timestamps; not in backfill")
     ap.add_argument("--registry", action="store_true")
+    ap.add_argument("--archive-all", action="store_true",
+                    help="verify-then-delete sweep over raw dirs (zstd level 10): "
+                         "compress any raw lacking a zst, delete raws with identical "
+                         "zst twins. Catches writers that bypass paged().")
     ap.add_argument("--convert", action="store_true")
     args = ap.parse_args()
 
@@ -536,6 +540,27 @@ def main():
             pull_box(con, season)
         for season in args.plays or []:
             pull_plays(con, season)
+        if args.archive_all:
+            import zstandard
+            raw_nhl = MART_ROOT / "data" / "raw_nhl"
+            freed = 0
+            import time as _t
+            for d in (RAW, raw_nhl):
+                for raw in sorted(Path(d).glob("*.jsonl")):
+                    if _t.time() - raw.stat().st_mtime < 600:
+                        print(f"archive-all: skip in-flight {raw.name}")
+                        continue
+                    z = raw.with_suffix(".jsonl.zst")
+                    blob = raw.read_bytes()
+                    if not z.exists():
+                        z.write_bytes(zstandard.ZstdCompressor(level=10).compress(blob))
+                    if zstandard.ZstdDecompressor().decompress(
+                            z.read_bytes(), max_output_size=2 ** 32) == blob:
+                        freed += len(blob)
+                        raw.unlink()
+                    else:
+                        print(f"archive-all: MISMATCH kept {raw.name}")
+            print(f"archive-all: freed {freed / 1e6:.1f} MB")
         if args.backfill:
             pull_games_all_default = range(1988, 2027)
             for season in pull_games_all_default:

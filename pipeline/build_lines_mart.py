@@ -32,51 +32,53 @@ COOC_MIN = 0.60
 
 
 def reconstruct_units(sh):
-    """Per team-game: shift-start co-occurrence -> candidate lines."""
+    """Per team-game: co-occurrence units from a players×clock presence
+    matrix (numpy) — the pure-Python pairwise interval scan was O(pairs ×
+    intervals) and crawled; the matrix build + P·Pᵀ is vectorized and runs
+    the full 20,533-game corpus in seconds. Unit TOI = SHARED seconds of
+    the unit (the ranking measure for line numbering), not individual TOI.
+    Greedy: strongest pair absorbs the third with most shared seconds to
+    BOTH; leftovers stay pairs (D-pairs)."""
     rows = []
-    sh = sh.sort_values(["game_id", "team", "start_s"])
     for (gid, team), g in sh.groupby(["game_id", "team"], sort=False):
-        shifts = {}
-        for pid, s0, s1 in zip(g["pid"], g["start_s"], g["end_s"]):
-            shifts.setdefault(int(pid), []).append((int(s0), int(s1)))
-        pids = sorted(shifts)
-        # pairwise shared seconds (interval intersection, small n per game)
-        shared = {}
-        for i, a in enumerate(pids):
-            for b in pids[i + 1:]:
-                t = 0
-                for a0, a1 in shifts[a]:
-                    for b0, b1 in shifts[b]:
-                        t += max(0, min(a1, b1) - max(a0, b0))
-                if t:
-                    shared[(a, b)] = t
-        if not shared:
+        pids = sorted(g["pid"].astype(int).unique())
+        if len(pids) < 2:
             continue
-        # greedy triples: strongest pair, absorb the third with most shared
-        # TOI to BOTH; repeat on remaining graph
+        pidx = {p: i for i, p in enumerate(pids)}
+        # period-offset clock: shifts are period-elapsed; 2000s > any period
+        off = g["period"].astype(int).to_numpy() * 2000
+        hi = int((off + g["end_s"].astype(int)).max()) + 1
+        P = np.zeros((len(pids), hi), dtype=np.float32)
+        for pid, o, s0, s1 in zip(g["pid"].astype(int), off,
+                                  g["start_s"].astype(int), g["end_s"].astype(int)):
+            P[pidx[pid], o + s0:o + s1] = 1.0
+        C = (P @ P.T).astype(np.int64)
+        np.fill_diagonal(C, 0)
         used, units = set(), []
-        edges = sorted(shared.items(), key=lambda kv: -kv[1])
-        for (a, b), _ in edges:
+        ii, jj = np.triu_indices(len(pids), k=1)
+        weights = C[ii, jj]
+        order = np.argsort(-weights)
+        for k in order:
+            w = int(weights[k])
+            if w <= 0:
+                break
+            a, b = int(pids[ii[k]]), int(pids[jj[k]])
             if a in used or b in used:
                 continue
-            cands = [p for p in pids if p not in used and p != a and p != b
-                     and shared.get((min(a, p), max(a, p)), 0) > 0
-                     and shared.get((min(b, p), max(b, p)), 0) > 0]
+            ia, ib = pidx[a], pidx[b]
+            cands = [p for p in pids if p not in used and p not in (a, b)
+                     and C[ia, pidx[p]] > 0 and C[ib, pidx[p]] > 0]
             if cands:
-                c = max(cands, key=lambda p: shared.get((min(a, p), max(a, p)), 0)
-                        + shared.get((min(b, p), max(b, p)), 0))
-                units.append((a, b, c))
+                c = max(cands, key=lambda p: int(C[ia, pidx[p]]) + int(C[ib, pidx[p]]))
+                units.append(((a, b, c), w + int(C[ia, pidx[c]]) + int(C[ib, pidx[c]])))
                 used.update((a, b, c))
-            elif a not in used and b not in used:      # leftover pair (D-pairs)
-                units.append((a, b))
+            else:
+                units.append(((a, b), w))
                 used.update((a, b))
-        for u in units:
-            toi = 0
-            for p in u:
-                toi += sum(e - s for s, e in shifts[p])
+        for pids_t, shared_toi in units:
             rows.append({"game_id": int(gid), "team": team,
-                         "pids": [int(p) for p in u], "n": len(u),
-                         "toi_s": int(toi)})
+                         "pids": list(pids_t), "n": len(pids_t),
+                         "toi_s": int(shared_toi)})
     df = pd.DataFrame(rows)
     # unit labels by TOI rank within team-game and size (F triplets, D pairs)
     df["toi_rank"] = df.groupby(["game_id", "team", "n"])["toi_s"].rank(
@@ -87,7 +89,7 @@ def reconstruct_units(sh):
 
 def main() -> int:
     sh = pd.read_parquet(MART / "shifts.parquet",
-                         columns=["game_id", "team", "pid", "start_s", "end_s", "pos"])
+                         columns=["game_id", "period", "team", "pid", "start_s", "end_s", "pos"])
     sh = sh[sh["pid"].notna() & (sh["pos"] != "G")]
     lines = reconstruct_units(sh)
     MART.parent.joinpath("data/mart")  # noop for path clarity
