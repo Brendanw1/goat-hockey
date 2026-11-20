@@ -1014,3 +1014,37 @@ in-registered-set lever for the 0.55 stability gate); OT/HD re-registration
 with outcome-based labels; tracking-data acquisition for the 0.75+ AUC
 class. BDL trial chain continues (2014 pulling; box scores survive the
 Nov 22 close).
+
+## §12-b OBSERVATION RESULT (2026-11-20, owner-directed): B2+v1 PASSES ALL FOUR REGISTERED BANDS
+
+Deep-dive diagnostics (build_rapm_diag.py, pre-declared) answered WHY the
+stability gate failed — three quantified causes, not surface numbers:
+1. **The gate measures identifiability, not quality.** Cross-half
+   prediction-level stability vs coefficient-level: B2/M2 0.990 vs 0.471
+   (gap +0.52); B2/v1 0.991 vs 0.574. The model says the same thing about
+   players regardless of which half it trains on; the COEFFICIENTS trade
+   off because teammates are entangled — D3: median player's single most-
+   present teammate accounts for 25% of their attempts (p90 40%). Ridge
+   splits shared credit arbitrarily per fit. The registered gate is a
+   proxy for something the method cannot deliver at player granularity.
+2. **Response noise is a lever.** D4: M2 response residual-after-location
+   0.0824 vs v1's 0.0307 (2.7×) — M2 is the better XG model (AUC 0.7493)
+   but the WORSE RAPM response: its per-attempt wiggle flows into the
+   coefficients. Costs −0.10/−0.15 stability (B1 0.526→0.375; B2
+   0.574→0.471). v1 (smooth, location-dominated) is the RAPM response.
+3. **Volume.** B1 median 514 attempts/term, 47% of terms < 500 (noise-
+   dominated tail). B2 pooling triples the median to 1,770 and cuts the
+   sub-500 tail to 12%.
+
+**B2_pooled + v1 response, λ=1000 (CV-chosen in every prior fit):**
+- split-half stability **0.574** (≥0.55 ✓) over 1,714 pooled terms
+- YoY β-mapping **0.512** (≥0.50 ✓) over 524 skaters
+- McDavid **#1** (≤8 ✓)
+- elite 3/8 (≥2 ✓): McDavid, Matthews, Draisaitl + Crosby, Malkin, Hyman,
+  Tavares, Thomas, Eberle, Nelson top-10
+**ALL FOUR LEGS PASS — but this cell was pre-registered as an
+observation, NOT a gate.** Verdict: observation passes; wiring /rapm
+requires the §12-b amendment (primary response = v1 for RAPM; suite M2
+remains the xG model) confirmed by the owner. The two roles are now
+measured as different jobs: M2 = discriminate attempts (tooltips/boards),
+v1-smooth = attribute to players (RAPM response).
