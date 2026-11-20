@@ -17,6 +17,7 @@ shared EV TOI; apart = each without the other; report together_minus_apart.
 """
 
 import json
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,13 @@ from sklearn.preprocessing import SplineTransformer
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
+BDL_RAW = ROOT / "hockey_mart" / "data" / "raw"
+
+
+def norm_name(sx: str) -> str:
+    sx = unicodedata.normalize("NFD", sx or "")
+    sx = "".join(c for c in sx if unicodedata.category(c) != "Mn")
+    return " ".join(sx.lower().replace(".", "").replace("-", " ").split())
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
 COOC_MIN = 0.60
 
@@ -87,10 +95,35 @@ def reconstruct_units(sh):
     return df
 
 
+def zst_lines(path: Path):
+    """Lines from a jsonl that may exist as raw OR .zst-only."""
+    import zstandard
+    if not path.exists() and path.with_suffix(".jsonl.zst").exists():
+        path = path.with_suffix(".jsonl.zst")
+    if path.suffix == ".zst":
+        blob = zstandard.ZstdDecompressor().decompress(path.read_bytes(), max_output_size=2 ** 32)
+        for l in blob.decode().splitlines():
+            if l.strip():
+                yield l
+    else:
+        for l in open(path):
+            if l.strip():
+                yield l
+
+
 def main() -> int:
     sh = pd.read_parquet(MART / "shifts.parquet",
-                         columns=["game_id", "period", "team", "pid", "start_s", "end_s", "pos"])
-    sh = sh[sh["pid"].notna() & (sh["pos"] != "G")]
+                         columns=["game_id", "period", "team", "pid", "start_s", "end_s", "pos",
+                                  "norm_name"])
+    # goalie exclusion robust to registry-nulls: pos=='G' OR name maps to a
+    # G in the CURRENT roster registry (D3 bug: goalie pairs with empty
+    # on-ice masks produced xg60 ~= 0)
+    pos_by_norm = {}
+    for line in zst_lines(BDL_RAW / "players_current.pages.jsonl"):
+        r = json.loads(line)
+        pos_by_norm[norm_name(r.get("full_name") or "")] = r.get("position_code")
+    is_g = (sh["pos"] == "G") | sh["norm_name"].map(pos_by_norm).eq("G")
+    sh = sh[sh["pid"].notna() & ~is_g.fillna(False)]
     lines = reconstruct_units(sh)
     MART.parent.joinpath("data/mart")  # noop for path clarity
     lines.to_parquet(MART / "lines.parquet", index=False)
@@ -172,7 +205,7 @@ def main() -> int:
         board.append({"a": names.get(a, name_by_pid.get(a, str(a))),
                       "b": names.get(b, name_by_pid.get(b, str(b))),
                       "toi_min": round(t_tog / 60, 0),
-                      "xg60_together": round(tog / (t_tog / 60), 2)})
+                      "xg60_together": round(tog * 3600 / t_tog, 2)})
     (WEB / "lines_xg.json").write_text(json.dumps(
         {"season": "2025-26", "pairs": board}, separators=(",", ":")))
     print(f"[D3] lines_xg.json: {len(board)} qualified pairs (>=300 shared min)")

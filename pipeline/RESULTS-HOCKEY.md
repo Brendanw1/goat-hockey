@@ -947,3 +947,70 @@ design, not model results:
 AMENDED SUITE VERDICT: 1 honest target PASS (XG-G), 1 observational
 (XG-FA), 2 VOID (OT_s1, HD — re-registerable with outcome-based labels).
 R3 basins run on the XG-G artifacts (honest) — unaffected.
+
+## §12 RUN VERDICT (2026-11-20): XG-G PASS = GOAT xG v2; basins FAIL; suite amended per corrections 1-2
+
+**R2 suite (post-corrections):** XG-G — M2 selected by the registered
+amendment (val Brier 0.07767/AUC 0.7605 vs M1 0.07987/0.7409; leads both
+beyond Δ0.002/Δ0.010). **TEST AUC 0.7493, slope 0.955, league −0.2% —
+GATES PASS. GOAT xG v2 = suite M2 + isotonic; supersedes v1 for tooltips
+and RAPM response** (v1: 0.7423/0.993/−3.0%). XG-FA observational
+(repeatability 0.777 = 0.777). XG-OT_s1/XG-HD VOID per correction 2.
+Artifacts: models/xg_suite/XG-G/ (M2 + recipe).
+
+**R3 basins (pruned design, response = suite XG-G M2):**
+- B1 player×season (14,483 present terms): stability 0.375 — the M2
+  response is noisier per-attempt than v1's smoothed response (v6's B1
+  with v1 response: 0.527) — response smoothness is itself a lever.
+- B2 pooled player terms (2,751): stability **0.471** (+0.096 over B1 —
+  the pooling lever works), YoY β-mapping **0.519 PASS**, McDavid #1,
+  elite **4/8** (only basin passing elite). λ=1000 interior.
+- B4 EB shrink: 0.376 (τ=2.6 — method-of-moments found almost no
+  between-player variance to shrink toward; near-no-op at these n).
+- OVERALL: FAIL vs 0.55 (B2 short by 0.079). **/rapm stays unwired.**
+- Recorded finding for the owner: B2+POOLED is the structural winner;
+  the one untried lever inside the registered set is B2 with the SMOOTHER
+  v1 response (B1+v1 measured 0.527; pooling + smoothing plausibly clears
+  0.55) — offered as a §12-b observation run, NOT a gate.
+- Batch compute: full 3-basin comparison ≈ 10 min (pruned design; was
+  4.5h in v6's unpruned form).
+
+**R5a/R5c (D1+D3):** lines.parquet 249,670 units over 20,533 games
+(6.1 units/team-game; greedy triples+pairs on numpy presence-matrix
+co-occurrence, unit TOI = shared seconds; goalies excluded via
+pos/registry-name). D3 pairs board: top-60 by shared games, ≥300 shared
+min; xG/60 values sane after two build fixes (goalie-pair masks; a ×60
+scale bug — xG/minute mislabeled per-60). Definitional note: numerator =
+EV on-net xG (v1 per-attempt), denominator = shared minutes ALL
+situations → conservative magnitudes by construction; EV-denominator
+variant deferred to a future pass.
+
+## §13 RUN VERDICT (2026-11-20): D2 TOI projection PASS — first §13 gate cleared
+
+**D2 (gated):** train Oct-Nov 2025 (14,670 player-games) → test Dec 2025+
+(32,902). Ridge: **MAE 1.95 min, ρ 0.854**; LightGBM 2.01/0.851; baseline
+last-5: 2.00/0.845. GATES: MAE ≤3.5 ✓ | ρ ≥0.80 ✓ | beats baseline on
+BOTH ✓ → **PASS.** Ridge selected (parsimony at parity; LGBM's edge is
+within noise). Features: EWMA 3/5/10, season-avg, games-prior, B2B,
+last-5 ixG60 (suite xG), last-5 on-ice CF%, prior-5 modal line role
+(D1), in_projected (BDL trial_lineups, crosswalked BDL→NHL via
+date+tricode; 32.4% of player-games). Artifact: export/web/
+toi_projection.json. Frontend wiring queued.
+- Build notes: three id-space traps handled (hazard #7): BDL game ids
+  (dates), BDL player ids (lineups), NHL pids (shifts/mart) — bridged via
+  the NHL-direct schedule (date+tricode) and the registry name join.
+- D1/D3 surfaces live (lines.parquet 249,670 units; lines_xg.json pairs
+  board — EV on-net xG over all-situation shared minutes, conservative
+  by construction; EV-denominator variant deferred).
+
+## §12/§13 BATCH CLOSE (2026-11-20)
+
+Shipped: GOAT xG v2 (suite XG-G PASS) wired to the surface bake —
+tooltips (55,146 EV attempts), player ixG blocks, leaderboards all
+re-stamped v2 (test AUC 0.7493). RAPM basins FAIL — /rapm unwired.
+D2 TOI projection PASS — projection doc baked. Open owner decisions:
+§12-b observation (B2 pooled + v1 smoother response — the untried
+in-registered-set lever for the 0.55 stability gate); OT/HD re-registration
+with outcome-based labels; tracking-data acquisition for the 0.75+ AUC
+class. BDL trial chain continues (2014 pulling; box scores survive the
+Nov 22 close).

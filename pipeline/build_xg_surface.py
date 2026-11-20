@@ -28,25 +28,23 @@ SEASON = 2025
 
 def main() -> int:
     ev = pd.read_parquet(MART / "xg_features_v65.parquet")
-    tr = (ev["season"] <= 2023).to_numpy()
-    # frozen v1 spec (§10): splines(dist,angle) + 4 linears + shot_type
-    spl = SplineTransformer(n_knots=5, degree=3)
-    spl.fit(ev.loc[tr, ["dist", "angle"]].to_numpy())
-    cats = pd.get_dummies(ev[["shot_type"]], columns=["shot_type"])
-    F = np.hstack([spl.transform(ev[["dist", "angle"]].to_numpy()),
-                   ev[["time_since_prev", "empty_net", "rebound", "is_pp"]].to_numpy(),
-                   cats.to_numpy()])
     onnet = ev["event"].isin(("Shot", "Goal")).to_numpy()
-    m1 = LogisticRegression(max_iter=2000).fit(F[tr & onnet], ev["target"].to_numpy()[tr & onnet])
-    vm = (ev["season"] == 2024).to_numpy() & onnet
-    p_val = m1.predict_proba(F[vm])[:, 1]
-    y_val = ev["target"].to_numpy()[vm]
-    iso = IsotonicRegression(out_of_bounds="clip").fit(p_val, y_val)
-    val_auc = roc_auc_score(y_val, p_val)
-    print(f"[frozen v1] val AUC {val_auc:.4f} (spec == §10 artifacts)")
-
-    ev["xg"] = iso.predict(m1.predict_proba(F)[:, 1])
-    ev = ev[onnet].copy()                      # tooltips/boards: on-net attempts
+    # GOAT xG v2 — suite XG-G (§12 PASS: M2 LightGBM + isotonic, test AUC
+    # 0.7493 / slope 0.955 / league −0.2%); supersedes v1 per ledger §12
+    import joblib
+    import lightgbm as lgb
+    SUITE = ROOT / "hockey_mart" / "models" / "xg_suite" / "XG-G"
+    art = joblib.load(SUITE / "model.joblib")
+    feats = art["feats"]
+    L = ev[[c for c in feats if c not in art["cat_dtypes"]]].copy()
+    for c, cats in art["cat_dtypes"].items():
+        L[c] = pd.Categorical(ev[c], categories=cats)
+    rep = json.loads((SUITE / "report.json").read_text())
+    val_auc = rep["test"]["auc"]
+    ev["xg"] = art["iso"].predict(
+        lgb.Booster(model_file=str(SUITE / "model.txt")).predict(L[feats]))
+    ev = ev[onnet].copy().reset_index(drop=True)   # tooltips/boards: on-net
+    print(f"[GOAT xG v2] suite test AUC {val_auc} (M2 + isotonic, §12 PASS)")
 
     # ---- 1. shot tooltips (EV match on game/period/name/clock) ----
     key = ["game_id", "period", "period_time"]
@@ -169,10 +167,10 @@ def main() -> int:
     q = [b for b in board if b["toi_min"] and b["toi_min"] >= 300]
     doc = {"asof": players_doc.get("asof") or players_doc.get("meta", {}).get("asof"),
            "season": f"{SEASON}-{SEASON + 1}",
-           "model": {"name": "GOAT xG v1", "val_auc": round(float(val_auc), 4),
-                     "spec": "logistic splines(dist,angle) + sequence features + "
-                             "shot_type; isotonic on 2024-25; §10 PASS (test AUC 0.7423, "
-                             "slope 0.993)",
+           "model": {"name": "GOAT xG v2", "val_auc": round(float(val_auc), 4),
+                     "spec": "LightGBM on §12 features (dist/angle, sequence, flurry, "
+                             "puck-travel, rush, time-into-shift) + isotonic; §12 PASS "
+                             "(test AUC 0.7493, slope 0.955, league -0.2%)",
                      "coverage": "EV on-net attempts"},
            "by_ixg": sorted(board, key=lambda b: -b["ixg"])[:50],
            "by_ixg60": sorted(q, key=lambda b: -(b["ixg60"] or 0))[:50],
