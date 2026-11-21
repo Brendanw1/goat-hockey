@@ -42,6 +42,9 @@ LAM = 1000.0  # interior CV choice in every prior fit (v6, v7 both sides)
 
 
 def response_v1(ev):
+    # baked column (bake-once, read-many): refitting cost ~3 min per script
+    if "xg_v1" in ev.columns:
+        return ev["xg_v1"].to_numpy()
     tr = (ev["season"] <= 2023).to_numpy()
     spl = SplineTransformer(n_knots=5, degree=3)
     spl.fit(ev.loc[tr, ["dist", "angle"]].to_numpy())

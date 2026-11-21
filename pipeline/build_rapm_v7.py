@@ -82,6 +82,9 @@ def score_response(ev):
                        pd.get_dummies(f[cat], columns=cat)
                        .reindex(columns=cc, fill_value=0).to_numpy()])
         return art["iso"].predict(m1.predict_proba(F)[:, 1]), "suite XG-G (M1)"
+    if "xg_v1" in ev.columns:                     # baked column, read-many
+        vm = (ev["season"] == 2024).to_numpy()
+        return ev["xg_v1"].to_numpy(), "GOAT xG v1 (baked)"
     spl = SplineTransformer(n_knots=5, degree=3)
     tr = (ev["season"] <= 2023).to_numpy()
     spl.fit(ev.loc[tr, ["dist", "angle"]].to_numpy())
