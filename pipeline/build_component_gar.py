@@ -104,10 +104,13 @@ def opponent_entries(frame, season_col="season"):
 def signed_incidence2(entries, seasons, pids, signs=None):
     """entries per event; sign per entry defaults +1 (or taken from the
     tuple's second element when signs is None and tuples carry it).
-    PRUNED (the §12 lesson, applied): only (player, season) combos that
-    actually occur get a column — absent combos are structurally zero and
-    their coefficients are exactly 0; dropping them is mathematically
-    identical and turns a 44K-term solve into a ~10K-term solve."""
+    PRUNED (the §12 lesson): only (player, season) combos that occur get a
+    column. FIXED-EFFECTS column appended (§14 dig-deeper fix): the first
+    incidence designs had NO intercept, so the league base rate lived in
+    the player coefficients — inflating their cross-half variance (PPO
+    0.449, PEN 0.366). The intercept absorbs the mean; coefficients become
+    rate DIFFERENCES vs average, the standard RAPM anchoring (v7's design()
+    carries 8 fixed dims for exactly this reason)."""
     pairs = sorted({(pid, s) for e, s in zip(entries, seasons) for pid, _ in e})
     tidx = {t: i for i, t in enumerate(pairs)}
     n_ps = len(pairs)
@@ -121,7 +124,8 @@ def signed_incidence2(entries, seasons, pids, signs=None):
             i = tidx.get((pid, s))
             if i is not None:
                 rows_i.append(k); cols_i.append(i); vals.append(sign)
-    X = sparse.csr_matrix((vals, (rows_i, cols_i)), shape=(len(entries), n_ps))
+        rows_i.append(k); cols_i.append(n_ps); vals.append(1.0)  # intercept
+    X = sparse.csr_matrix((vals, (rows_i, cols_i)), shape=(len(entries), n_ps + 1))
     return X, n_ps, pair_to_pid
 
 
@@ -194,6 +198,7 @@ def main() -> int:
         yv = np.ones(X.shape[0])
         evn = (a["game_id"].astype("int64").to_numpy() % 2 == 0)
         beta, tot, stab, both = split_stability(X, yv, LAM, 0, evn, FLOOR[kind])
+        both = [i for i in both if i < n_ps]     # intercept col is not a player
         # NOTE: lam applies to ALL columns here (no fixed effects in this
         # minimal design) — declared: incidence components are unanchored
         # rate attributions, compared across players within component.
@@ -222,6 +227,7 @@ def main() -> int:
     # split-half corr of two near-zero vectors is sign-flip noise, −1.0)
     beta_f, tot_f, stab_f, both_f = split_stability(
         Xf, np.ones(Xf.shape[0]), LAM, 0, evn_f, FLOOR["FAC"])
+    both_f = [i for i in both_f if i < n_f]      # intercept col is not a player
     vals = {int(fac_pair_pid[i]): {"total": float(beta_f[i]), "events": int(tot_f[i])}
             for i in both_f}
     out["FAC"] = {"stab": round(stab_f, 3), "n_terms": len(both_f), "vals": vals,
@@ -253,6 +259,7 @@ def main() -> int:
     # same standard formulation as FAC (y=0 was structurally null)
     beta_p, tot_p, stab_p, both_p = split_stability(
         Xp, np.ones(Xp.shape[0]), LAM, 0, evn_p, FLOOR["PEN"])
+    both_p = [i for i in both_p if i < n_pp]     # intercept col is not a player
     vals = {int(pen_pair_pid[i]): {"total": float(beta_p[i]), "events": int(tot_p[i])}
             for i in both_p}
     out["PEN"] = {"stab": round(stab_p, 3), "n_terms": len(both_p), "vals": vals,

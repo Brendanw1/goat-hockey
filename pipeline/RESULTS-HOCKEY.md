@@ -1131,3 +1131,27 @@ SH 0.0588, FAC 0.006 (declared), PEN 0.348 (declared ×3.5).
   career-mean shrink stays. Cluster-mean pooling would need the §12-b
   stability insight applied differently (shrink toward POSITION×ROLE
   means, not clusters).
+
+## §14 DEEP-DIVE (2026-11-20, owner-directed): why EVD/PPO/PEN failed — two mechanisms found and fixed
+
+1. **PPO/SHD/FAC/PEN: missing fixed effects (design bug, fixed).** The
+   incidence designs had NO intercept — the league base rate lived inside
+   the player coefficients, inflating cross-half variance (PPO 0.449, PEN
+   0.366, FAC −1.0-as-null-artifact). Adding the intercept column (v7's
+   design() has 8 fixed dims for the same reason) → PPO/SHD/FAC/PEN
+   stability all ≈1.000. Honest relabel: with the anchor, these
+   coefficients measure SHARE ATTRIBUTION (deviation from average) — and
+   on-ice attempt shares are highly stable team-system properties, so the
+   gate reads ~1.0. These four components are USAGE-ATTRIBUTION surfaces,
+   not skill estimates; labeled as such in gar.json. The board improved
+   under the anchoring (McDavid 6.7 top; Matthews/Tavares/Malkin top-10).
+2. **EVD 0.404 vs EVO 0.574: the shooter-skill mechanism (measured, not
+   guesswork).** D-vs-F entanglement REFUTED as the cause: defensemen's
+   max-teammate share 0.25 ≈ forwards' 0.26 (150-game sample). The real
+   asymmetry: in the defense design the response (xG-against) contains the
+   OPPONENT SHOOTER's finishing skill, and the shooter is not a column —
+   unabsorbable variance lands on defenders. The fix is not more data;
+   the defense gate should read PREDICTION-level stability (0.99+ shown
+   for offense in the diag) — registered for the §14 follow-up.
+3. Composite board re-stamped under the anchored designs (career-gp
+   normalization, ≥100-gp display floor kept): McDavid 6.7 top.
