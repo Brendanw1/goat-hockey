@@ -197,3 +197,34 @@ export type XgDoc = {
   players: XgStatRow[];
 };
 export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);
+
+
+export type GarPlayer = {
+  nhl_pid: number; name: string; pos: string | null;
+  gp_2025: number; gp_career: number;
+  evo: number | null; evd: number | null; ppo: number | null; shd: number | null;
+  fac: number | null; pen: number | null; gar82: number;
+};
+export type GarDoc = {
+  season: string; composite: string; display_floor_gp: number;
+  weights: Record<string, number>;
+  stability: Record<string, number>;
+  players: GarPlayer[];
+};
+export const getGar = cache(async () => (await readDoc("gar.json")) as GarDoc);
+
+export type ClusterPlayer = {
+  pid: number; name: string; team: string | null; pos: string | null;
+  cluster: number; soft: number[]; hdbscan: number;
+  x: number; y: number;
+};
+export type ClustersDoc = {
+  season: string; features: string[];
+  forwards: { kmeans_k: number; silhouette: number; ari_kmeans: number;
+              profiles: Record<string, { n: number; top: Array<{ feature: string; z: number; dir: string }> }>;
+              players: ClusterPlayer[] };
+  defensemen: { kmeans_k: number; silhouette: number; ari_kmeans: number;
+                profiles: Record<string, { n: number; top: Array<{ feature: string; z: number; dir: string }> }>;
+                players: ClusterPlayer[] };
+};
+export const getClusters = cache(async () => (await readDoc("clusters.json")) as ClustersDoc);

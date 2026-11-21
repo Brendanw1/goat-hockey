@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getLeaders, getXg } from "@/lib/data-hockey";
+import { getGar, getLeaders, getXg } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 import XgBoards from "@/components/XgBoards";
 
@@ -17,6 +17,7 @@ export default async function LeadersPage({
   const params = await searchParams;
   const { player, team } = await getLeaders();
   const xg = await getXg();
+  const gar = await getGar();
   const season = params.season === "2025" ? 2025 : 2026;
   const scope = params.scope === "team" ? "team" : "player";
 
@@ -136,6 +137,46 @@ export default async function LeadersPage({
           </span>
         </header>
         <XgBoards players={xg.players} />
+      </section>
+
+      {/* Component GAR (§14) — goal-unit composite, career-normalized */}
+      <section className="pt-4 space-y-3">
+        <header className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl tracking-wide">COMPONENT GAR</h2>
+            <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
+              {gar.composite} — stability stamps per component in Methods.
+            </p>
+          </div>
+          <div className="flex gap-1 text-[9px] uppercase tracking-widest">
+            {Object.entries(gar.stability).map(([k, v]) => (
+              <span key={k}
+                className={`px-1.5 py-0.5 rounded border ${v >= 0.55 ? "text-pos border-pos" : "text-text-dim border-border-subtle"}`}>
+                {k} {v.toFixed(2)}
+              </span>
+            ))}
+          </div>
+        </header>
+        <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle max-h-[30rem] overflow-y-auto">
+          {gar.players.slice(0, 40).map((g, i) => (
+            <Link key={`${g.nhl_pid}-${i}`} href={`/players/${g.nhl_pid}`}
+              className="flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-surface-3 transition-colors">
+              <span className={`tabular w-6 text-right ${i === 0 ? "text-lamp font-bold" : i < 3 ? "text-elite" : "text-text-dim"}`}>
+                {i + 1}
+              </span>
+              <span className="flex-1 min-w-0 truncate">{g.name}</span>
+              {g.pos && <span className="text-text-dim w-5">{g.pos}</span>}
+              <span className="tabular text-text-dim w-14 text-right">EVO {g.evo ?? "—"}</span>
+              <span className="tabular text-text-dim w-14 text-right">EVD {g.evd ?? "—"}</span>
+              <span className="tabular text-text-dim w-12 text-right">PP {g.ppo ?? "—"}</span>
+              <span className="tabular font-bold text-ice w-14 text-right">{g.gar82.toFixed(1)}</span>
+            </Link>
+          ))}
+        </div>
+        <p className="text-[10px] text-text-dim">
+          EVD/SHD subtracted (against-added). FAC/PEN raw differentials in the doc — goal-value
+          conversion pending §16 calibration wiring. Players &lt;100 career games hidden.
+        </p>
       </section>
     </div>
   );

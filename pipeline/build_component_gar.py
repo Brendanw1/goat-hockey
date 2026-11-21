@@ -34,8 +34,10 @@ ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
 LAM = 1000.0
-FAC_WIN_GOALS = 0.006   # declared approximation (published 0.005-0.01)
-PP_ATT_PER_MINOR = 3.5  # declared approximation
+# §16 measured weights (calibrate_fac_pen.py) — replaces declared approximations
+CAL = json.loads((ROOT / "hockey_mart" / "data" / "export" / "web" / "calibration.json").read_text()) \
+    if (ROOT / "hockey_mart" / "data" / "export" / "web" / "calibration.json").exists() \
+    else {"w_fac": 0.0076, "w_pen": 0.2794}
 FLOOR = {"EVO": 300, "EVD": 300, "PPO": 300, "SHD": 100, "FAC": 500, "PEN": 200}
 
 
@@ -146,10 +148,10 @@ def main() -> int:
     sh_att = int((att["strength"] == "SH").sum())
     sh_goals = int(((att["strength"] == "SH") & (att["event"] == "Goal")).sum())
     W = {"pp": pp_goals / max(pp_att, 1), "sh": sh_goals / max(sh_att, 1),
-         "fac": FAC_WIN_GOALS, "pen": pp_goals / max(pp_att, 1) * PP_ATT_PER_MINOR}
-    print(f"weights: PP {W['pp']:.4f} ({pp_goals}/{pp_att}) | SH {W['sh']:.4f} "
-          f"({sh_goals}/{sh_att}) | FAC {W['fac']} (declared) | PEN {W['pen']:.3f} "
-          f"(x{PP_ATT_PER_MINOR} att/minor, declared)", flush=True)
+         "fac": CAL["w_fac"], "pen": CAL["w_pen"]}
+    print(f"weights: PP {W['pp']:.4f} (measured) | SH {W['sh']:.4f} (measured) | "
+          f"FAC {W['fac']:.4f} (§16 measured) | PEN {W['pen']:.4f} (§16 measured)",
+          flush=True)
 
     # career games (all seasons) — the pooled-era totals must be normalized
     # by the pooled workload, NOT 2025-26 gp (2-game call-ups exploded 41x)
@@ -287,10 +289,12 @@ def main() -> int:
                 goals = v["total"] * v["events"] * out[comp].get("weight", 1.0)
                 row[comp.lower()] = round(sign * goals * scale, 2)
                 s += sign * goals * scale
-        for comp in ("FAC", "PEN"):
+        for comp, sign in (("FAC", 1.0), ("PEN", 1.0)):
             v = out[comp]["vals"].get(int(p))
             if v:
-                row[comp.lower()] = round(v["total"] * scale, 2)
+                goals = v["total"] * out[comp]["weight"]  # per-event × weight
+                row[comp.lower()] = round(sign * goals * scale, 2)
+                s += sign * goals * scale
         row["gar82"] = round(s, 2)
         players.append(row)
     players.sort(key=lambda r: -r["gar82"])
@@ -301,9 +305,8 @@ def main() -> int:
 
     doc = {"season": "2010-2026 pooled (components), per-82 = 82/career-gp",
            "display_floor_gp": 100,
-           "composite": "gar82 = EVO + PPO*w_pp - EVD - SHD*w_sh (goal units); "
-                        "FAC/PEN reported as raw per-82 differentials (goal-value "
-                        "conversion needs calibration - future)",
+           "composite": "gar82 = EVO + PPO*w_pp - EVD - SHD*w_sh + FAC*w_fac + "
+                        "PEN*w_pen (all goal units, §16 measured weights)",
            "weights": {k: round(v, 4) for k, v in W.items()},
            "stability": {k: out[k]["stab"] for k in out},
            "floors": FLOOR,

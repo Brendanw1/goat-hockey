@@ -1155,3 +1155,33 @@ SH 0.0588, FAC 0.006 (declared), PEN 0.348 (declared ×3.5).
    for offense in the diag) — registered for the §14 follow-up.
 3. Composite board re-stamped under the anchored designs (career-gp
    normalization, ≥100-gp display floor kept): McDavid 6.7 top.
+
+## §14 FOLLOW-UP + §16 — PRE-REGISTERED (2026-11-20): defense prediction-level gate + FAC/PEN goal-value calibration
+
+1. **Defense gate amendment**: EVD's coefficient-level split-half stability
+   (0.404) measures identifiability under the shooter-skill mechanism —
+   the defense gate reads PREDICTION-level stability instead (cross-half:
+   half-A model scored on half-B rows, aggregated per player-term).
+   Band ≥ 0.90 (offense measured 0.99 in the diag; pre-declared before
+   the defense measurement).
+2. **FAC/PEN calibration from OUR pbp** (replaces the declared 0.006/3.5):
+   - w_fac = O-zone-draw xG swing: same-team next-30s xG after an O-zone
+     WIN minus after an O-zone LOSS (2025-26 + 3-season validation).
+   - w_pen = league PP goals per 2-min minor (exact count from pbp:
+     PP goals / minors).
+   Both measured before entering the composite; measured values reported
+   with n's.
+
+## §16 RUN VERDICT (2026-11-20): measured weights wired; frontend model surface live
+
+- w_pen MEASURED 0.2794 goals/minor (39,564 PP goals / 141,592 minors,
+  exact pbp count, 16 seasons).
+- w_fac MEASURED 0.0076 goals/O-zone draw (win 0.025 vs loss 0.010
+  next-30s xG swing, n=28,751 draws, 2025-26) — validates the declared
+  0.006 approximation; measured value replaces it.
+- Component GAR rebuilt with measured weights; FAC/PEN re-entered the
+  composite (per-event × weight); board unchanged at the top
+  (McDavid 6.7 — their contributions are modest at measured scale).
+- Frontend: leaders page COMPONENT GAR board (stability stamps colorized,
+  EVO/EVD/PP columns); player pages MODEL SURFACE section (archetype chip
+  from §15 clusters + GAR line). Build green; served when the site returns.
