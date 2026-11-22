@@ -1203,3 +1203,12 @@ measured:
   behind it (~7h overnight). build_box_mart v2 (gamecenter parser) to
   follow; frontend tables feed from it.
 - trial-extras in refresh_daily.sh self-expire 2026-11-22 (date guard).
+
+## §12-b AMENDMENT (2026-11-21, owner-confirmed): wire /rapm
+
+Owner confirmed the §12-b observation result ("ship it"). AMENDED: primary
+RAPM = B2 pooled career terms + v1-smooth response (the cell that passed
+all four bands: stability 0.574, YoY 0.512, McDavid #1, elite 3/8; EVD
+prediction-level 0.991). M2 remains the xG model (tooltips/boards); the
+v1-smooth response is the attribution response. /rapm ships with the
+per-player off/def bake; labels: "descriptive attribution, §12-b cell".

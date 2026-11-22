@@ -165,14 +165,12 @@ export const getLinemates = cache(async () => (await readDoc("linemates.json")) 
 
 export type RapmPlayer = {
   nhl_pid: number; name: string; pos: string | null;
-  coef: number; per60: number | null; events: number; toi_min: number;
+  gp_career: number; off82: number; def82: number | null;
 };
 export type RapmDoc = {
-  season: string;
-  model: { lambda: number; attempts: number; skaters: number; response: string };
-  gates: { stability: { r: number; pass: boolean };
-           predictive: { r: number; pass: boolean };
-           sanity_mcdavid_rank: number | null; pass: boolean };
+  season: string; design: string; label: string;
+  stability: { off_coef: number; def_coef: number; note: string };
+  gates: { stability_off: number; yoy: number; mcdavid_rank: number; elite: string };
   players: RapmPlayer[];
 };
 export const getRapm = cache(async () => (await readDoc("rapm.json")) as RapmDoc);
