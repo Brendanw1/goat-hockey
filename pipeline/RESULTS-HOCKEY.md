@@ -1185,3 +1185,21 @@ SH 0.0588, FAC 0.006 (declared), PEN 0.348 (declared ×3.5).
 - Frontend: leaders page COMPONENT GAR board (stability stamps colorized,
   EVO/EVD/PP columns); player pages MODEL SURFACE section (archetype chip
   from §15 clusters + GAR line). Build green; served when the site returns.
+
+## §17 OPS PIVOT (2026-11-21): BDL trial cancelled mid-harvest — box tier lost; free gamecenter path deployed
+
+The owner cancelled the BDL trial at ~2026-11-21 afternoon. Consequences,
+measured:
+- **player_periods: COMPLETE before the cancel** (all 17 seasons archived —
+  the gated-first ordering finished with hours to spare). No loss.
+- **box-all: FAILED at 22:08:32** — the chain reached it AFTER the cancel
+  ("tier does not include..." on probe). Only a partial box_2005 exists
+  (48,900 rows, no receipt). The "box survives the close" plan assumed
+  access through Nov 22 — cancellation timing invalidated it. Honest loss
+  note: BDL box history 2005-2026 is NOT secured.
+- **Recovery deployed**: nhl_direct --boxscores (gamecenter boxscore, free
+  league API — the same feed BDL proxies, §7-proven identical). 2025-26
+  sweep launched (1,394 games, ~30 min); historical 2024→2010 chained
+  behind it (~7h overnight). build_box_mart v2 (gamecenter parser) to
+  follow; frontend tables feed from it.
+- trial-extras in refresh_daily.sh self-expire 2026-11-22 (date guard).

@@ -176,6 +176,9 @@ def main():
     ap.add_argument("--schedule", type=int, metavar="SEASON")
     ap.add_argument("--plays", type=int, metavar="SEASON")
     ap.add_argument("--shifts", type=int, metavar="SEASON")
+    ap.add_argument("--boxscores", type=int, metavar="SEASON",
+                    help="gamecenter boxscore per game (free; replaces the "
+                         "BDL box tier lost at trial cancel 2026-11-21)")
     ap.add_argument("--pilot", action="store_true", help="schedule 2025 + 5 games of plays+shifts (§7)")
     ap.add_argument("--edge", nargs=1, metavar="SEASONPAIR",
                     help="EDGE skater-detail pull, e.g. --edge 20242025")
@@ -183,7 +186,7 @@ def main():
     RAW.mkdir(parents=True, exist_ok=True)
     con = state()
     try:
-        seasons = [2025] if args.pilot else [args.schedule or args.plays or args.shifts]
+        seasons = [2025] if args.pilot else [args.schedule or args.plays or args.shifts or args.boxscores]
         season = seasons[0]
         if args.schedule or args.pilot:
             path = RAW / f"schedule_{season}.pages.jsonl"
@@ -217,6 +220,23 @@ def main():
             if not args.pilot and done == len(sample):
                 archive(path)
             print(f"nhl_plays {season}: {done} games")
+        if args.boxscores:
+            gids = games_for_season(con, season)
+            path = RAW / f"boxscores_{season}.pages.jsonl"
+            done = 0
+            for gid in gids:
+                key = f"{season}_{gid}"
+                if already(con, "nhl_boxscores", key):
+                    continue
+                j = get(f"{API_WEB}/gamecenter/{gid}/boxscore")
+                append_rows(path, [j], {"nhl_id": gid})
+                mark(con, "nhl_boxscores", key, "ok")
+                done += 1
+                if done % 100 == 0:
+                    print(f"boxscores {season}: {done}/{len(gids)}...", flush=True)
+            if done == len(gids):
+                archive(path)
+            print(f"boxscores {season}: {done} games", flush=True)
         if args.shifts or args.pilot:
             gids = games_for_season(con, season)
             sample = gids[:5] if args.pilot else gids

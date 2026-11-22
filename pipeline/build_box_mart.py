@@ -65,6 +65,7 @@ def main() -> int:
         frames.append(pd.DataFrame(rows))
         print(f"  box {ss}: {len(rows):,}", flush=True)
     df = pd.concat(frames, ignore_index=True)
+    df["toi"] = df["toi"].map(lambda v: str(v) if pd.notna(v) else None)
     df["toi_s"] = df["toi"].map(
         lambda v: (int(str(v).split(":")[0]) * 60 + int(str(v).split(":")[1]))
         if pd.notna(v) and ":" in str(v) else np.nan)
