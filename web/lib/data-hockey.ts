@@ -228,3 +228,11 @@ export type ClustersDoc = {
                 players: ClusterPlayer[] };
 };
 export const getClusters = cache(async () => (await readDoc("clusters.json")) as ClustersDoc);
+
+
+export type XgPair = {
+  a: string; b: string; toi_min: number; xg60_together: number;
+};
+export const getLinePairs = cache(async () => (await readDoc("lines_xg.json")) as {
+  season: string; pairs: XgPair[];
+});

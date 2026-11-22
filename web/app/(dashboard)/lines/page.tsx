@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getLinemates } from "@/lib/data-hockey";
+import { getLinemates, getLinePairs } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
 export const metadata = { title: "Lines — shared-ice combinations" };
@@ -16,6 +16,7 @@ export default async function LinesPage({
 }) {
   const { team } = await searchParams;
   const { teams, season, method } = await getLinemates();
+  const pairsDoc = await getLinePairs();
   const abbrs = Object.keys(teams).sort();
   const active = team && teams[team] ? team : abbrs[0];
   const pairs = teams[active] ?? [];
@@ -62,6 +63,29 @@ export default async function LinesPage({
           );
         })}
       </div>
+      <section className="pt-4 space-y-3">
+        <header>
+          <h2 className="font-display text-xl tracking-wide">GOAT xG — qualified duos</h2>
+          <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
+            Together-xG/60 (EV on-net, GOAT xG v2 per-attempt summed while both on ice),
+            top pairs by shared games, ≥300 shared minutes, 2025-26. Conservative: denominator
+            is all-situation shared time.
+          </p>
+        </header>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+          {pairsDoc.pairs.slice(0, 12).map((p, i) => (
+            <div key={`${p.a}-${p.b}-${i}`}
+              className="tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2">
+              <div className="text-sm text-ice font-bold truncate">{p.a} <span className="text-text-dim">+</span> {p.b}</div>
+              <div className="flex items-center justify-between mt-1">
+                <span className="text-[10px] text-text-dim tabular">{p.toi_min.toFixed(0)} shared min</span>
+                <span className="tabular text-lg font-bold text-lamp">{p.xg60_together.toFixed(2)}</span>
+              </div>
+              <div className="text-[9px] uppercase tracking-widest text-text-dim">xG / 60 together</div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
