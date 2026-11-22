@@ -19,6 +19,7 @@ Per-82 normalization: attributed pooled-era total × 82 / 2025-26 gp
 """
 
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -303,6 +304,17 @@ def main() -> int:
     # from the board. Model unchanged; this is a presentation rule.
     board = [p for p in players if p["gp_career"] >= 100]
 
+    # hazard-13 guard: json.dumps writes literal NaN (invalid JSON) — walk
+    # the doc and convert non-finite floats to None before the write
+    def clean(o):
+        if isinstance(o, float) and not math.isfinite(o):
+            return None
+        if isinstance(o, dict):
+            return {k: clean(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [clean(v) for v in o]
+        return o
+
     doc = {"season": "2010-2026 pooled (components), per-82 = 82/career-gp",
            "display_floor_gp": 100,
            "composite": "gar82 = EVO + PPO*w_pp - EVD - SHD*w_sh + FAC*w_fac + "
@@ -311,7 +323,7 @@ def main() -> int:
            "stability": {k: out[k]["stab"] for k in out},
            "floors": FLOOR,
            "players": board[:1000]}
-    (WEB / "gar.json").write_text(json.dumps(doc, separators=(",", ":")))
+    (WEB / "gar.json").write_text(json.dumps(clean(doc), separators=(",", ":")))
     print("top-10 GAR/82 (gp>=100):", [(p["name"], p["gar82"]) for p in board[:10]],
           flush=True)
     return 0

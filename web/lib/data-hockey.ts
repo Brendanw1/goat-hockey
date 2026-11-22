@@ -17,9 +17,15 @@ export { clubColor } from "./clubs";
 const ROOT = process.env.HOCKEY_DATA
   ?? path.join(process.cwd(), "..", "hockey_mart", "data", "export", "web");
 
-const readDoc = cache(async (name: string): Promise<unknown> => {
-  const raw = await fs.readFile(path.join(ROOT, name), "utf8");
-  return JSON.parse(raw);
+// §17 deployment: docs are mirrored to R2 (hockey/ prefix, .json.gz keys);
+// USE_LOCAL_DATA=true reads the same local dir for dev (r2.ts handles both).
+import { fetchGzippedJson } from "./r2";
+const readDoc = (async (name: string): Promise<unknown> => {
+  // R2 in prod; the local export dir when USE_LOCAL_DATA=true (r2.ts owns
+  // both modes — keys are the .json.gz mirrors from hockey_mart/r2_sync.py)
+  const doc = await fetchGzippedJson(`${name}.gz`);
+  if (doc === null) throw new Error(`doc not found on R2: ${name}`);
+  return doc;
 });
 
 export type Meta = {
