@@ -91,7 +91,9 @@ function ShotTooltip({ row }: { row: ShotRow }) {
       </div>
       {row.xg != null && (
         <div className="mt-1.5 flex items-center justify-between text-[10px]">
-          <span className="text-text-dim uppercase tracking-widest">xG (external model)</span>
+          <span className="text-text-dim uppercase tracking-widest">
+            {row.ty === "miss" ? "GOAT xG v2 (deserved — if on net)" : "GOAT xG v2"}
+          </span>
           <span className="tabular font-bold text-lamp">{row.xg.toFixed(3)}</span>
         </div>
       )}

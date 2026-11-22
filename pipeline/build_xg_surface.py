@@ -43,16 +43,22 @@ def main() -> int:
     val_auc = rep["test"]["auc"]
     ev["xg"] = art["iso"].predict(
         lgb.Booster(model_file=str(SUITE / "model.txt")).predict(L[feats]))
-    ev = ev[onnet].copy().reset_index(drop=True)   # tooltips/boards: on-net
-    print(f"[GOAT xG v2] suite test AUC {val_auc} (M2 + isotonic, §12 PASS)")
+    # §10 amendment coverage: missed rows keep their scored xg at INFERENCE
+    # (deserved xG — "if it flew true"); boards stay on-net, tooltips carry
+    # both. Missed = frame-hits (posts/crossbar) + all wide misses.
+    ev_miss = ev[~onnet].copy().reset_index(drop=True)
+    ev = ev[onnet].copy().reset_index(drop=True)   # boards: on-net only
+    print(f"[GOAT xG v2] suite test AUC {val_auc} (M2 + isotonic, §12 PASS) | "
+          f"inference rows: {len(ev_miss):,} missed (deserved xG)", flush=True)
 
     # ---- 1. shot tooltips (EV match on game/period/name/clock) ----
     key = ["game_id", "period", "period_time"]
     lut = {}
-    for g, p, t, n, x in zip(ev["game_id"], ev["period"], ev["period_time"],
-                             ev["event_player_1_name"], ev["xg"]):
-        if pd.notna(n) and pd.notna(t):
-            lut.setdefault((int(g), int(p), str(t), str(n)), []).append(float(x))
+    for src in (ev, ev_miss):
+        for g, p, t, n, x in zip(src["game_id"], src["period"], src["period_time"],
+                                 src["event_player_1_name"], src["xg"]):
+            if pd.notna(n) and pd.notna(t) and pd.notna(x):
+                lut.setdefault((int(g), int(p), str(t), str(n)), []).append(float(x))
     n_files = n_filled = 0
     for f in (WEB / "shots").glob("game_*.json"):
         doc = json.loads(f.read_text())
