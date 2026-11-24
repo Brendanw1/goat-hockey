@@ -11,9 +11,13 @@ into the odds doc.
 import json
 import re
 from collections import defaultdict
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data"
@@ -24,13 +28,13 @@ SEASON = 2026
 
 
 def teams_map() -> dict:
-    rows = [json.loads(l) for l in open(RAW / "teams.pages.jsonl")]
+    rows = [json.loads(l) for l in raw_lines(RAW / "teams.pages.jsonl")]
     return {r["id"]: {"abbr": r["tricode"], "name": r["full_name"]} for r in rows}
 
 
 def standings_ctx() -> dict:
     out = {}
-    for l in open(RAW / "standings_2026.pages.jsonl"):
+    for l in raw_lines(RAW / "standings_2026.pages.jsonl"):
         s = json.loads(l)
         out[s["team"]["id"]] = {"conf": s["conference_name"], "div": s["division_name"]}
     return out
@@ -54,7 +58,7 @@ def build_stats(teams_map, ctx) -> dict:
     con.close()
     prow = []
     if SEASON in ok:
-        for line in open(RAW / f"team_periods_{SEASON}.pages.jsonl"):
+        for line in raw_lines(RAW / f"team_periods_{SEASON}.pages.jsonl"):
             r = json.loads(line)
             if r["period_type"] == "REG" and r["period"] <= 3:
                 prow.append({"game_id": r["game_id"], "period": r["period"],
@@ -129,7 +133,7 @@ def player_team_map() -> dict:
     """pid -> tricode, from the current players registry. Shown as CURRENT
     affiliation (a 2025 leader may have moved; noted on the page)."""
     m = {}
-    for line in open(RAW / "players_current.pages.jsonl"):
+    for line in raw_lines(RAW / "players_current.pages.jsonl"):
         r = json.loads(line)
         teams = r.get("teams") or []
         if teams:
@@ -141,7 +145,7 @@ def build_leaders(pteam: dict) -> dict:
     players = defaultdict(list)
     teams = defaultdict(list)
     try:
-        for line in open(RAW / "leaders.pages.jsonl"):
+        for line in raw_lines(RAW / "leaders.pages.jsonl"):
             r = json.loads(line)
             if r.get("postseason"):
                 continue
@@ -179,8 +183,8 @@ def build_odds() -> dict:
     seasons_of = {}
     vendors = defaultdict(int)
     for season in (2025, 2026):
-        for f in sorted(RAW.glob(f"odds_opening_{season}_b*.pages.jsonl")):
-            for line in open(f):
+        for f in raw_each(RAW, f"odds_opening_{season}_b*.pages.jsonl"):
+            for line in raw_lines(f):
                 r = json.loads(line)
                 vendors[r.get("vendor") or "?"] += 1
                 hl, al = r.get("moneyline_home_odds"), r.get("moneyline_away_odds")
@@ -222,8 +226,8 @@ def build_odds() -> dict:
     all_fav = [w for wins in buckets.values() for w in wins]
     totals = []
     for season in (2025, 2026):
-        for f in sorted(RAW.glob(f"odds_opening_{season}_b*.pages.jsonl")):
-            for line in open(f):
+        for f in raw_each(RAW, f"odds_opening_{season}_b*.pages.jsonl"):
+            for line in raw_lines(f):
                 r = json.loads(line)
                 if r.get("total_value"):
                     try:

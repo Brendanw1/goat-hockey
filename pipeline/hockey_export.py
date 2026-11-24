@@ -27,6 +27,9 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as zst_lines  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
 RAW = ROOT / "hockey_mart" / "data" / "raw"
@@ -43,25 +46,6 @@ def era_label(season: int) -> str:
         if season >= floor:
             return label
     return "Modern"
-
-
-def zst_lines(path: Path):
-    """Lines from a jsonl that may exist as raw OR .zst-only (verify-then-
-    delete policy, ops 2026-11-17). Same semantics as build_players'."""
-    import zstandard
-    path = Path(path)
-    if path.suffix != ".zst" and not path.exists():
-        path = Path(str(path) + ".zst")
-    if path.suffix == ".zst":
-        with open(path, "rb") as f:
-            blob = zstandard.ZstdDecompressor().decompress(f.read(), max_output_size=2 ** 32)
-        for l in blob.decode().splitlines():
-            if l.strip():
-                yield l
-    else:
-        for l in open(path):
-            if l.strip():
-                yield l
 
 
 def load_teams_map() -> dict:

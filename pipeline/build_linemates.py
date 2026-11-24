@@ -12,9 +12,13 @@ Goalies excluded (pos = G). SO rounds excluded upstream.
 
 import json
 from collections import defaultdict
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -56,7 +60,7 @@ def main() -> None:
 
     # registry: norm -> pid (BDL) for page linking
     norm_pid = {}
-    for line in open(BDL_RAW / "players_current.pages.jsonl"):
+    for line in raw_lines(BDL_RAW / "players_current.pages.jsonl"):
         r = json.loads(line)
         nn = " ".join((r.get("full_name") or "").lower().replace(".", "").replace("-", " ").split())
         norm_pid[nn] = r["id"]

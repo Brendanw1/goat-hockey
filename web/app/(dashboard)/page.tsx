@@ -1,22 +1,56 @@
 import Link from "next/link";
-import { getEra, getGames, getMeta, getReads, getTeams } from "@/lib/data-hockey";
+import {
+  getEra, getGar, getGames, getLinePairs, getMeta, getReads, getSeasonGames, getTeams, getXg,
+  type SeasonGame,
+} from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
 export const metadata = { title: "GOAT Hockey — an NHL analytics research log" };
 export const revalidate = 300;
 
-/** The hub: scoreboard strip (recent finals), the era curve, standings,
- *  the B2B watch, and the ledger's latest verdicts. Every number rendered
- *  here passed §1; the stamps in the footer say so. */
+const nightLabel = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** The hub: the last three nights of results, the model leaderboards, notable
+ *  stat callouts, the era curve, standings, the B2B watch, and the ledger's
+ *  latest verdicts. Results follow the season in progress; the model boards
+ *  cover the completed 2025-26 season and say so. */
 export default async function HubPage() {
-  const [meta, era, teams, games, reads] = await Promise.all([
+  const [meta, era, teams, games, reads, xg, gar, pairs] = await Promise.all([
     getMeta(), getEra(), getTeams(), getGames(), getReads(),
+    getXg(), getGar(), getLinePairs(),
   ]);
-  const recent = games.games.slice(0, 8);
+  // Recap source: the season in progress from the league feed (its doc holds
+  // finished games only). If that doc is missing, fall back to the frozen BDL
+  // spine, which is stored newest first — so order is set here, never assumed.
+  const today = new Date().toISOString().slice(0, 10);
+  const live = await getSeasonGames().catch(() => null);
+  const byTime = (a: SeasonGame, b: SeasonGame) =>
+    a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1;
+  const recap: SeasonGame[] = live ? live.games
+    : games.games
+        .filter((g) => g.date <= today && (g.as ?? 0) + (g.hs ?? 0) > 0)
+        .map((g) => ({ id: g.id, date: g.date, home: g.home, away: g.away, hs: g.hs, as: g.as, ot: g.ot, so: g.so }))
+        .sort(byTime);
+  const latestDate = recap.length ? recap[recap.length - 1].date : null;
+  const nights = new Map<string, SeasonGame[]>();
+  for (const g of recap) {
+    const list = nights.get(g.date);
+    if (list) list.push(g); else nights.set(g.date, [g]);
+  }
+  const recentNights = [...nights].sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 3);
   const leaders = teams.rows.slice(0, 8);
   const b2bWatch = [...teams.rows].sort((a, b) => a.rest_last10 - b.rest_last10).slice(0, 5);
   const eraRows = era.rows;
   const latestReads = reads.sections.filter((r) => r.verdict).slice(-3).reverse();
+
+  // model boards (§12/§14 surfaces)
+  const ixg60 = xg.by_ixg60.slice(0, 5);
+  const garTop = gar.players.slice(0, 5);
+  const finishing = xg.by_finishing.slice(0, 5);
+  const duos = pairs.pairs.slice(0, 5);
+  const notableFin = xg.by_finishing[0];
+  const notableHot = xg.by_ixg60[0];
 
   // era curve: goals per game across 38 seasons, SVG, era-tinted
   const maxGpg = Math.max(...eraRows.map((r) => r.gpg));
@@ -49,37 +83,119 @@ export default async function HubPage() {
         </div>
       </header>
 
-      {/* scoreboard strip */}
+      {/* recap: the last three nights that had games, newest first */}
       <section>
-        <h2 className="font-display text-xl text-text-primary mb-3">Latest finals</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {recent.map((g) => {
-            const homeWon = g.hs > g.as;
-            return (
-              <Link key={g.id} href={`/games/${g.id}`}
-                className="scanlines tile-edge rounded border border-border-subtle bg-surface-2 p-3 hover:border-border-emphasis transition-colors">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5" style={{ color: homeWon ? undefined : "var(--color-text-dim)" }}>
-                    <span className="w-2 h-2 rounded-sm inline-block" style={{ background: clubColor(g.home) }} />
-                    {g.home}
-                  </span>
-                  <span className="tabular text-lg font-semibold" style={{ color: homeWon ? "var(--color-pos)" : "var(--color-text-secondary)" }}>{g.hs}</span>
-                </div>
-                <div className="flex items-center justify-between text-xs mt-1">
-                  <span className="flex items-center gap-1.5" style={{ color: !homeWon ? undefined : "var(--color-text-dim)" }}>
-                    <span className="w-2 h-2 rounded-sm inline-block" style={{ background: clubColor(g.away) }} />
-                    {g.away}
-                  </span>
-                  <span className="tabular text-lg font-semibold" style={{ color: !homeWon ? "var(--color-pos)" : "var(--color-text-secondary)" }}>{g.as}</span>
-                </div>
-                <div className="mt-1.5 text-[10px] text-text-dim flex justify-between">
-                  <span>{g.date}</span>
-                  <span className="uppercase tracking-wider text-flag">{g.so ? "SO" : g.ot ? "OT" : ""}</span>
-                </div>
-              </Link>
-            );
-          })}
+        <div className="flex items-end justify-between mb-3">
+          <h2 className="font-display text-xl text-text-primary">Recent finals</h2>
+          <span className="text-[10px] text-text-dim tabular">
+            {latestDate ? `through ${nightLabel(latestDate)} · ${live ? "league feed" : "frozen BDL spine"}` : "no results yet"}
+          </span>
         </div>
+        {recentNights.map(([date, list]) => (
+          <div key={date} className="mb-3 last:mb-0">
+            <div className="text-[10px] uppercase tracking-widest text-flag mb-1.5">
+              {nightLabel(date)} · {list.length} {list.length === 1 ? "game" : "games"}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {list.map((g) => {
+                const homeWon = g.hs > g.as;
+                const side = (team: string, score: number, won: boolean) => (
+                  <span className="flex items-center justify-between text-xs"
+                    style={{ color: won ? "var(--color-text-primary)" : "var(--color-text-dim)" }}>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-sm inline-block" style={{ background: clubColor(team) }} />
+                      {team}
+                    </span>
+                    <span className={`tabular text-lg font-semibold ${won ? "text-pos" : ""}`}>{score}</span>
+                  </span>
+                );
+                return (
+                  <Link key={g.id} href={`/games/${g.id}`}
+                    className="tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2 hover:border-border-emphasis transition-colors">
+                    {side(g.away, g.as, !homeWon)}
+                    {side(g.home, g.hs, homeWon)}
+                    <div className="mt-1 text-right text-[9px] uppercase tracking-wider text-flag h-3">
+                      {g.so ? "SO" : g.ot ? "OT" : ""}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* model leaderboards (§12/§14 surfaces) */}
+      <section className="space-y-3">
+        <header className="flex flex-wrap items-end justify-between gap-2">
+          <h2 className="font-display text-xl text-text-primary">Model leaderboards</h2>
+          <div className="flex gap-1 text-[9px] uppercase tracking-widest">
+            <span className="px-1.5 py-0.5 rounded border text-pos border-pos">xG v2 PASS</span>
+            <span className="px-1.5 py-0.5 rounded border text-pos border-pos">GAR components live</span>
+          </div>
+        </header>
+        <p className="text-[11px] text-text-secondary max-w-3xl">
+          These boards cover the completed 2025-26 season. Results above and the
+          {" "}<Link href="/leaders" className="text-ice hover:underline">box-score leaderboards</Link> follow the season in progress.
+        </p>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {([
+            { title: "ixG / 60", sub: "2025-26 · GOAT xG v2 · min 300 min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
+            { title: "Component GAR / 82", sub: "2025-26 roster · goals above average", rows: garTop.map((g) => ({ pid: g.pid, name: g.name, team: null, val: g.gar82.toFixed(1) })), href: "/rapm" },
+            { title: "Finishing (G − ixG)", sub: "2025-26 · goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
+            { title: "Best duos", sub: "2025-26 · together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },
+          ] as const).map(({ title, sub, rows, href }) => (
+            <div key={title} className="tile-edge rounded border border-border-subtle bg-surface-2">
+              <div className="px-3 pt-2.5 pb-1.5 border-b border-border-subtle">
+                <div className="text-xs font-bold uppercase tracking-widest text-ice">{title}</div>
+                <div className="text-[10px] text-text-dim">{sub}</div>
+              </div>
+              <div className="divide-y divide-border-subtle">
+                {rows.map((r, i) => (
+                  <Link key={`${r.pid ?? r.name}-${i}`} href={r.pid ? `/players/${r.pid}` : href}
+                    className="flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-white/[0.03]">
+                    <span className={`tabular w-4 text-right ${i === 0 ? "text-lamp font-bold" : "text-text-dim"}`}>{i + 1}</span>
+                    <span className="flex-1 min-w-0 truncate">{r.name}</span>
+                    {r.team && (
+                      <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold shrink-0"
+                        style={{ background: `${clubColor(r.team)}30`, color: clubColor(r.team) }}>
+                        {r.team}
+                      </span>
+                    )}
+                    <span className="tabular font-bold text-ice">{r.val}</span>
+                  </Link>
+                ))}
+              </div>
+              <Link href={href} className="block px-3 py-1.5 text-[10px] text-ice hover:underline border-t border-border-subtle">
+                full board →
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* notable stat callouts */}
+      <section className="grid sm:grid-cols-2 gap-2">
+        {notableFin && (
+          <div className="scanlines tile-edge rounded border border-border-subtle bg-surface-1 p-4">
+            <div className="text-[10px] uppercase tracking-widest text-flag mb-1">Notable: finishing</div>
+            <p className="text-sm">
+              <Link href={`/players/${notableFin.pid}`} className="text-ice font-bold hover:underline">{notableFin.name}</Link>{" "}
+              led the 2025-26 season at <span className="tabular text-pos font-bold">{notableFin.gf_minus_ixg >= 0 ? `+${notableFin.gf_minus_ixg.toFixed(1)}` : notableFin.gf_minus_ixg.toFixed(1)}</span>{" "}
+              goals above GOAT xG v2 expectation.
+            </p>
+          </div>
+        )}
+        {notableHot && (
+          <div className="scanlines tile-edge rounded border border-border-subtle bg-surface-1 p-4">
+            <div className="text-[10px] uppercase tracking-widest text-flag mb-1">Notable: chance engine</div>
+            <p className="text-sm">
+              <Link href={`/players/${notableHot.pid}`} className="text-ice font-bold hover:underline">{notableHot.name}</Link>{" "}
+              paced the 2025-26 season at <span className="tabular text-ice font-bold">{(notableHot.ixg60 ?? 0).toFixed(2)}</span> ixG/60
+              on <span className="tabular">{notableHot.attempts}</span> EV attempts — shot quality, not just volume.
+            </p>
+          </div>
+        )}
       </section>
 
       <div className="grid lg:grid-cols-2 gap-8">

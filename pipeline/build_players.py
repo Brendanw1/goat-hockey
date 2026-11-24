@@ -15,7 +15,11 @@ import pandas as pd
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
@@ -27,26 +31,6 @@ def norm_name(s: str) -> str:
     s = unicodedata.normalize("NFD", s or "")
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     return " ".join(s.lower().replace(".", "").replace("-", " ").split())
-
-
-def zst_lines(path: Path):
-    """Yield lines from a zstd-compressed jsonl (or the raw file).
-    Full decompress into memory — max file ~400MB, fine for the mart builds."""
-    import zstandard
-    path = Path(path)
-    if path.suffix != ".zst":
-        zp = Path(str(path) + ".zst")
-        if zp.exists() or not path.exists():
-            path = zp                 # zst preferred (or only) form
-    if path.suffix == ".zst":
-        with open(path, "rb") as f:
-            blob = zstandard.ZstdDecompressor().decompress(f.read(), max_output_size=2 ** 32)
-    else:
-        blob = path.read_bytes()
-    for raw in blob.splitlines():
-        line = raw.decode("utf-8", errors="replace")
-        if line.strip():
-            yield line
 
 
 def parse_dur(s: str) -> int:
@@ -61,7 +45,7 @@ def parse_dur(s: str) -> int:
 def main() -> None:
     # registry bios (BDL players pull — has birthplace + team tricode)
     bios = {}
-    for line in open(BDL_RAW / "players_current.pages.jsonl"):
+    for line in zst_lines(BDL_RAW / "players_current.pages.jsonl"):
         r = json.loads(line)
         teams = r.get("teams") or []
         bios[r["id"]] = {
@@ -102,7 +86,7 @@ def main() -> None:
         game_toi[key][r["nhl_id"]] = game_toi[key].get(r["nhl_id"], 0) + sec
 
     # leaderboard appearances (regular season)
-    leader_rows = [json.loads(l) for l in open(BDL_RAW / "leaders.pages.jsonl")]
+    leader_rows = [json.loads(l) for l in zst_lines(BDL_RAW / "leaders.pages.jsonl")]
     appear = defaultdict(dict)  # pid -> {f"{season}_{type}": {rank, value}}
     by_cat = defaultdict(list)
     for r in leader_rows:

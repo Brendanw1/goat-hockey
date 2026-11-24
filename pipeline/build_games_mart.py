@@ -21,17 +21,20 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
+
 MART = Path(__file__).resolve().parent.parent / "hockey_mart" / "data"
 RAW = MART / "raw"
 OUT = MART / "mart"
 
 
 def load_games() -> pd.DataFrame:
-    import glob
     rows = []
-    for f in sorted(glob.glob(str(RAW / "games_*.pages.jsonl"))):
-        with open(f) as fh:
-            rows.extend(json.loads(line) for line in fh)
+    for f in raw_each(RAW, "games_*.pages.jsonl"):
+        rows.extend(json.loads(line) for line in raw_lines(f))
+    if not rows:
+        raise SystemExit(f"no games files under {RAW}")
     df = pd.DataFrame(rows)
     # BDL nests team objects; keep the id (+tricode) only
     df["home_team"] = df["home_team"].map(lambda t: t["id"] if isinstance(t, dict) else t)

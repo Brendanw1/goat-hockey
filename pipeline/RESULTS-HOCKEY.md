@@ -1212,3 +1212,61 @@ all four bands: stability 0.574, YoY 0.512, McDavid #1, elite 3/8; EVD
 prediction-level 0.991). M2 remains the xG model (tooltips/boards); the
 v1-smooth response is the attribution response. /rapm ships with the
 per-player off/def bake; labels: "descriptive attribution, §12-b cell".
+
+## §17 OPS AUDIT (2026-11-24): what was broken, what it cost, what was fixed
+
+A status check against the full logs on 2026-11-24 (not the last lines of
+them). Every item below was verified before it was fixed.
+
+1. **The box-score history sweep stopped on 2026-11-22 at 15:37, nine
+   minutes into the 2018 season** (328 of 1,358 games). It was a plain
+   background process and the log ends without an error. Nothing pulled for
+   about 43 hours. The owner had been told it would finish in 2-3 hours, and
+   on 11-22 that the mart "auto-extends as seasons land" (nothing did; 2019
+   to 2021 had landed and were never parsed). Now hockey_mart/league_pull.sh
+   under launchd (com.goat-hockey.league-pull, KeepAlive): one puller, exits
+   non-zero when a season fails so launchd runs it again.
+2. **The nightly refresh failed every night from 11-18 to 11-24** at the
+   games-mart and periods steps: a glob and two opens that only match raw
+   files, against archives stored as .zst only. Reported as "clean" on 11-21
+   and 11-22 after reading the tail of the log. Cost to the live site: none
+   — a correct rebuild is byte-identical to what was published — but no
+   update could have reached it. Root fix: pipeline/rawio.py is the one
+   reader for pulled files; 14 scripts converted, six copies of the same
+   helper deleted, the puller's inline copy with them.
+3. **The old nightly deleted the season's games receipt and file before
+   re-pulling.** After the trial ended that was delete-then-fail every
+   night. Rewritten as pull, build, publish: the season in progress from the
+   league API, the builds, then the R2 mirror, skipped if ANY build step
+   fails. The dead BDL calls are gone.
+4. **R2 was never in the nightly**; the site updated only on a manual sync.
+   Wired in. r2_sync also re-uploaded all ~1,300 keys on every run (a gzip
+   header carries the current time, so every file looked new; one run took
+   902 s). gzip is deterministic now: an unchanged sync uploads nothing and
+   verifies every key in 3 s.
+5. **The landing recap showed the eight OLDEST games** (slice(-8) on data
+   stored newest first) under the heading "Recent finals". Now the last
+   three nights of the season in progress.
+6. **Every player link on the box-score and GAR boards was a 404.** Player
+   pages are keyed by BDL id; the rows carried league ids. Shipped 11-22,
+   never clicked. pipeline/build_id_map.py maps league id to BDL id by name
+   (full name, then first initial and surname, current team as the
+   tiebreak); a player left with several candidates is unmapped and has no
+   link rather than a wrong one.
+7. **Box boards split traded players into two rows** (grouped by player and
+   team): 907 "skaters" for 2025-26 were 832 players.
+8. **"Current season" was 2025-26** while 2026-27 was in progress. The
+   league's club-schedule endpoint returns the whole season with scores in
+   32 requests (nhl_direct.py --club-schedule); a boxscore follows for each
+   finished game, nightly. A past season is listed only once every game on
+   its schedule is on disk. Model boards (xG v2, GAR, RAPM) remain 2025-26
+   and are labelled so on the hub; the 2026-27 play-by-play pipeline does
+   not exist yet.
+
+**§4b full-window re-run** (owed since 11-22; build_periods.py runs again):
+2010-2026, 20,917 games — (a) PASS, (b) FAIL, (c) PASS. The same three
+verdicts as the 2026-11-15 registration on 14,995 games. The 5v5-only
+retest of (b) that registration asked for is still open.
+
+Season in progress at this writing: 2026-27 through 2026-11-23, 384 games,
+737 of 779 board rows linked to a player page.

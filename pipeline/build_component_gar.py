@@ -30,6 +30,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_rapm_v7 import design, ridge_solve, corr  # noqa: E402
 from build_rapm_diag import response_v1  # noqa: E402
+from build_id_map import load_map  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -273,11 +274,12 @@ def main() -> int:
     # signs: EVO/PPO/FAC/PEN add; EVD/SHD SUBTRACT (their coefficients are
     # "against-added" — positive = worse). Totals = per-event coef × events.
     SIGN = {"EVO": 1.0, "EVD": -1.0, "PPO": 1.0, "SHD": -1.0, "FAC": 1.0, "PEN": 1.0}
+    idmap = load_map()            # league id -> player-page id, for the links
     players = []
     for i, p in enumerate(pids):
         g = gp_career.get(int(p), 0)
         scale = 82.0 / g if g else 0.0
-        row = {"nhl_pid": int(p), "name": names.get(p, str(p)), "pos": pos_by_pid.get(p),
+        row = {"nhl_pid": int(p), "pid": idmap.get(int(p)), "name": names.get(p, str(p)), "pos": pos_by_pid.get(p),
                "gp_2025": int(gp25.get(int(p), 0)), "gp_career": int(g)}
         s = 0.0
         # goal-unit components only: EVO/EVD (xG), PPO/SHD (count responses

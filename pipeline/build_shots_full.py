@@ -25,9 +25,13 @@ Semantics established by probe + distance-sanity on THIS file:
 import json
 import math
 from collections import Counter, defaultdict
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl"
@@ -54,7 +58,7 @@ def main() -> int:
     n_goals_total = 0
     # game dates from our own schedule sweep (parquet carries no date column)
     dates = {}
-    for line in open(ROOT / "hockey_mart" / "data" / "raw_nhl" / "schedule_2025.pages.jsonl"):
+    for line in raw_lines(ROOT / "hockey_mart" / "data" / "raw_nhl" / "schedule_2025.pages.jsonl"):
         r = json.loads(line)
         dates[int(r["nhl_id"])] = r.get("date")
     for gid, events in reg.groupby("game_id"):

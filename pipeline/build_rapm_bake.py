@@ -14,6 +14,7 @@ import pandas as pd
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_rapm_v7 import design, ridge_solve, corr  # noqa: E402
+from build_id_map import load_map  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -53,6 +54,7 @@ def main() -> int:
         out[kind] = {"stab": round(stab, 3), "vals": vals}
         print(f"[{kind}] stab {stab:.3f} ({len(both):,} terms)", flush=True)
 
+    idmap = load_map()            # league id -> player-page id, for the links
     players = []
     for p, off in out["off"]["vals"].items():
         d = out["def"]["vals"].get(p)
@@ -60,7 +62,7 @@ def main() -> int:
         scale = 82.0 / g if g else 0.0
         ppos = pos_by_pid.get(int(p))
         ppos = None if ppos is None or (isinstance(ppos, float) and np.isnan(ppos)) else ppos
-        players.append({"nhl_pid": int(p), "name": names.get(p, str(p)),
+        players.append({"nhl_pid": int(p), "pid": idmap.get(int(p)), "name": names.get(p, str(p)),
                         "pos": ppos, "gp_career": int(g),
                         "off82": round(off["beta"] * off["events"] * scale, 2),
                         "def82": round(d["beta"] * d["events"] * scale, 2) if d else None,

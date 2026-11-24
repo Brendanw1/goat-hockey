@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clubColor, getGames, getTeams } from "@/lib/data-hockey";
+import { clubColor, getGames, getSeasonGames, getTeams } from "@/lib/data-hockey";
 
 export const revalidate = 300;
 
-/** Game report v1: the finals-only scoreboard, upgraded automatically when
- *  the plays pull lands (shot feed, Corsi run chart) — §2 gates that. */
+/** A finished game's final score. An id resolves against the frozen BDL spine
+ *  (1988-2026) or, failing that, the season in progress from the league feed. */
 export default async function GamePage({ params }: { params: Promise<{ gid: string }> }) {
   const { gid } = await params;
-  const [games, teams] = await Promise.all([getGames(), getTeams()]);
-  const game = games.games.find((g) => g.id === Number(gid));
+  const id = Number(gid);
+  const [games, teams, live] = await Promise.all([getGames(), getTeams(), getSeasonGames().catch(() => null)]);
+  const game = games.games.find((g) => g.id === id) ?? live?.games.find((g) => g.id === id) ?? null;
   if (!game) notFound();
   const home = teams.rows.find((t) => t.abbr === game.home);
   const away = teams.rows.find((t) => t.abbr === game.away);
@@ -37,9 +38,9 @@ export default async function GamePage({ params }: { params: Promise<{ gid: stri
 
       <section className="text-xs text-text-dim max-w-2xl">
         <p>
-          Play-by-play for this game arrives with the plays backfill (2010+ coverage, in harvest).
-          When §2 passes — plays-derived Corsi matching Natural Stat Trick — this page grows a shot
-          feed, Corsi run chart, and strength-state breakdowns. Nothing renders before its gate.
+          This page is the final score. Shot charts with per-shot expected goals are on
+          the {" "}<Link href="/shots" className="text-ice hover:underline">Shots</Link> page for the
+          completed 2025-26 season. Play-by-play for the season in progress is not in the pipeline yet.
         </p>
       </section>
     </div>

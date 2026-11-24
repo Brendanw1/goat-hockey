@@ -3,6 +3,8 @@
     python nhl_direct.py --schedule 2025        # season -> NHL game ids (schedule sweep)
     python nhl_direct.py --plays 2025           # play-by-play per game (games from --schedule)
     python nhl_direct.py --shifts 2025          # SHIFTCHARTS per game (the RAPM unlock)
+    python nhl_direct.py --club-schedule 2026  # in-progress season: games WITH scores (32 requests)
+    python nhl_direct.py --boxscores 2026      # gamecenter boxscore per finished game
     python nhl_direct.py --pilot                # schedule 2025 + plays/shifts for 5 games (§7 gate)
 
 Sources (provenance in KB + RESULTS-HOCKEY §7):
@@ -22,6 +24,7 @@ import argparse
 import json
 import os
 import sqlite3
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -32,6 +35,8 @@ MART_ROOT = Path(__file__).resolve().parent
 RAW = MART_ROOT / "data" / "raw_nhl"
 STATE = MART_ROOT / "nhl_state.db"
 UA = "Mozilla/5.0 (compatible; goat-hockey/0.1; personal research; nhl-direct/0.1)"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+from rawio import each_file as raw_each, lines as raw_lines, resolve as raw_resolve  # noqa: E402
 PAUSE_S = float(os.environ.get("NHL_PAUSE_S", "1.2"))
 API_WEB = "https://api-web.nhle.com/v1"
 API_STATS = "https://api.nhle.com/stats/rest/en"
@@ -126,12 +131,79 @@ def season_game_ids(season: int) -> list:
     return out
 
 
+def current_season(today=None) -> int:
+    """Start year of the season a date falls in: 2026 runs Jul 2026 - Jun 2027."""
+    import datetime as dt
+    d = today or dt.date.today()
+    return d.year if d.month >= 7 else d.year - 1
+
+
 def games_for_season(con, season: int) -> list:
-    """Game ids from our sweep receipt file (schedule_<season>)."""
-    path = RAW / f"schedule_{season}.pages.jsonl"
-    if not path.exists():
-        raise SystemExit(f"schedule_{season} not swept yet (--schedule {season})")
-    return sorted({json.loads(l)["nhl_id"] for l in open(path)})
+    """Ids of the games to pull for a season. The season in progress reads its
+    club schedule (season_games_<season>, rewritten by --club-schedule,
+    finished games only); a swept season reads schedule_<season>. Either may be
+    stored raw or as .zst only."""
+    club = raw_resolve(RAW / f"season_games_{season}.pages.jsonl")
+    if club:
+        return sorted(json.loads(l)["nhl_id"] for l in raw_lines(club))
+    path = raw_resolve(RAW / f"schedule_{season}.pages.jsonl")
+    if path is None:
+        raise SystemExit(f"schedule_{season} not swept yet (--schedule {season} or --club-schedule {season})")
+    return sorted({json.loads(l)["nhl_id"] for l in raw_lines(path)})
+
+
+def club_schedule(con, season: int) -> None:
+    """The season's game list WITH SCORES, one request per club — the
+    in-progress-season replacement for the date sweep, which needs ~350
+    requests and returns ids but no scores. Regular season and playoffs only
+    (gameType 2/3, the date sweep's id rule); finished = OFF/FINAL.
+
+    Rewrites two files on every run:
+      season_games_<season>  finished games only — the recap source and the
+                             boxscore to-do list
+      schedule_<season>      the standard id/date/teams rows
+    """
+    best = None
+    for f in raw_each(RAW, "schedule_*.pages.jsonl"):   # every club has home games
+        y = int(f.name.split("_")[1].split(".")[0])
+        if y != season and (best is None or y > best[0]):
+            best = (y, f)
+    if best is None:
+        raise SystemExit("no swept schedule on disk to take the club list from")
+    clubs = sorted({json.loads(l)["home"] for l in raw_lines(best[1])})
+
+    rows = {}
+    for abbr in clubs:
+        # season id is both years in full: 2026 -> 20262027
+        j = get(f"{API_WEB}/club-schedule-season/{abbr}/{season}{season + 1}")
+        for g in j.get("games") or []:
+            if g.get("gameType") not in (2, 3):
+                continue
+            home, away = g.get("homeTeam") or {}, g.get("awayTeam") or {}
+            rows[g["id"]] = {
+                "nhl_id": g["id"], "date": (g.get("gameDate") or "")[:10],
+                "home": home.get("abbrev"), "away": away.get("abbrev"),
+                "hs": home.get("score"), "as": away.get("score"),
+                "state": g.get("gameState"), "game_type": g.get("gameType"),
+                "period": (g.get("periodDescriptor") or {}).get("number"),
+            }
+    games = sorted(rows.values(), key=lambda r: (r["date"], r["nhl_id"]))
+    finished = [r for r in games if r["state"] in ("OFF", "FINAL")]
+    if not finished:
+        # an empty answer is an outage, not a season: keep the previous file
+        raise SystemExit(f"club schedule {season}: no finished games returned")
+    for name, out in ((f"season_games_{season}.pages.jsonl", finished),
+                      (f"schedule_{season}.pages.jsonl",
+                       [{k: r[k] for k in ("nhl_id", "date", "away", "home")} | {"season": season}
+                        for r in games])):
+        tmp = RAW / f"{name}.tmp"
+        with open(tmp, "w") as f:
+            for r in out:
+                f.write(json.dumps(r, separators=(",", ":")) + "\n")
+        tmp.replace(RAW / name)
+    mark(con, "nhl_club_schedule", season, "ok")
+    print(f"club schedule {season}: {len(games)} games, {len(finished)} finished, "
+          f"through {finished[-1]['date']}", flush=True)
 
 
 def pull_edge(con, seasons: list):
@@ -179,6 +251,8 @@ def main():
     ap.add_argument("--boxscores", type=int, metavar="SEASON",
                     help="gamecenter boxscore per game (free; replaces the "
                          "BDL box tier lost at trial cancel 2026-11-21)")
+    ap.add_argument("--club-schedule", type=int, metavar="SEASON",
+                    help="season in progress: game list with scores in one request per club")
     ap.add_argument("--pilot", action="store_true", help="schedule 2025 + 5 games of plays+shifts (§7)")
     ap.add_argument("--edge", nargs=1, metavar="SEASONPAIR",
                     help="EDGE skater-detail pull, e.g. --edge 20242025")
@@ -186,7 +260,8 @@ def main():
     RAW.mkdir(parents=True, exist_ok=True)
     con = state()
     try:
-        seasons = [2025] if args.pilot else [args.schedule or args.plays or args.shifts or args.boxscores]
+        seasons = [2025] if args.pilot else [args.schedule or args.club_schedule or args.plays
+                                       or args.shifts or args.boxscores]
         season = seasons[0]
         if args.schedule or args.pilot:
             path = RAW / f"schedule_{season}.pages.jsonl"
@@ -200,6 +275,8 @@ def main():
                                            separators=(",", ":")) + "\n")
                 mark(con, "nhl_schedule", season, "ok" if games else "empty")
                 print(f"schedule {season}: {len(games)} game ids")
+        if args.club_schedule:
+            club_schedule(con, season)
         if args.edge:
             pull_edge(con, args.edge)
         if args.plays or args.pilot:
@@ -224,19 +301,27 @@ def main():
             gids = games_for_season(con, season)
             path = RAW / f"boxscores_{season}.pages.jsonl"
             done = 0
-            for gid in gids:
-                key = f"{season}_{gid}"
-                if already(con, "nhl_boxscores", key):
-                    continue
-                j = get(f"{API_WEB}/gamecenter/{gid}/boxscore")
+            todo = [g for g in gids if not already(con, "nhl_boxscores", f"{season}_{g}")]
+            for gid in todo:
+                try:
+                    j = get(f"{API_WEB}/gamecenter/{gid}/boxscore")
+                except urllib.error.HTTPError as e:
+                    if e.code == 404:        # not published yet: pull it next run
+                        continue
+                    raise
                 append_rows(path, [j], {"nhl_id": gid})
-                mark(con, "nhl_boxscores", key, "ok")
+                mark(con, "nhl_boxscores", f"{season}_{gid}", "ok")
                 done += 1
                 if done % 100 == 0:
-                    print(f"boxscores {season}: {done}/{len(gids)}...", flush=True)
-            if done == len(gids):
+                    print(f"boxscores {season}: {done}/{len(todo)}...", flush=True)
+            # Archive a finished season once every game is on disk. The season
+            # in progress keeps its raw file: it is appended to nightly, and an
+            # archive is never rewritten, so archiving it would strand every
+            # later game in a second file.
+            if gids and season < current_season() and all(
+                    already(con, "nhl_boxscores", f"{season}_{g}") for g in gids):
                 archive(path)
-            print(f"boxscores {season}: {done} games", flush=True)
+            print(f"boxscores {season}: {done} new, {len(todo) - done} not pulled", flush=True)
         if args.shifts or args.pilot:
             gids = games_for_season(con, season)
             sample = gids[:5] if args.pilot else gids

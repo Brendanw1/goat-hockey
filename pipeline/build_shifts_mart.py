@@ -18,9 +18,13 @@ not in it get pos=None (the §12 F4 join uses pid, not pos).
 import json
 import re
 import unicodedata
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
@@ -43,22 +47,6 @@ def to_s(mmss: str):
         return int(mm) * 60 + int(ss)
     except Exception:
         return None
-
-
-def zst_lines(path: Path):
-    """Lines from a jsonl that may exist as raw OR .zst-only."""
-    import zstandard
-    if not path.exists() and path.with_suffix(".jsonl.zst").exists():
-        path = path.with_suffix(".jsonl.zst")
-    if path.suffix == ".zst":
-        blob = zstandard.ZstdDecompressor().decompress(path.read_bytes(), max_output_size=2 ** 32)
-        for l in blob.decode().splitlines():
-            if l.strip():
-                yield l
-    else:
-        for l in open(path):
-            if l.strip():
-                yield l
 
 
 def main() -> None:

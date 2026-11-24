@@ -18,6 +18,7 @@ shared EV TOI; apart = each without the other; report together_minus_apart.
 
 import json
 import unicodedata
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,9 @@ import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import SplineTransformer
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -93,22 +97,6 @@ def reconstruct_units(sh):
         method="first", ascending=False).astype(int)
     df["unit"] = df.apply(lambda r: f"{'F' if r['n'] == 3 else 'P'}{r['toi_rank']}", axis=1)
     return df
-
-
-def zst_lines(path: Path):
-    """Lines from a jsonl that may exist as raw OR .zst-only."""
-    import zstandard
-    if not path.exists() and path.with_suffix(".jsonl.zst").exists():
-        path = path.with_suffix(".jsonl.zst")
-    if path.suffix == ".zst":
-        blob = zstandard.ZstdDecompressor().decompress(path.read_bytes(), max_output_size=2 ** 32)
-        for l in blob.decode().splitlines():
-            if l.strip():
-                yield l
-    else:
-        for l in open(path):
-            if l.strip():
-                yield l
 
 
 def main() -> int:

@@ -16,17 +16,20 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines, resolve as raw_resolve  # noqa: E402
+
 RAW = Path(__file__).resolve().parent.parent / "hockey_mart" / "data" / "raw_nhl"
 
 
 def judge_shifts(max_games: int = 50) -> tuple[bool, list]:
-    f = RAW / "nhl_shiftcharts_2025.pages.jsonl"
-    if not f.exists():
+    f = raw_resolve(RAW / "nhl_shiftcharts_2025.pages.jsonl")
+    if f is None:
         return False, ["no shiftcharts file yet"]
     per_game_rows = defaultdict(int)
     per_game_players = defaultdict(set)
     per_game_periods = defaultdict(set)
-    for line in open(f):
+    for line in raw_lines(f):
         r = json.loads(line)
         per_game_rows[r["nhl_id"]] += 1
         per_game_players[r["nhl_id"]].add(r.get("playerId"))

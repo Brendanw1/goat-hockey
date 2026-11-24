@@ -1,14 +1,15 @@
-"""r2_sync.py — mirror data/export/web/ into R2 under the hoops/ key prefix.
+"""r2_sync.py — mirror hockey_mart/data/export/web/ into R2 under the hockey/ key prefix.
 
-The fork's web client (web/lib/r2.ts) reads baked JSON from R2 only, with
-R2_PREFIX namespacing the keys, so the two must agree (the baseball sibling owns goatpro/ —
-this sync must never prune outside hoops/):
+The site (web/lib/r2.ts) reads baked JSON from R2 only, so the two must agree on
+the prefix. The sibling apps own goatpro/ and hoops/ in the same bucket: this
+sync must never prune outside hockey/. Each plain .json file is gzipped once per
+run and stored as <name>.json.gz; the bakes themselves stay plain.
 
-    python pipeline/r2_sync.py                 # upload + prune, prefix goatpro/
-    python pipeline/r2_sync.py --dry-run       # list the plan
-    python pipeline/r2_sync.py --path aaa      # one subtree (upload + prune inside it only)
+    python r2_sync.py                 # upload + prune, prefix hockey/
+    python r2_sync.py --dry-run       # list the plan
+    python r2_sync.py --path shots    # one subtree (upload + prune inside it only)
 
-Credentials come from goat-pro/.env (gitignored): R2_ENDPOINT, R2_BUCKET_NAME,
+Credentials come from the repo's .env (gitignored): R2_ENDPOINT, R2_BUCKET_NAME,
 R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY. Never printed; a missing key fails the
 run loudly. The mirror is exact: remote objects under the prefix that no longer
 exist locally are deleted, so a re-bake overwrites whole keys and nothing stale
@@ -113,11 +114,14 @@ def main() -> None:
             local[key] = p_
         else:
             local[key] = p_
+    # Deterministic gzip (mtime=0): identical JSON gives identical bytes, so an
+    # unchanged doc keeps its ETag and is not uploaded again. Compress once here
+    # and upload these same bytes — the ETag check compares against them.
     bodies: dict[str, bytes] = {}
     with ThreadPoolExecutor(WORKERS) as ex:
         def body_of(path_):
             raw = path_.read_bytes()
-            return gzip.compress(raw, 9) if path_.suffix == ".json" else raw
+            return gzip.compress(raw, 9, mtime=0) if path_.suffix == ".json" else raw
         bodies = dict(zip(local, ex.map(body_of, local.values())))
         local_md5 = dict(zip(local, ex.map(md5, bodies.values())))
     remote = remote_etags(s3, bucket, scope)

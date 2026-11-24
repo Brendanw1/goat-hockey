@@ -1,46 +1,60 @@
 #!/bin/zsh
-# Nightly in-season refresh — keeps the site current without ever competing
-# for BDL's rate cap with the harvest chain.
+# Nightly refresh — 06:30 launchd (com.goat-hockey.refresh). Logs to refresh.log.
 #
-#   - if a puller is running (harvest chain): NO API CALLS; rebuild the mart
-#     + bake from whatever is on disk (cheap, idempotent)
-#   - if free: force-refresh the in-progress season's games spine + standings
-#     (games_2026 receipt is deleted so it re-pulls; ~3 min at 5 req/min)
-#     then rebuild + bake
+# Pull -> build -> publish.
 #
-# launchd: com.goat-hockey.refresh (06:30 daily). Logs to refresh.log.
+#   pull     the season in progress from the league's open API: the game list
+#            with scores (one request per club), then a boxscore for each
+#            finished game not yet on disk. Skipped while league_pull.sh is
+#            running: one puller per API, and both write the same receipts.
+#   build    rebuild every doc from what is on disk (cheap, idempotent).
+#   publish  mirror the export dir to R2. The site reads R2 and revalidates
+#            on its own schedule, so this is the step that updates it.
+#
+# Publishing is all-or-nothing: if any build step fails the mirror is skipped
+# and the site keeps serving the last complete bake. From 11-18 to 11-24 two
+# build steps failed on every run, nothing here noticed, and the run was
+# reported as clean from the last few lines of the log. Read the FAILED lines.
+#
+# The BDL pulls were removed on 2026-11-21 when the trial ended and the key
+# lost its data tiers. What they brought is complete and frozen on disk: the
+# 1988-2026 games spine, team and player period stats, odds, props, leaders,
+# registry. The old step deleted the season's games receipt and file before
+# re-pulling, which after the cancel meant delete-then-fail every night.
 cd "$(dirname "$0")" || exit 1
 PY="$HOME/Projects/LLM_knowledgeBase/.venv/bin/python"
 LOG=refresh.log
 
+# the season in progress is named by its start year: 2026 runs Oct 2026 - Jun 2027
+SEASON=$(date +%Y)
+MONTH=$(date +%m); MONTH=${MONTH#0}
+[ "$MONTH" -lt 7 ] && SEASON=$((SEASON - 1))
+
+FAILED=0
+step() {  # step <label> <command...>: output to the log, one FAILED line on error
+  local label=$1; shift
+  "$@" >> "$LOG" 2>&1 || { echo "FAILED $label"; FAILED=1; }
+}
+
 {
   echo "=== refresh start $(date) ==="
-
-  if pgrep -f "nhl_pull.py" >/dev/null 2>&1; then
-    echo "puller running — local rebuild only"
+  if pgrep -f "nhl_direct.py" >/dev/null 2>&1; then
+    echo "league-API puller running — skipping the pull, rebuilding from disk"
   else
-    echo "puller free — refreshing in-progress season"
-    sqlite3 nhl_state.db "DELETE FROM receipts WHERE step='games' AND key='games_2026';" 2>/dev/null
-    rm -f data/raw/games_2026.pages.jsonl data/raw/games_2026.cursor
-    sqlite3 nhl_state.db "DELETE FROM receipts WHERE step='registry' AND key='standings_2026';" 2>/dev/null
-    rm -f data/raw/standings_2026.pages.jsonl data/raw/standings_2026.cursor
-    $PY nhl_pull.py --games 2026 >> "$LOG" 2>&1 || echo "FAILED games 2026"
-    $PY nhl_pull.py --registry >> "$LOG" 2>&1 || echo "FAILED registry"
+    step "season schedule" $PY nhl_direct.py --club-schedule "$SEASON"
+    step "boxscores $SEASON" $PY nhl_direct.py --boxscores "$SEASON"
   fi
-
-  # trial-extras (owner rule 2026-11-16: get everything while the window is
-  # open): injuries feed (current-state, 1 req) + current odds for the next
-  # 7 days (line-movement data dies with the trial on 2026-11-22)
-  if [ "$(date +%Y%m%d)" -le "20261122" ] && ! pgrep -f "nhl_pull.py" >/dev/null 2>&1; then
-    $PY nhl_pull.py --injuries >> "$LOG" 2>&1 || echo "FAILED injuries"
-    $PY nhl_pull.py --odds-current >> "$LOG" 2>&1 || echo "FAILED odds-current"
+  step "games mart"  $PY ../pipeline/build_games_mart.py
+  step "schedule"    $PY ../pipeline/build_schedule_features.py
+  step "era"         $PY ../pipeline/build_era_analytics.py
+  step "periods"     $PY ../pipeline/build_periods.py
+  step "box mart"    $PY ../pipeline/build_box_mart.py
+  step "bake"        $PY ../pipeline/hockey_export.py
+  step "xg surface"  $PY ../pipeline/build_xg_surface.py
+  if [ "$FAILED" -eq 0 ]; then
+    step "r2 sync" $PY r2_sync.py
+    [ "$FAILED" -eq 0 ] && echo "published to R2"
   fi
-
-  $PY ../pipeline/build_games_mart.py || echo "FAILED games mart"
-  $PY ../pipeline/build_schedule_features.py || echo "FAILED schedule"
-  $PY ../pipeline/build_era_analytics.py || echo "FAILED era"
-  $PY ../pipeline/build_periods.py || echo "FAILED periods"
-  $PY ../pipeline/hockey_export.py || echo "FAILED bake"
-  $PY ../pipeline/build_xg_surface.py || echo "FAILED xg surface"
+  [ "$FAILED" -eq 0 ] || echo "NOT PUBLISHED — the site keeps the last complete bake"
   echo "=== refresh done $(date) ==="
 } >> "$LOG" 2>&1

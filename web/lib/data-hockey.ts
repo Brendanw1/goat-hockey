@@ -170,7 +170,7 @@ export const getLinemates = cache(async () => (await readDoc("linemates.json")) 
 
 
 export type RapmPlayer = {
-  nhl_pid: number; name: string; pos: string | null;
+  nhl_pid: number; pid: number | null; name: string; pos: string | null;
   gp_career: number; off82: number; def82: number | null;
 };
 export type RapmDoc = {
@@ -204,7 +204,7 @@ export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);
 
 
 export type GarPlayer = {
-  nhl_pid: number; name: string; pos: string | null;
+  nhl_pid: number; pid: number | null; name: string; pos: string | null;
   gp_2025: number; gp_career: number;
   evo: number | null; evd: number | null; ppo: number | null; shd: number | null;
   fac: number | null; pen: number | null; gar82: number;
@@ -240,3 +240,36 @@ export type XgPair = {
 export const getLinePairs = cache(async () => (await readDoc("lines_xg.json")) as {
   season: string; pairs: XgPair[];
 });
+
+
+/** One season's box-score totals (box_season_<year>.json). nhl_pid is the
+ *  league's id; pid is the player page's id, or null when there is no page. */
+export type BoxSkater = {
+  nhl_pid: number; pid: number | null; name: string; team: string | null; pos: string | null;
+  gp: number; goals: number; assists: number; points: number;
+  plus_minus: number; pim: number; hits: number; blocks: number; shots: number;
+  takeaways: number; giveaways: number; pp_goals: number; toi_min: number;
+};
+export type BoxGoalie = {
+  nhl_pid: number; pid: number | null; name: string; team: string | null;
+  gp: number; wins: number; saves: number; shots_against: number; ga: number;
+  toi_min: number; save_pctg: number | null; gaa: number | null;
+};
+export type BoxSeasonDoc = {
+  season: string; in_progress: boolean; n_games: number; n_player_games: number; min_gp: number;
+  skaters: BoxSkater[]; goalies: BoxGoalie[];
+};
+export type BoxSeasonsDoc = {
+  current: number;
+  seasons: { season: number; label: string; in_progress: boolean; n_games: number;
+             skaters: number; goalies: number; linked: number }[];
+};
+export const getBoxSeasons = cache(async () => (await readDoc("box_seasons.json")) as BoxSeasonsDoc);
+export const getBoxSeason = cache(async (season: number) =>
+  (await readDoc(`box_season_${season}.json`)) as BoxSeasonDoc);
+
+/** Finished games of the season in progress, oldest first (league feed). */
+export type SeasonGame = { id: number; date: string; home: string; away: string;
+                           hs: number; as: number; ot: boolean; so: boolean };
+export type SeasonGamesDoc = { season: string; generated: string; games: SeasonGame[] };
+export const getSeasonGames = cache(async () => (await readDoc("season_games.json")) as SeasonGamesDoc);

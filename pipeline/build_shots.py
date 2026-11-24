@@ -21,8 +21,12 @@ Normalization (RESULTS-HOCKEY §8, finalized after live semantics probes):
 import json
 import math
 from collections import Counter, defaultdict
+import sys
 from pathlib import Path
 import urllib.request
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
@@ -75,7 +79,7 @@ def attack_signs(events: list) -> dict:
 
 
 def main() -> None:
-    plays = [json.loads(l) for l in open(RAW / "nhl_plays_2025.pages.jsonl")]
+    plays = [json.loads(l) for l in raw_lines(RAW / "nhl_plays_2025.pages.jsonl")]
     by_game = defaultdict(list)
     for p in plays:
         by_game[p["nhl_id"]].append(p)

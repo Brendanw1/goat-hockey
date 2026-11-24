@@ -16,6 +16,9 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines  # noqa: E402
+
 MART = Path(__file__).resolve().parent.parent / "hockey_mart" / "data"
 COLS = {"gp": "games_played", "w": "wins", "l": "losses", "otl": "ot_losses",
         "pts": "points", "gf": "goals_for", "ga": "goals_against", "gd": "goal_differential",
@@ -26,7 +29,7 @@ def main() -> int:
     ts = pd.read_parquet(MART / "mart" / "team_season.parquet")
     api = pd.DataFrame([{**{"team_id": r["team"]["id"], "team": r["team"]["tricode"]},
                          **{k: r[k] for k in COLS.values()}}
-                        for r in map(json.loads, open(MART / "raw" / "standings_2026.pages.jsonl"))])
+                        for r in map(json.loads, raw_lines(MART / "raw" / "standings_2026.pages.jsonl"))])
     recon = ts[ts["season"] == 2026]
     m = api.merge(recon[["team_id"] + list(COLS)], on="team_id")
 

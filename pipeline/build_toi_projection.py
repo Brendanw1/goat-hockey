@@ -17,6 +17,7 @@ baseline on BOTH.
 
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -25,6 +26,9 @@ from scipy.stats import spearmanr
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
 from sklearn.preprocessing import StandardScaler
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -38,21 +42,6 @@ def norm_name(sx: str) -> str:
     sx = unicodedata.normalize("NFD", sx or "")
     sx = "".join(c for c in sx if unicodedata.category(c) != "Mn")
     return " ".join(sx.lower().replace(".", "").replace("-", " ").split())
-
-
-def zst_lines(path: Path):
-    import zstandard
-    if not path.exists() and path.with_suffix(".jsonl.zst").exists():
-        path = path.with_suffix(".jsonl.zst")
-    if path.suffix == ".zst":
-        blob = zstandard.ZstdDecompressor().decompress(path.read_bytes(), max_output_size=2 ** 32)
-        for l in blob.decode().splitlines():
-            if l.strip():
-                yield l
-    else:
-        for l in open(path):
-            if l.strip():
-                yield l
 
 
 def main() -> int:

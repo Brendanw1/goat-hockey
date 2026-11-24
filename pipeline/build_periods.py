@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import lines as raw_lines  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
@@ -37,7 +40,7 @@ def load() -> pd.DataFrame:
     rows = []
     for season in seasons:
         f = RAW / f"team_periods_{season}.pages.jsonl"
-        for line in open(f):
+        for line in raw_lines(f):
             r = json.loads(line)
             if r["period_type"] != "REG" or r["period"] > 3:
                 continue
