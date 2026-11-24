@@ -273,3 +273,7 @@ export type SeasonGame = { id: number; date: string; home: string; away: string;
                            hs: number; as: number; ot: boolean; so: boolean };
 export type SeasonGamesDoc = { season: string; generated: string; games: SeasonGame[] };
 export const getSeasonGames = cache(async () => (await readDoc("season_games.json")) as SeasonGamesDoc);
+
+/** +9.07, -2.4, — when null: one format for every signed stat on the site. */
+export const signed = (v: number | null | undefined) =>
+  v == null ? "—" : v > 0 ? `+${v}` : String(v);

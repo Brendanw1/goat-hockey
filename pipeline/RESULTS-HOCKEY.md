@@ -1270,3 +1270,51 @@ retest of (b) that registration asked for is still open.
 
 Season in progress at this writing: 2026-27 through 2026-11-23, 384 games,
 737 of 779 board rows linked to a player page.
+
+## §14 CORRECTION (2026-11-24): the "component GAR" composite was two components
+
+Checked against the published doc on 2026-11-24, after a label on the site
+was found to state the wrong sign convention. Across all 1,000 rows of
+gar.json: EVO reaches at least 0.05 goals for 930 players (max 9.07) and EVD
+for 938 (max 3.99); **PPO, SHD, FAC and PEN reach it for none** (maxima
+0.02, 0.01, 0.00, 0.00). So gar82 equals EVO + EVD exactly, which is the
+RAPM offense and defense figures re-expressed. The §14 and §16 entries above
+and the reports of 11-20 and 11-21 ("sums all six components with fully
+measured weights") described a composite that the code did not compute.
+
+Why, in the code:
+- The four special-teams and event components use player×season designs,
+  but their values are stored in a dict keyed by player, so one season's
+  coefficient overwrites the others.
+- Each value is a per-event coefficient that is never multiplied by the
+  number of events. EVO and EVD are, because they come from the pooled
+  per-player design, where coefficient × events is the career total.
+- PEN's paired design with y = +1 has intercept = 1, β = 0 as its ridge
+  optimum, so its coefficients collapse toward zero.
+- The "stability 1.000" stamps for PPO/SHD/FAC/PEN describe those
+  near-zero per-event share coefficients, not a validated component.
+
+A second problem, independent of the code: even the two-component ranking
+is not credible as a ranking. It puts a depth defenseman (Victor Mete, 474
+career games) second overall, ahead of Gaudreau, Marner and Hyman, on the
+strength of the defensive figure — the half that failed its coefficient
+stability check (0.404 against a 0.55 band; EVO is 0.574).
+
+What was done: the GAR surfaces were removed from the site (hub board,
+leaderboards section, player-page line) and the hub's fourth board is now
+the scoring leaders of the season in progress. /rapm stays and shows the
+two halves separately with both stability figures. gar.json is still
+written but nothing reads it.
+
+Not done: the composite itself. It needs a re-specification and its own
+registration — pooled per-player terms for all six components, totals
+formed as coefficient × events, a stated target for the paired designs, and
+a ranking rule that does not lean on the unstable half. Registered as open.
+
+**Nightly publish, verified end to end (2026-11-24).** The rewritten script
+ran on its own at 12:41 when the 2016-17 pull finished: pull skipped (the
+history job holds the API), all eight build steps passed, 5 keys uploaded
+and 2016-17 appeared in the season list. That the site updates from R2
+without a redeploy was checked directly: production deployment created
+20:40:27 UTC; meta.json re-baked and uploaded 20:41:56 UTC; the live hub
+then rendered the 20:41 bake stamp with no deployment in between.

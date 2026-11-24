@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
-  getEra, getGar, getGames, getLinePairs, getMeta, getReads, getSeasonGames, getTeams, getXg,
-  type SeasonGame,
+  getBoxSeason, getBoxSeasons, getEra, getGames, getLinePairs, getMeta, getReads, getSeasonGames,
+  getTeams, getXg, type SeasonGame,
 } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
@@ -16,10 +16,12 @@ const nightLabel = (iso: string) =>
  *  latest verdicts. Results follow the season in progress; the model boards
  *  cover the completed 2025-26 season and say so. */
 export default async function HubPage() {
-  const [meta, era, teams, games, reads, xg, gar, pairs] = await Promise.all([
+  const [meta, era, teams, games, reads, xg, pairs, boxIndex] = await Promise.all([
     getMeta(), getEra(), getTeams(), getGames(), getReads(),
-    getXg(), getGar(), getLinePairs(),
+    getXg(), getLinePairs(), getBoxSeasons(),
   ]);
+  // counted stats for the season in progress (the default on /leaders)
+  const boxNow = await getBoxSeason(boxIndex.current);
   // Recap source: the season in progress from the league feed (its doc holds
   // finished games only). If that doc is missing, fall back to the frozen BDL
   // spine, which is stored newest first — so order is set here, never assumed.
@@ -44,9 +46,9 @@ export default async function HubPage() {
   const eraRows = era.rows;
   const latestReads = reads.sections.filter((r) => r.verdict).slice(-3).reverse();
 
-  // model boards (§12/§14 surfaces)
+  // boards: scoring leaders for the season in progress, then the model boards
+  const pointsNow = boxNow.skaters.slice(0, 5);
   const ixg60 = xg.by_ixg60.slice(0, 5);
-  const garTop = gar.players.slice(0, 5);
   const finishing = xg.by_finishing.slice(0, 5);
   const duos = pairs.pairs.slice(0, 5);
   const notableFin = xg.by_finishing[0];
@@ -125,23 +127,22 @@ export default async function HubPage() {
         ))}
       </section>
 
-      {/* model leaderboards (§12/§14 surfaces) */}
+      {/* leaderboards: the season in progress, then the model boards */}
       <section className="space-y-3">
         <header className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="font-display text-xl text-text-primary">Model leaderboards</h2>
-          <div className="flex gap-1 text-[9px] uppercase tracking-widest">
-            <span className="px-1.5 py-0.5 rounded border text-pos border-pos">xG v2 PASS</span>
-            <span className="px-1.5 py-0.5 rounded border text-pos border-pos">GAR components live</span>
-          </div>
+          <h2 className="font-display text-xl text-text-primary">Leaderboards</h2>
+          <span className="px-1.5 py-0.5 rounded border text-pos border-pos text-[9px] uppercase tracking-widest">
+            xG v2 passed its gates
+          </span>
         </header>
         <p className="text-[11px] text-text-secondary max-w-3xl">
-          These boards cover the completed 2025-26 season. Results above and the
-          {" "}<Link href="/leaders" className="text-ice hover:underline">box-score leaderboards</Link> follow the season in progress.
+          The points board and the results above follow the season in progress. The three model
+          boards cover the completed 2025-26 season.
         </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {([
+            { title: "Points", sub: `${boxNow.season} · season in progress`, rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
             { title: "ixG / 60", sub: "2025-26 · GOAT xG v2 · min 300 min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
-            { title: "Component GAR / 82", sub: "2025-26 roster · goals above average", rows: garTop.map((g) => ({ pid: g.pid, name: g.name, team: null, val: g.gar82.toFixed(1) })), href: "/rapm" },
             { title: "Finishing (G − ixG)", sub: "2025-26 · goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
             { title: "Best duos", sub: "2025-26 · together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },
           ] as const).map(({ title, sub, rows, href }) => (
@@ -296,8 +297,8 @@ export default async function HubPage() {
       </div>
 
       <footer className="text-[10px] text-text-dim pt-4 border-t border-border-subtle">
-        Baked {new Date(meta.asof).toISOString().slice(0, 16).replace("T", " ")}Z · source: balldontlie NHL v1 ·
-        validation: {meta.validation.gate}
+        Baked {new Date(meta.asof).toISOString().slice(0, 16).replace("T", " ")}Z · sources: balldontlie NHL v1
+        (through 2026-11-21) and the NHL&apos;s public APIs · validation: {meta.validation.gate}
       </footer>
     </div>
   );

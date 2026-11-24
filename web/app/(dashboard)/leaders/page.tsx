@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getBoxSeason, getBoxSeasons, getGar, getLeaders, getXg } from "@/lib/data-hockey";
+import { getBoxSeason, getBoxSeasons, getLeaders, getXg } from "@/lib/data-hockey";
 import BoxBoards from "@/components/BoxBoards";
 import { clubColor } from "@/lib/data-hockey";
 import XgBoards from "@/components/XgBoards";
@@ -10,7 +10,7 @@ export const revalidate = 900;
 /** Leaderboards, top to bottom: the published BDL category tops (frozen when
  *  the trial ended: 2025-26, and 2026-27 through Nov 14); GOAT xG v2 for the
  *  completed 2025-26 season; box-score stats for any season on disk, the
- *  season in progress by default; component GAR (2010-26). */
+ *  season in progress by default. */
 export default async function LeadersPage({
   searchParams,
 }: {
@@ -19,7 +19,6 @@ export default async function LeadersPage({
   const params = await searchParams;
   const { player, team } = await getLeaders();
   const xg = await getXg();
-  const gar = await getGar();
   // box-score season: ?bs=<start year>, defaulting to the season in progress.
   // Only a season in the index is accepted, so it cannot name an arbitrary doc.
   const boxIndex = await getBoxSeasons();
@@ -182,56 +181,6 @@ export default async function LeadersPage({
         </div>
         <BoxBoards skaters={box.skaters} goalies={box.goalies}
           caption={`Players appear after ${box.min_gp} games. Select a column to rank by it.`} />
-      </section>
-
-      {/* Component GAR (§14) — goal-unit composite, career-normalized */}
-      <section className="pt-4 space-y-3">
-        <header className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="font-display text-xl tracking-wide">COMPONENT GAR</h2>
-            <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
-              {gar.composite} — stability stamps per component in Methods.
-            </p>
-          </div>
-          <div className="flex gap-1 text-[9px] uppercase tracking-widest">
-            {Object.entries(gar.stability).map(([k, v]) => (
-              <span key={k}
-                className={`px-1.5 py-0.5 rounded border ${v >= 0.55 ? "text-pos border-pos" : "text-text-dim border-border-subtle"}`}>
-                {k} {v.toFixed(2)}
-              </span>
-            ))}
-          </div>
-        </header>
-        <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle max-h-[30rem] overflow-y-auto">
-          {gar.players.slice(0, 40).map((g, i) => {
-            const line = (
-              <>
-                <span className={`tabular w-6 text-right ${i === 0 ? "text-lamp font-bold" : i < 3 ? "text-elite" : "text-text-dim"}`}>
-                  {i + 1}
-                </span>
-                <span className="flex-1 min-w-0 truncate">{g.name}</span>
-                {g.pos && <span className="text-text-dim w-5">{g.pos}</span>}
-                <span className="tabular text-text-dim w-14 text-right">EVO {g.evo ?? "—"}</span>
-                <span className="tabular text-text-dim w-14 text-right">EVD {g.evd ?? "—"}</span>
-                <span className="tabular text-text-dim w-12 text-right">PP {g.ppo ?? "—"}</span>
-                <span className="tabular font-bold text-ice w-14 text-right">{g.gar82.toFixed(1)}</span>
-              </>
-            );
-            return g.pid ? (
-              <Link key={g.nhl_pid} href={`/players/${g.pid}`}
-                className="flex items-center gap-2.5 px-3 py-1.5 text-xs hover:bg-surface-3 transition-colors">
-                {line}
-              </Link>
-            ) : (
-              <div key={g.nhl_pid} className="flex items-center gap-2.5 px-3 py-1.5 text-xs">{line}</div>
-            );
-          })}
-        </div>
-        <p className="text-[10px] text-text-dim">
-          Goals above average per 82 games, pooled 2010-26. EVD and SHD are goals allowed, so they
-          subtract. Faceoff and penalty values use the weights measured from our own play-by-play
-          (Methods, §16). Players with under 100 career games are hidden.
-        </p>
       </section>
     </div>
   );

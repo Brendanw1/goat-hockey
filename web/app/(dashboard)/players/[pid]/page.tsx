@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShotMap } from "@/components/ShotMap";
-import { clubColor, getClusters, getGar, getLinemates, getPlayers, getShots } from "@/lib/data-hockey";
+import {
+  clubColor, getClusters, getLinemates, getPlayers, getRapm, getShots, signed,
+} from "@/lib/data-hockey";
 
 export const revalidate = 900;
 
@@ -10,8 +12,8 @@ const IN = (inches: number | null) =>
 
 export default async function PlayerPage({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = await params;
-  const [{ players }, { games, shots }, linemates, clusters, gar] = await Promise.all([
-    getPlayers(), getShots(), getLinemates(), getClusters(), getGar(),
+  const [{ players }, { games, shots }, linemates, clusters, rapm] = await Promise.all([
+    getPlayers(), getShots(), getLinemates(), getClusters(), getRapm(),
   ]);
   const pidNum = Number(pid);
   const group = pidNum && clusters
@@ -20,7 +22,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
     : undefined;
   const cp = group?.players.find((c) => c.pid === pidNum);
   const profile = cp && group ? group.profiles[String(cp.cluster)] : null;
-  const garP = gar?.players.find((g) => g.nhl_pid === pidNum);
+  // model rows carry both ids; the page is keyed by the player-page id
+  const rapmP = rapm?.players.find((x) => x.pid === pidNum);
   const p = players.find((x) => String(x.pid) === pid);
   if (!p) notFound();
   const normKey = (p.name || "").toLowerCase().replace(/[.\-]/g, " ").replace(/[\u0300-\u036f]/g, "").split(/\s+/).join(" ").trim();
@@ -108,31 +111,33 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
         </section>
       )}
 
-      {(cp || garP) && (
+      {(cp || rapmP) && (
         <section>
-          <h2 className="font-display text-xl mb-1">Model surface</h2>
+          <h2 className="font-display text-xl mb-1">Model output</h2>
           {cp && (
             <p className="text-xs text-text-secondary mb-1">
-              Archetype{" "}
+              Closest style group{" "}
               <span className="text-flag font-bold">
-                {profile ? profile.top.map((t) => `${t.feature} ${t.dir}`).join(" · ") : `cluster ${cp.cluster}`}
+                {profile ? profile.top.map((t) => `${t.feature} ${t.dir}`).join(" · ") : `group ${cp.cluster}`}
               </span>
-              {" "}— {group === clusters?.forwards ? "forward" : "defenseman"} cluster {cp.cluster + 1} of {group?.kmeans_k}
-              {cp.soft.length > 0 && (
-                <span className="text-text-dim"> · soft membership {Math.max(...cp.soft.map(Math.abs)).toFixed(2)}</span>
-              )}
+              {" "}— {group === clusters?.forwards ? "forward" : "defensemen"} group {cp.cluster + 1} of {group?.kmeans_k}
+              <span className="text-text-dim"> (2025-26; descriptive only. The groups are not well separated, so this is a label, not a finding — Methods, §15)</span>
             </p>
           )}
-          {garP && (
-            <p className="text-xs text-text-secondary">
-              Component GAR{" "}
-              <span className="text-ice font-bold tabular">{garP.gar82} / 82</span>
-              <span className="text-text-dim"> (EVO {garP.evo ?? "—"} · EVD {garP.evd ?? "—"} · PPO {garP.ppo ?? "—"} · SHD {garP.shd ?? "—"} · goal units, career-normalized)</span>
+          {rapmP && (
+            <p className="text-xs text-text-secondary mt-1">
+              RAPM{" "}
+              <span className={`font-bold tabular ${rapmP.off82 >= 0 ? "text-pos" : "text-neg"}`}>{signed(rapmP.off82)}</span>
+              <span className="text-text-dim"> created · </span>
+              <span className={`font-bold tabular ${rapmP.def82 != null && rapmP.def82 <= 0 ? "text-pos" : "text-neg"}`}>{signed(rapmP.def82)}</span>
+              <span className="text-text-dim"> allowed, per 82 games</span>
+              <span className="text-text-dim"> — expected goals while on ice relative to the average player, so less
+              allowed is better. Pooled 2010-26 at even strength; the allowed figure is the less stable of
+              the two (Methods, §12-b).</span>
             </p>
           )}
         </section>
       )}
-      {/* on-ice impact descriptives */}
       {/* on-ice impact descriptives */}
       {p.impact && (
         <section>
