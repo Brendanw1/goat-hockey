@@ -1,0 +1,57 @@
+141 numbers read from output files
+ok   0.13 and 0.07 (voided coach runs): docs/research/2026-12-season-fix/REGISTRATION-26.md
+ok   0.996 (simulation): staged/2026-12-season-fix/out/run_rapm.log
+ok   about 3% by chance: docs/research/2026-12-season-fix/REGISTRATION-26.md
+ok   1,920 pairs: docs/research/2026-12-season-fix/REGISTRATION.md
+ok   14 wrong links: docs/research/2026-12-season-fix/REGISTRATION.md
+ok   first 1,000 rows: docs/research/2026-12-season-fix/REGISTRATION-26.md
+ok   six pair-minute faults: docs/research/2026-12-stint-rapm/README.md
+ok   files 2014 to 2018: docs/research/2026-12-season-fix/REGISTRATION.md
+ok   24 goals: docs/research/2026-12-goal-tracking/RESULTS.md
+ok   extra game in shift file: docs/research/2026-12-player-pages/README.md
+ok   47.8% by hand: a3z
+ok   about 29%: glin
+ok   over 300 games: tulsky
+ok   more than twice: tulsky
+ok   1,000 pairs: thomas
+ok   15 seasons: shift
+ok   1.9 ft: methods
+ok   12 and 14 s: feed
+ok   little evidence of pair effects: gramacy
+ok   ridge steadier than OLS: macdonald
+ok   forward defense less repeatable: hockeystats
+ok   coach terms: magnus
+ok   four groups: stimson
+ok   not for profit: bdclegal
+ok   link 200 https://pmc.ncbi.nlm.nih.gov/articles/PMC7817108/ (blocks plain downloads; read separately)
+ok   link 403 https://onlinelibrary.wiley.com/doi/10.1002/mde.1259/abstract (blocks plain downloads; read separately)
+ok   link 200 https://arxiv.org/html/1201.0317
+ok   link 200 https://arxiv.org/html/1209.5026v2
+ok   link 200 https://faculty.wharton.upenn.edu/wp-content/uploads/2015/07/shanejensen.hazardhockey.2013.pdf
+ok   link 200 https://evolving-hockey.com/blog/reviving-regularized-adjusted-plus-minus-for-hockey/
+ok   link 200 https://hockeyviz.com/txt/magnus9EV
+ok   link 200 https://hockeystats.com/methodology/rapm
+ok   link 200 https://hockeyviz.com/txt/bluelineTraversals
+ok   link 503 https://www.nature.com/articles/s41598-020-76835-3 (blocks plain downloads; read separately)
+ok   link 200 https://pmc.ncbi.nlm.nih.gov/articles/PMC10123610/ (blocks plain downloads; read separately)
+ok   link 200 https://hockey-graphs.com/2017/05/15/identifying-team-playing-styles-with-clustering/
+ok   link 200 https://hockeyanalytics.com/Research_files/Using%20Zone%20Entry%20Data%20To%20Separate%20Offensive,%20Neutral,%20And%20Defensive%20Zone%20Performance.pdf
+ok   link 200 https://allthreezones.substack.com/p/what-a-rush
+ok   link 429 https://www.edgehalla.com/nhl/data-stories/nhl-rush-chances-history (blocks plain downloads; read separately)
+ok   link 200 https://danielglin.github.io/jekyll/update/2026/05/04/defining-rush-goals-puck-tracking-data.html
+ok   link 200 https://doi.org/10.5281/zenodo.21608977
+ok   link 200 https://github.com/eker3777/nhl-tracking-pipeline/blob/main/docs/METHODS.md
+ok   link 200 https://github.com/eker3777/nhl-tracking-pipeline/blob/main/docs/DATA_SOURCES.md
+ok   link 200 https://github.com/bigdatacup/Big-Data-Cup-2026
+ok   link 200 https://github.com/bigdatacup/Big-Data-Cup-2026/blob/main/legal.md
+ok   link 200 https://github.com/sportsdataverse/fastRhockey-nhl-data
+ok   link 200 https://moneypuck.com/data.htm
+ok   link 200 https://www.nhl.com/nhl-edge/
+ok   link 200 https://puckovertheglass.substack.com/p/something-strange-is-going-on-with
+ok   link 200 https://records.nhl.com/coaches/78
+ok   link 200 https://www.nhl.com/news/winnipeg-jets-name-scott-arniel-coach
+ok   every source is cited and every citation has a source
+ok   computed numbers appear in the Markdown copy
+ok   computed numbers appear in the Word file
+ok   no hidden markers left in the Word file
+failures: 0

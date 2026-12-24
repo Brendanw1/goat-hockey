@@ -9,6 +9,7 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - [ARCHITECTURE-PROPOSAL.md](ARCHITECTURE-PROPOSAL.md): ZCode's proposed repo layout (not approved)
 
 ## Research
+- **[Report: Players, teams and coaches in public NHL data](research/2026-12-report/report.md)** ([Word](research/2026-12-report/public-nhl-data-report.docx)) and [how it was checked](research/2026-12-report/VALIDATION.md)
 - [Player models and defense pairs](research/2026-12-player-models/report.md): sourced report; raw reading notes in `source-notes/`
 - [Stint RAPM review](research/2026-12-stint-rapm/README.md) and its [pre-registration, §24](research/2026-12-stint-rapm/REGISTRATION.md)
 - [Corrected seasons, §25](research/2026-12-season-fix/REGISTRATION.md)
