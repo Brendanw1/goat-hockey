@@ -1,0 +1,26 @@
+1150 numbers read from output files
+ok   325 games before: docs/research/2026-12-current-season/REGISTRATION-30.md
+ok   600 games: docs/research/2026-12-current-season/REGISTRATION-30.md
+ok   Y2 limits: docs/research/2026-12-xg-refit/REGISTRATION-31.md
+ok   floors 500 and 250: docs/research/2026-12-xg-refit/REGISTRATION-31.md
+ok   one season doubled, one absent: docs/research/2026-12-xg-refit/REGISTRATION-31.md
+ok   rate = metric over time x 60: elg
+ok   even strength: hs
+ok   shot distance: evx
+ok   shot location, angle and type: mp
+ok   expected goals: mac
+ok   licence: fastr
+ok   link 200 https://evolving-hockey.com/glossary/general-terms/
+ok   link 200 https://hockeystats.com/methodology/expected-goals
+ok   link 200 https://evolving-hockey.com/blog/a-new-expected-goals-model-for-predicting-goals-in-the-nhl/
+ok   link 200 https://moneypuck.com/about.htm
+ok   link 200 https://hockeyanalytics.com/Research_files/NHL-Expected-Goals-Brian-Macdonald.pdf
+ok   link 200 https://api-web.nhle.com/v1/standings/now
+ok   link 200 https://api-web.nhle.com/v1/skater-stats-leaders/20262027/2?categories=goals,assists,points&limit=20
+ok   link 200 https://www.nhl.com/scores/htmlreports/20262027/TH020001.HTM
+ok   link 200 https://github.com/sportsdataverse/fastRhockey-nhl-data
+ok   every source is cited and every citation has a source
+ok   computed numbers appear in the Markdown copy
+ok   computed numbers appear in the Word file
+ok   no hidden markers left in the Word file
+failures: 0

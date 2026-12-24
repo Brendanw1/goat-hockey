@@ -18,6 +18,9 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - [Rush input, §27: results](research/2026-12-rush/RESULTS.md) and its [pre-registration](research/2026-12-rush/REGISTRATION.md)
 - [Team and coach style pages, §28: results](research/2026-12-fingerprints/RESULTS.md) and its [pre-registration](research/2026-12-fingerprints/REGISTRATION-28.md)
 - [Rush goals from the NHL's goal tracking, §29: results](research/2026-12-goal-tracking/RESULTS.md), its [pre-registration](research/2026-12-goal-tracking/REGISTRATION-29.md) and [reader notes](research/2026-12-goal-tracking/READER-NOTES-29.md)
+- **[Report: before and after the December 2026 repair](research/2026-12-before-after/report.md)** ([Word](research/2026-12-before-after/goat-hockey-before-and-after.docx))
+- [Current standings and team stats, §30: results](research/2026-12-current-season/RESULTS.md) and its [pre-registration](research/2026-12-current-season/REGISTRATION-30.md)
+- [Expected goals repair, §31: results](research/2026-12-xg-refit/RESULTS.md) and its [pre-registration](research/2026-12-xg-refit/REGISTRATION-31.md)
 - [Player pages, name matching and links](research/2026-12-player-pages/README.md)
 
 ## Kept elsewhere on purpose
