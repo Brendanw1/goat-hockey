@@ -33,3 +33,17 @@ and ten games are too few to learn what separates them.
    10:08 it carries over the blue line. 10:05 it shoots. That is seven seconds
    from the recovery and three from the line. The code now needs an event in the
    neutral or own zone within five seconds, which this shot would miss.
+
+## Rulings (Brendan, 2026-12-24) and what they change
+Counted on the 1,482 tagged entries; code in `staged/2026-12-rush/code/entry_rulings.py`.
+
+1. **Goalie plays the dump-in: failed entry, or neither.** It touches 109 of 609
+   dump-ins. Successful entries fall from 74.1 to 68.7 per team per game. If those
+   count as failed, 92.6% of entries succeed. The carried share rises from 48.7% to
+   52.5%. A shot followed within 15 seconds 20.2% of the time, about the same as
+   other dump-ins (20.8%). "Failed" and "neither" differ only in the success rate.
+2. **Carried and dumped in the same second: a carry, or both.** It happens 6 times.
+   The carried share is 52.5% as carries, 52.1% if set apart as "both" and 52.3% as
+   dumps. Too rare to matter; counted as a carry.
+3. **Rush: the All Three Zones article.** Tested as §27 and failed on league data; see
+   [the results](../2026-12-rush/RESULTS.md).

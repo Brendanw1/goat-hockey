@@ -1,0 +1,46 @@
+{
+ "entries": 1482,
+ "dump_ins": 609,
+ "played_by_goalie": 109,
+ "goalie_shot15": 0.2018348623853211,
+ "carried_and_dumped_same_second": 6,
+ "both_shot15": 0.3333333333333333,
+ "as_tagged": {
+  "successful_entries": 1482,
+  "carried_share": 0.4865047233468286,
+  "shot15_all": 0.3650472334682861,
+  "shot15_carried": 0.47711511789181693,
+  "shot15_dumped": 0.20689655172413793
+ },
+ "ruling1": {
+  "successful_entries": 1373,
+  "carried_share": 0.5251274581209031,
+  "shot15_all": 0.3780043699927167,
+  "shot15_carried": 0.47711511789181693,
+  "shot15_dumped": 0.208
+ },
+ "ruling1_both_taken_out_of_carries": {
+  "successful_entries": 1373,
+  "carried_share": 0.5207574654042243,
+  "shot15_all": 0.3780043699927167,
+  "shot15_carried": 0.4783216783216783,
+  "shot15_dumped": 0.208
+ },
+ "ruling1_both_as_dumps": {
+  "successful_entries": 1367,
+  "carried_share": 0.5230431602048281,
+  "shot15_all": 0.37820043891733723,
+  "shot15_carried": 0.4783216783216783,
+  "shot15_dumped": 0.208
+ },
+ "success_rate_if_failed": 0.926450742240216,
+ "team_game_rank_corr_before_after": 0.9271363939977975,
+ "per_team_game": [
+  74.1,
+  68.65
+ ],
+ "goalie_played_share_range": [
+  0.027777777777777776,
+  0.13333333333333333
+ ]
+}

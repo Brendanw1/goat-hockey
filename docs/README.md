@@ -13,7 +13,9 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - [Stint RAPM review](research/2026-12-stint-rapm/README.md) and its [pre-registration, §24](research/2026-12-stint-rapm/REGISTRATION.md)
 - [Corrected seasons, §25](research/2026-12-season-fix/REGISTRATION.md)
 - [Hidden entries, team fingerprints, team effect, §26](research/2026-12-season-fix/REGISTRATION-26.md)
-- [Zone-entry cases that need a ruling](research/2026-12-season-fix/ENTRY-CASES.md)
+- [Zone-entry cases and rulings](research/2026-12-season-fix/ENTRY-CASES.md)
+- [Rush input, §27: results](research/2026-12-rush/RESULTS.md) and its [pre-registration](research/2026-12-rush/REGISTRATION.md)
+- [Player pages, name matching and links](research/2026-12-player-pages/README.md)
 
 ## Kept elsewhere on purpose
 - `pipeline/RESULTS-HOCKEY.md`: the numbered results ledger; scripts and rules point to it there

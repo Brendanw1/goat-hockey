@@ -1458,3 +1458,15 @@ published. Live `xg_features_v65` and `component_events` still carry the fault.
 Registered in `docs/research/2026-12-season-fix/REGISTRATION-26.md`. E4 FAIL. F1 FAIL
 (six traits repeat). F2 PASS, F3 PASS, F4 PASS at p = 0.032 after two voided
 runs. T1 PASS, T2 PASS (3 of 4). Nothing from §26 is on the site.
+
+## §27 — PRE-REGISTERED (2026-12-24, before any run): a rush input that finds rushes
+Definition, windows and gates R1-R5 in `docs/research/2026-12-rush/REGISTRATION.md`.
+`rush_v2` marks 0.5-1.1% of shots; hand tracking has 47.8% of 2021-22 five-on-five
+goals off the rush. Verdict to follow as its own section.
+
+## §27 VERDICT (2026-12-24): FAIL, live xG stays
+R1 FAIL: the best window (15 s, the edge of the range) marks 22.7% of 2021-22
+five-on-five goals against 47.8% by hand; defensive-zone origin 75.7% (needed 55-75),
+neutral-zone turnovers 54.2% (ok). R2 FAIL: precision 0.69, recall 0.27. R3 FAIL: AUC
+0.7452 against 0.7471, change -0.0019 (95% -0.0029 to -0.0009). R4 FAIL. R5: rush/60
+is off the site. Details in `docs/research/2026-12-rush/RESULTS.md`.

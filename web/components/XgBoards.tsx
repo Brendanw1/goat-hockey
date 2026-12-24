@@ -31,7 +31,6 @@ const COLS: Col[] = [
   { key: "avg_dist_ft", label: "Avg dist", sub: "shot distance, ft (closer = better)", fmt: (v) => (v as number).toFixed(1), higher: false, floor: 300 },
   { key: "reb_share", label: "Reb ixG%", sub: "share of ixG from rebounds", fmt: (v) => v == null ? "—" : `${v.toFixed(1)}%`, higher: true, floor: 300 },
   { key: "reb60", label: "Reb / 60", sub: "rebound attempts / 60", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
-  { key: "rush60", label: "Rush / 60", sub: "rush-flagged attempts / 60", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
   { key: "early_share", label: "Early %", sub: "attempts in first 20s of shift", fmt: (v) => `${(v as number).toFixed(1)}%`, higher: true, floor: 300 },
   { key: "early60", label: "Early / 60", sub: "early-shift attempts / 60", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
 ];
