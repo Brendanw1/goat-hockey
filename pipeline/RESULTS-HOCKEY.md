@@ -1494,3 +1494,13 @@ balanced accuracy 0.866 on unseen games. G4 36.2% of five-on-five goals are rush
 (published 35%). G5 r = 0.84 with Glin's team counts. G6 FAIL: team rush share repeats at
 r = 0.17 (needed 0.40), so it stays off the fingerprints. The live `rush_v2` flag finds
 1.1% of these rush goals. Details in `docs/research/2026-12-goal-tracking/RESULTS.md`.
+
+## §30 — PRE-REGISTERED (2026-12-24, before any rebuild): standings from the league's own game files
+Gates N1-N6 in `docs/research/2026-12-current-season/REGISTRATION-30.md`: rebuild 2025-26
+and match the validated file exactly, match the league's own table for 2026-27, periods,
+leaders, and a printed data date. Verdict to follow as its own section.
+
+## §31 — PRE-REGISTERED (2026-12-24, before any fit): repairing GOAT xG and its player rates
+Five faults, candidates A and B, gates Y1-Y4 in `docs/research/2026-12-xg-refit/REGISTRATION-31.md`.
+The deciding test is 2026-27 through 2026-12-22, which no version of the model has seen.
+Verdict to follow as its own section.
