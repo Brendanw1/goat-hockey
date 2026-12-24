@@ -5,7 +5,7 @@ const R=JSON.parse(fs.readFileSync(path.join(here,'../out/report.json'))), N='1F
 const foot={}, first={}; let nf=0;
 const link=(s,size)=>{const u=s.match(/https?:\/\/\S+$/)[0]; return [new X.TextRun({text:s.slice(0,-u.length),size}),new X.ExternalHyperlink({link:u,children:[new X.TextRun({text:u,style:'Hyperlink',size})]})]};
 const note=k=>{nf++; const s=R.src[k]; let t=s; if(first[k]) t=s.match(/^(.*?(?:\(\d{4}\)|\.))/)[1].replace(/\.?$/,'')+', see note '+first[k]+'. '+s.match(/https?:\/\/\S+$/)[0]; else first[k]=nf; foot[nf]={children:[new X.Paragraph({spacing:{after:20},children:link(' '+t,16)})]}; return new X.FootnoteReferenceRun(nf)};
-const runs=(s,o={})=>clean(s).split(/(\[\^\w+\])/).filter(Boolean).map(q=>/^\[\^/.test(q)?note(q.slice(2,-1)):new X.TextRun({text:q,...o}));
+const runs=(s,o={})=>clean(s).replace(/\](?=\[\^)/g,']\u0001').split(/(\[\^\w+\]|\u0001)/).filter(Boolean).map(q=>q==='\u0001'?new X.TextRun({text:',',superScript:true}):/^\[\^/.test(q)?note(q.slice(2,-1)):new X.TextRun({text:q,...o}));
 const P=(c,o={})=>new X.Paragraph({children:c,...o});
 const png=f=>{const b=fs.readFileSync(f); return [b,b.readUInt32BE(16),b.readUInt32BE(20)]};
 const kids=[P([new X.TextRun({text:R.title,bold:true,size:40,color:N})],{spacing:{before:0,after:80}}),P([new X.TextRun({text:R.sub,size:26,color:'4A5560'})],{spacing:{after:140}}),
