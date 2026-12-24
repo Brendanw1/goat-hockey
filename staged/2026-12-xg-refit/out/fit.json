@@ -1,0 +1,46 @@
+{
+ "A": {
+  "train": 866335,
+  "val_rows": 62695,
+  "log_loss": 0.2719444477230846,
+  "auc": 0.7591016009121627,
+  "brier": 0.07777853447858332,
+  "gain": {
+   "dist": 0.6148,
+   "angle": 0.148,
+   "time_since_prev": 0.086,
+   "shot_type": 0.0704,
+   "puck_travel_ft": 0.0347,
+   "time_into_shift_s": 0.025,
+   "era": 0.0098,
+   "flurry_pos": 0.0037,
+   "rush_v2": 0.0028,
+   "rebound": 0.0023,
+   "prev_event": 0.0023,
+   "empty_net": 0.0,
+   "is_pp": 0.0,
+   "is_sh": 0.0,
+   "strength": 0.0
+  }
+ },
+ "B": {
+  "train": 866182,
+  "val_rows": 62695,
+  "log_loss": 0.27190234518434986,
+  "auc": 0.7590905307269954,
+  "brier": 0.07777034695262985,
+  "gain": {
+   "dist": 0.619,
+   "angle": 0.1472,
+   "time_since_prev": 0.0855,
+   "shot_type": 0.0707,
+   "puck_travel_ft": 0.0348,
+   "time_into_shift_s": 0.0244,
+   "era": 0.0103,
+   "flurry_pos": 0.0037,
+   "prev_event": 0.0023,
+   "rebound": 0.0022
+  }
+ },
+ "chosen": "B"
+}

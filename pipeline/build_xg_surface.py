@@ -1,54 +1,117 @@
-"""Surface the SHIPPED xG v1 model into the web docs — tooltips,
-player impact, leaderboards. Deterministic bake (no model training):
-re-fits the frozen §10 v1 spec inline (identical fallback path to
-build_rapm_v6.score_response) and scores the existing feature mart.
+"""Surface GOAT xG v2 (§12, re-tested in §31) into the web docs: tooltips, player tiles, leaderboards,
+rankings by position. Deterministic bake, no training: the frozen model scores the
+shot table.
 
     python pipeline/build_xg_surface.py
-    -> shots/game_*.json  xg filled (EV attempts only — v1 trained EV;
-       non-EV rows stay null, declared)
-    -> players.json       impact.xg/.xg60/.gf_minus_xg/.ixg_attempts
-    -> xg.json            leaderboards (xG, xG/60, finishing) + gates stamp
+    -> shots/game_*.json  xg filled (equal-strength attempts only; others stay null)
+    -> players.json       impact.ixg / ixg60 / gf_minus_ixg / ixg_attempts
+    -> xg.json            2025-26 boards
+    -> rankings.json      2025-26 and 2026-27, by position, with the old rank beside it
+
+The repaired model of §31 failed its gate, so the model is unchanged. What §31 did
+change: rates divide equal-strength xG by equal-strength minutes, not by all minutes, playoffs
+included. A shot at a truly empty net is not scored. Only regular-season games count.
+
+Inputs in data/mart/: xg_shots_v66.parquet (shots from 2025-26 on) and
+player_minutes.parquet (seconds per player, game and state). Both come from
+staged/2026-12-xg-refit/ and stop at the last game pulled there, so the rankings carry
+their own date and do not advance with the nightly refresh.
 """
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
+import joblib
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
-from sklearn.isotonic import IsotonicRegression
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import roc_auc_score
-from sklearn.preprocessing import SplineTransformer
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
+SUITE = ROOT / "hockey_mart" / "models" / "xg_suite"
 SEASON = 2025
+AUC_2026 = 0.7485   # §31: this frozen model on 25,679 shots of 2026-27, a season it never saw
+FLOORS = {2025: (500, 500), 2026: (250, 200)}   # equal-strength minutes; goalie shots faced
+
+
+def score(rows: pd.DataFrame, model: str) -> np.ndarray:
+    """Goal probability for each row from a frozen suite model."""
+    art = joblib.load(SUITE / model / "model.joblib")
+    x = rows[art["feats"]].copy()
+    for c, cats in art["cat_dtypes"].items():
+        x[c] = pd.Categorical(x[c], categories=cats)
+    raw = lgb.Booster(model_file=str(SUITE / model / "model.txt")).predict(x)
+    return np.clip(art["iso"].predict(raw), 1e-4, 1 - 1e-4)
+
+
+def rankings(ev: pd.DataFrame, mins: pd.DataFrame, people: dict, rapm: dict) -> dict:
+    """Skaters by xG per 60 and goalies by goals saved, inside each position. `was` is
+    a skater's rank under the old method, the same xG over every minute he played,
+    special teams and playoffs included (playoff shots were never counted)."""
+    box = pd.read_parquet(MART / "box_player_game.parquet",
+                          filters=[("season", "in", list(FLOORS))])
+    kind = box["game_id"] // 10_000 % 100
+    playoff = box[kind == 3].groupby(["season", "nhl_pid"])["toi_s"].sum() / 60
+    box = box[kind == 2].sort_values("game_id")
+    seasons = {}
+    for y, (min_floor, shot_floor) in FLOORS.items():
+        b = box[(box["season"] == y) & (box["toi_s"] > 0)]
+        who = b.groupby("nhl_pid").agg(name=("name", "last"), team=("team", "last"),
+                                       pos=("pos", lambda p: p.mode().iloc[0]), gp=("game_id", "size"))
+        d = ev[(ev["season"] == y) & ev["event_player_1_id"].notna()]
+        t = mins[mins["season"] == y].groupby("pid")[["all_s", "eq_s"]].sum() / 60
+        s = d.groupby(d["event_player_1_id"].astype(int)).agg(
+            g=("target", "sum"), xg=("xg", "sum"))
+        s = who[who["pos"] != "G"].join(t, how="inner").join(s).fillna({"g": 0, "xg": 0})
+        s = s[s["eq_s"] >= min_floor]
+        extra = [playoff.get((y, i), 0.0) for i in s.index]
+        s["x60"], s["old60"] = s["xg"] / s["eq_s"] * 60, s["xg"] / (s["all_s"] + extra) * 60
+        s["rk"] = s.groupby("pos")["x60"].rank(ascending=False, method="min").astype(int)
+        s["was"] = s.groupby("pos")["old60"].rank(ascending=False, method="min").astype(int)
+        k = d[d["event_goalie_id"].notna()]
+        k = k.groupby(k["event_goalie_id"].astype(int)).agg(
+            sa=("target", "size"), ga=("target", "sum"), xga=("xg", "sum"))
+        k = who[who["pos"] == "G"].join(k, how="inner")
+        k = k[k["sa"] >= shot_floor]
+        k["gsax"] = k["xga"] - k["ga"]
+        k["rk"] = k["gsax"].rank(ascending=False, method="min").astype(int)
+
+        def base(i, r):
+            p = people.get(int(i)) or {}
+            born, day = p.get("birth"), (y + 1, 1, 31)
+            age = None
+            if born:
+                by, bm, bd = map(int, born[:10].split("-"))
+                age = day[0] - by - ((day[1], day[2]) < (bm, bd))
+            return {"pid": p.get("pid"), "name": p.get("name") or r["name"], "team": r["team"], "age": age,
+                    "gp": int(r["gp"]), "rk": int(r["rk"])}
+        sk = [{**base(i, r), "was": int(r["was"]), "pos": r["pos"], "min": round(r["eq_s"]), "g": int(r["g"]),
+               "xg": round(r["xg"], 2), "x60": round(r["x60"], 4), "gx": round(r["g"] - r["xg"], 2),
+               "off": (rapm.get(int(i)) or {}).get("off82"), "def": (rapm.get(int(i)) or {}).get("def82")}
+              for i, r in s.sort_values("x60", ascending=False).iterrows()]
+        gl = [{**base(i, r), "sa": int(r["sa"]), "ga": int(r["ga"]), "xga": round(r["xga"], 2),
+               "gsax": round(r["gsax"], 2), "sv": round(1 - r["ga"] / r["sa"], 4)}
+              for i, r in k.sort_values("gsax", ascending=False).iterrows()]
+        seasons[str(y)] = {"label": f"{y}-{str(y + 1)[2:]}", "through": str(d["game_date"].max())[:10],
+                           "games": int(d["game_id"].nunique()), "min_floor": min_floor,
+                           "shot_floor": shot_floor, "skaters": sk, "goalies": gl}
+    return seasons
 
 
 def main() -> int:
-    ev = pd.read_parquet(MART / "xg_features_v65.parquet")
+    ev = pd.read_parquet(MART / "xg_shots_v66.parquet")
+    ev = ev[ev["empty_true"] == 0].reset_index(drop=True)
     onnet = ev["event"].isin(("Shot", "Goal")).to_numpy()
-    # GOAT xG v2 — suite XG-G (§12 PASS: M2 LightGBM + isotonic, test AUC
-    # 0.7493 / slope 0.955 / league −0.2%); supersedes v1 per ledger §12
-    import joblib
-    import lightgbm as lgb
-    SUITE = ROOT / "hockey_mart" / "models" / "xg_suite" / "XG-G"
-    art = joblib.load(SUITE / "model.joblib")
-    feats = art["feats"]
-    L = ev[[c for c in feats if c not in art["cat_dtypes"]]].copy()
-    for c, cats in art["cat_dtypes"].items():
-        L[c] = pd.Categorical(ev[c], categories=cats)
-    rep = json.loads((SUITE / "report.json").read_text())
-    val_auc = rep["test"]["auc"]
-    ev["xg"] = art["iso"].predict(
-        lgb.Booster(model_file=str(SUITE / "model.txt")).predict(L[feats]))
+    val_auc = AUC_2026
+    ev["xg"] = score(ev, "XG-G")
     # §10 amendment coverage: missed rows keep their scored xg at INFERENCE
     # (deserved xG — "if it flew true"); boards stay on-net, tooltips carry
     # both. Missed = frame-hits (posts/crossbar) + all wide misses.
     ev_miss = ev[~onnet].copy().reset_index(drop=True)
     ev = ev[onnet].copy().reset_index(drop=True)   # boards: on-net only
-    print(f"[GOAT xG v2] suite test AUC {val_auc} (M2 + isotonic, §12 PASS) | "
+    print(f"[GOAT xG v2] 2026-27 test AUC {val_auc:.4f} (§31) | "
           f"inference rows: {len(ev_miss):,} missed (deserved xG)", flush=True)
 
     # ---- 1. shot tooltips (EV match on game/period/name/clock) ----
@@ -78,6 +141,7 @@ def main() -> int:
     # ---- 2. player impact + leaderboards (current season) ----
     # id-space hazard #7: players.json pid = page id, mart = league id. Page rows
     # carry both, so this joins on the league id.
+    ev = ev[ev["regular"]]
     s = ev[(ev["season"] == SEASON) & ev["event_player_1_id"].notna()].copy()
     s["pid"] = s["event_player_1_id"].astype(int)
     agg = s.groupby("pid").agg(xg=("xg", "sum"), goals=("target", "sum"),
@@ -87,13 +151,17 @@ def main() -> int:
     rows = players_doc["players"] if isinstance(players_doc["players"], list) \
         else list(players_doc["players"].values())
     lookup = {r["nhl_pid"]: r for r in rows if r["nhl_pid"]}.get
+    mins = pd.read_parquet(MART / "player_minutes.parquet")
+    mine = mins[mins["season"] == SEASON].groupby("pid")
+    ev_min = (mine["eq_s"].sum() / 60).to_dict()
+    all_min, played = (mine["all_s"].sum() / 60).to_dict(), mine.size().to_dict()
     n_imp = 0
     board = []
     for pid, r in agg.iterrows():
         pr = lookup(int(pid))
         if pr is None:
             continue
-        toi = (pr.get("usage") or {}).get("toi_min") or 0
+        toi = ev_min.get(int(pid), 0)
         imp = pr.get("impact") or {}
         imp["ixg"] = round(float(r.xg), 1)
         imp["ixg60"] = round(float(r.xg) / toi * 60, 2) if toi else None
@@ -102,7 +170,8 @@ def main() -> int:
         pr["impact"] = imp
         n_imp += 1
         board.append({"pid": pr["pid"], "name": pr["name"], "team": pr.get("team"),
-                      "pos": pr.get("pos"), "toi_min": toi,
+                      "pos": pr.get("pos"), "toi_min": round(all_min.get(int(pid), 0)),
+                      "ev_min": round(toi),
                       "ixg": round(float(r.xg), 1),
                       "ixg60": round(float(r.xg) / toi * 60, 2) if toi else None,
                       "gf_minus_ixg": round(float(r.goals) - float(r.xg), 1),
@@ -132,11 +201,11 @@ def main() -> int:
         pr = lookup(int(pid))
         if pr is None:
             continue
-        toi = (pr.get("usage") or {}).get("toi_min") or 0
-        games = (pr.get("usage") or {}).get("games") or 0
+        toi, games = ev_min.get(int(pid), 0), played.get(int(pid), 0)
         stats.append({
             "pid": pr["pid"], "name": pr["name"], "team": pr.get("team"),
-            "pos": pr.get("pos"), "toi_min": toi, "games": games,
+            "pos": pr.get("pos"), "toi_min": round(all_min.get(int(pid), 0)),
+            "ev_min": round(toi), "games": games,
             "attempts": int(r.attempts), "goals": int(r.goals),
             "ixg": round(float(r.ixg), 1),
             "ixg60": round(float(r.ixg) / toi * 60, 2) if toi else None,
@@ -150,14 +219,14 @@ def main() -> int:
             "early_share": round(float(r.early_att) / max(int(r.attempts), 1) * 100, 1),
             "early60": round(float(r.early_att) / toi * 60, 2) if toi else None,
         })
-    q = [b for b in board if b["toi_min"] and b["toi_min"] >= 300]
+    q = [b for b in board if b["ev_min"] >= 300]
     doc = {"asof": players_doc.get("asof") or players_doc.get("meta", {}).get("asof"),
            "season": f"{SEASON}-{SEASON + 1}",
            "model": {"name": "GOAT xG v2", "val_auc": round(float(val_auc), 4),
-                     "spec": "LightGBM on §12 features (dist/angle, sequence, flurry, "
-                             "puck-travel, rush, time-into-shift) + isotonic; §12 PASS "
-                             "(test AUC 0.7493, slope 0.955, league -0.2%)",
-                     "coverage": "EV on-net attempts"},
+                     "spec": "LightGBM on distance, angle, the event before, rebounds, flurries, "
+                             "puck travel and time into the shift, with isotonic calibration; "
+                             "trained 2010-24, checked on 2026-27 (§31)",
+                     "coverage": "equal-strength shots on goal, regular season"},
            "by_ixg": sorted(board, key=lambda b: -b["ixg"])[:50],
            "by_ixg60": sorted(q, key=lambda b: -(b["ixg60"] or 0))[:50],
            "by_finishing": sorted(q, key=lambda b: -b["gf_minus_ixg"])[:50],
@@ -165,6 +234,15 @@ def main() -> int:
     (WEB / "xg.json").write_text(json.dumps(doc, separators=(",", ":")))
     print(f"[xg.json] boards: ixg {len(doc['by_ixg'])} | ixg60 {len(doc['by_ixg60'])} "
           f"| finishing {len(doc['by_finishing'])}")
+
+    # ---- 3. rankings by position, both seasons ----
+    rapm = {r["nhl_pid"]: r for r in json.loads((WEB / "rapm.json").read_text())["players"]}
+    seasons = rankings(ev, mins, {r["nhl_pid"]: r for r in rows if r["nhl_pid"]}, rapm)
+    (WEB / "rankings.json").write_text(json.dumps(
+        {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "GOAT xG v2",
+         "seasons": seasons}, separators=(",", ":")))
+    print("[rankings] " + " | ".join(f"{v['label']}: {len(v['skaters'])} skaters, {len(v['goalies'])} "
+                                     f"goalies, through {v['through']}" for v in seasons.values()))
     return 0
 
 

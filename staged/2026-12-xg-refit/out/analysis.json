@@ -1,0 +1,497 @@
+{
+ "2025": {
+  "n": 601,
+  "through": "2025021312",
+  "pos": {
+   "C": {
+    "shots": 18745,
+    "goals": 2118,
+    "xg_L": 2233.8390815505654,
+    "xg_N": 2231.567486958485,
+    "auc_L": 0.7317498649618954,
+    "auc_N": 0.7300150846266239,
+    "players": 191,
+    "med_new": 0.6847072285524168,
+    "med_old": 0.5577960484834467,
+    "mean_abs_move": 13.863874345549739,
+    "max_abs_move": 59,
+    "moved10": 97,
+    "up": 97,
+    "down": 85,
+    "rejected_model_would_move": 3.068062827225131,
+    "spearman": 0.9403313585009645,
+    "move_vs_special": 0.8912920059108999,
+    "goals_minus_xg": -115.83908155056542
+   },
+   "L": {
+    "shots": 10814,
+    "goals": 1240,
+    "xg_L": 1277.164344247774,
+    "xg_N": 1275.7589798425622,
+    "auc_L": 0.72750278812914,
+    "auc_N": 0.7253171391604952,
+    "players": 101,
+    "med_new": 0.7445784500872508,
+    "med_old": 0.6235033079407182,
+    "mean_abs_move": 8.732673267326733,
+    "max_abs_move": 31,
+    "moved10": 43,
+    "up": 51,
+    "down": 42,
+    "rejected_model_would_move": 1.9207920792079207,
+    "spearman": 0.9230751310425159,
+    "move_vs_special": 0.908941282076,
+    "goals_minus_xg": -37.1643442477739
+   },
+   "R": {
+    "shots": 10971,
+    "goals": 1313,
+    "xg_L": 1237.9197611293803,
+    "xg_N": 1238.3404474270183,
+    "auc_L": 0.7253095863292305,
+    "auc_N": 0.7231283624244675,
+    "players": 96,
+    "med_new": 0.732754111979076,
+    "med_old": 0.6320372367324749,
+    "mean_abs_move": 6.9375,
+    "max_abs_move": 25,
+    "moved10": 26,
+    "up": 46,
+    "down": 39,
+    "rejected_model_would_move": 1.4166666666666667,
+    "spearman": 0.94572707542051,
+    "move_vs_special": 0.864626793249677,
+    "goals_minus_xg": 75.08023887061972
+   },
+   "D": {
+    "shots": 16794,
+    "goals": 953,
+    "xg_L": 873.2863448510635,
+    "xg_N": 876.9201177194633,
+    "auc_L": 0.7472098284148887,
+    "auc_N": 0.7465883918713994,
+    "players": 213,
+    "med_new": 0.18750487508514896,
+    "med_old": 0.15942991712363785,
+    "mean_abs_move": 7.877934272300469,
+    "max_abs_move": 41,
+    "moved10": 64,
+    "up": 99,
+    "down": 107,
+    "rejected_model_would_move": 2.9859154929577465,
+    "spearman": 0.9845979420873681,
+    "move_vs_special": 0.8633874662022435,
+    "goals_minus_xg": 79.71365514893648
+   },
+   "U25": {
+    "shots": 15251,
+    "goals": 1542,
+    "xg_L": 1557.3405859307059,
+    "xg_N": 1558.138813103337,
+    "auc_L": 0.7492529782710647,
+    "auc_N": 0.7486147114390567,
+    "players": 145,
+    "med_new": 0.6346081568221376,
+    "med_old": 0.5189901900712361,
+    "mean_abs_move": 9.855172413793104,
+    "max_abs_move": 44,
+    "moved10": 57,
+    "up": 53,
+    "down": 81,
+    "rejected_model_would_move": 2.8551724137931034,
+    "spearman": 0.9803101873720673,
+    "move_vs_special": 0.8209981630044887,
+    "goals_minus_xg": -15.340585930705856
+   }
+  },
+  "new_in_top20": {
+   "C": [
+    "Jake Guentzel",
+    "Anthony Cirelli",
+    "Sam Bennett",
+    "John Tavares",
+    "Leo Carlsson"
+   ],
+   "L": [
+    "Matt Boldy",
+    "Alex Ovechkin",
+    "Brad Marchand",
+    "Connor McMichael",
+    "Kevin Fiala"
+   ],
+   "R": [
+    "Troy Terry",
+    "Andrei Svechnikov",
+    "Valeri Nichushkin",
+    "Clayton Keller"
+   ],
+   "D": [
+    "Erik Karlsson",
+    "Darren Raddysh",
+    "Roman Josi",
+    "Jackson LaCombe",
+    "Charlie McAvoy"
+   ]
+  },
+  "u25_share_top30": {
+   "C": 11,
+   "L": 5,
+   "R": 9,
+   "D": 6
+  },
+  "goalies": {
+   "n": 57,
+   "u25": 7,
+   "r_live_rejected": 0.9989585025735518,
+   "mean_abs_move": 0.2807017543859649,
+   "sum": 82.7089038324754
+  },
+  "missing_age": []
+ },
+ "2026": {
+  "n": 563,
+  "through": "2026020600",
+  "pos": {
+   "C": {
+    "shots": 8497,
+    "goals": 1025,
+    "xg_L": 1015.7615870973751,
+    "xg_N": 1016.850277970333,
+    "auc_L": 0.7237249307985585,
+    "auc_N": 0.7205083041729775,
+    "players": 178,
+    "med_new": 0.6980666451588423,
+    "med_old": 0.5655899051502872,
+    "mean_abs_move": 12.865168539325843,
+    "max_abs_move": 52,
+    "moved10": 81,
+    "up": 94,
+    "down": 76,
+    "rejected_model_would_move": 3.808988764044944,
+    "spearman": 0.9422339346908117,
+    "move_vs_special": 0.9051147652078173,
+    "goals_minus_xg": 9.238412902624873
+   },
+   "L": {
+    "shots": 4586,
+    "goals": 518,
+    "xg_L": 541.1151283140505,
+    "xg_N": 541.1829233096537,
+    "auc_L": 0.7245451836159803,
+    "auc_N": 0.7220800921022161,
+    "players": 84,
+    "med_new": 0.7418335404875829,
+    "med_old": 0.6029989129290498,
+    "mean_abs_move": 5.690476190476191,
+    "max_abs_move": 20,
+    "moved10": 17,
+    "up": 40,
+    "down": 38,
+    "rejected_model_would_move": 1.619047619047619,
+    "spearman": 0.9543788599777261,
+    "move_vs_special": 0.8695292372172099,
+    "goals_minus_xg": -23.11512831405048
+   },
+   "R": {
+    "shots": 4914,
+    "goals": 588,
+    "xg_L": 559.7576962619778,
+    "xg_N": 560.9975536660768,
+    "auc_L": 0.7357183742660263,
+    "auc_N": 0.7345547095398492,
+    "players": 95,
+    "med_new": 0.7039000552371012,
+    "med_old": 0.6014517813360293,
+    "mean_abs_move": 6.8,
+    "max_abs_move": 22,
+    "moved10": 29,
+    "up": 43,
+    "down": 42,
+    "rejected_model_would_move": 1.7473684210526317,
+    "spearman": 0.9473544232922734,
+    "move_vs_special": 0.8885817351408228,
+    "goals_minus_xg": 28.2423037380222
+   },
+   "D": {
+    "shots": 7682,
+    "goals": 457,
+    "xg_L": 406.3527451084086,
+    "xg_N": 407.4834608985361,
+    "auc_L": 0.7453767234786822,
+    "auc_N": 0.7454754567549764,
+    "players": 206,
+    "med_new": 0.18645700413273308,
+    "med_old": 0.16432065244144672,
+    "mean_abs_move": 6.203883495145631,
+    "max_abs_move": 32,
+    "moved10": 43,
+    "up": 86,
+    "down": 99,
+    "rejected_model_would_move": 3.5533980582524274,
+    "spearman": 0.9890743238373709,
+    "move_vs_special": 0.857426536359624,
+    "goals_minus_xg": 50.64725489159139
+   },
+   "U25": {
+    "shots": 6138,
+    "goals": 677,
+    "xg_L": 629.9514536919764,
+    "xg_N": 632.282840897016,
+    "auc_L": 0.7454363518187378,
+    "auc_N": 0.744425693997209,
+    "players": 127,
+    "med_new": 0.6074866236071962,
+    "med_old": 0.502492755080651,
+    "mean_abs_move": 9.598425196850394,
+    "max_abs_move": 52,
+    "moved10": 45,
+    "up": 44,
+    "down": 70,
+    "rejected_model_would_move": 3.0393700787401574,
+    "spearman": 0.9781472628421446,
+    "move_vs_special": 0.8164797738877145,
+    "goals_minus_xg": 47.04854630802356
+   }
+  },
+  "new_in_top20": {
+   "C": [
+    "Joel Eriksson Ek",
+    "Anton Lundell",
+    "Macklin Celebrini",
+    "Jake Guentzel",
+    "Dylan Larkin"
+   ],
+   "L": [
+    "Cutter Gauthier",
+    "Will Cuylle",
+    "Mark Jankowski",
+    "Zach Benson",
+    "Matthew Tkachuk"
+   ],
+   "R": [
+    "Rickard Rakell",
+    "Connor Brown",
+    "Alex Tuch",
+    "Andrei Svechnikov",
+    "Danila Yurov"
+   ],
+   "D": [
+    "Miro Heiskanen",
+    "Luke Hughes",
+    "Dougie Hamilton"
+   ]
+  },
+  "u25_share_top30": {
+   "C": 9,
+   "L": 4,
+   "R": 8,
+   "D": 10
+  },
+  "goalies": {
+   "n": 60,
+   "u25": 7,
+   "r_live_rejected": 0.9983355385887981,
+   "mean_abs_move": 1.0333333333333334,
+   "sum": -41.54089135113271
+  },
+  "missing_age": []
+ },
+ "forward": {
+  "n": 482,
+  "all": {
+   "n": 482,
+   "old_goals": 0.6796099340970122,
+   "mid_goals": 0.6908556326355333,
+   "new_goals": 0.6914093240170971,
+   "g60_goals": 0.6417272139452656,
+   "mid_repeat": 0.8762631488023258,
+   "goals_repeat": 0.6417272139452656,
+   "gain_ci": [
+    -0.0014579861032726737,
+    0.02449082066439662
+   ]
+  },
+  "C": {
+   "n": 154,
+   "old_goals": 0.3723006663010269,
+   "mid_goals": 0.40527550705601295,
+   "new_goals": 0.4035348830828159,
+   "g60_goals": 0.37475349249531853,
+   "mid_repeat": 0.5446838126072553,
+   "goals_repeat": 0.37475349249531853,
+   "gain_ci": [
+    -0.018644257061509212,
+    0.08894237579872626
+   ]
+  },
+  "L": {
+   "n": 71,
+   "old_goals": 0.3743378116568829,
+   "mid_goals": 0.4748964131090499,
+   "new_goals": 0.4795604554572569,
+   "g60_goals": 0.4723279026372007,
+   "mid_repeat": 0.5637947976610276,
+   "goals_repeat": 0.4723279026372007,
+   "gain_ci": [
+    0.015458174704134296,
+    0.18442945090740437
+   ]
+  },
+  "R": {
+   "n": 79,
+   "old_goals": 0.163613398195985,
+   "mid_goals": 0.1453894461740977,
+   "new_goals": 0.1469890100377029,
+   "g60_goals": 0.28613609325956046,
+   "mid_repeat": 0.45343212984051,
+   "goals_repeat": 0.28613609325956046,
+   "gain_ci": [
+    -0.07885380669553327,
+    0.05315092653397054
+   ]
+  },
+  "D": {
+   "n": 178,
+   "old_goals": 0.44967027163826845,
+   "mid_goals": 0.4585060759037596,
+   "new_goals": 0.46141454889702527,
+   "g60_goals": 0.2186355025900282,
+   "mid_repeat": 0.722938099631079,
+   "goals_repeat": 0.2186355025900282,
+   "gain_ci": [
+    -0.022093650695896777,
+    0.040763784776161896
+   ]
+  },
+  "U25": {
+   "n": 123,
+   "old_goals": 0.7129059080820256,
+   "mid_goals": 0.7083869241891372,
+   "new_goals": 0.713389980610627,
+   "g60_goals": 0.5929969129783494,
+   "mid_repeat": 0.8694949759620191,
+   "goals_repeat": 0.5929969129783494,
+   "gain_ci": [
+    -0.02982308916937993,
+    0.02111399940198394
+   ]
+  }
+ },
+ "goalie_repeat": {
+  "n": 45,
+  "r": 0.2157580506967946
+ },
+ "u25_change": {
+  "n": 123,
+  "mean": 0.004125382187493076,
+  "older": -0.016122696720890967,
+  "up": [
+   [
+    "Mason McTavish",
+    "C",
+    0.78,
+    1.237,
+    10.0,
+    499.433
+   ],
+   [
+    "Gabe Perreault",
+    "R",
+    0.717,
+    1.088,
+    8.0,
+    369.683
+   ],
+   [
+    "Dalibor Dvorsky",
+    "R",
+    0.481,
+    0.823,
+    6.0,
+    290.2
+   ],
+   [
+    "Marat Khusnutdinov",
+    "C",
+    0.6,
+    0.922,
+    5.0,
+    437.55
+   ],
+   [
+    "Colton Dach",
+    "C",
+    0.532,
+    0.812,
+    6.0,
+    416.117
+   ],
+   [
+    "Arseny Gritsyuk",
+    "R",
+    0.669,
+    0.92,
+    14.0,
+    519.817
+   ],
+   [
+    "Will Cuylle",
+    "L",
+    0.701,
+    0.945,
+    10.0,
+    499.217
+   ],
+   [
+    "Anton Lundell",
+    "C",
+    0.728,
+    0.969,
+    9.0,
+    449.483
+   ]
+  ],
+  "down": [
+   [
+    "Dylan Guenther",
+    "R",
+    1.136,
+    0.704,
+    6.0,
+    433.367
+   ],
+   [
+    "Seth Jarvis",
+    "R",
+    1.237,
+    0.824,
+    3.0,
+    312.517
+   ],
+   [
+    "Mackie Samoskevich",
+    "R",
+    0.871,
+    0.499,
+    6.0,
+    387.7
+   ],
+   [
+    "Collin Graf",
+    "R",
+    0.93,
+    0.583,
+    2.0,
+    487.217
+   ],
+   [
+    "Ryan Greene",
+    "C",
+    0.679,
+    0.428,
+    3.0,
+    398.55
+   ]
+  ]
+ }
+}
