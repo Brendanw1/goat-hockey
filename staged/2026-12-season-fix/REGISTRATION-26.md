@@ -1,0 +1,1 @@
+../../docs/research/2026-12-season-fix/REGISTRATION-26.md

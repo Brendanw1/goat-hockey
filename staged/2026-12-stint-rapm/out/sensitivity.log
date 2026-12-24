@@ -1,0 +1,48 @@
+{
+ "X": {
+  "off": 0.9899628979999835,
+  "def": 0.9843267743114231,
+  "goalie": 0.9959255356700722
+ },
+ "S": {
+  "off": 0.9959858835144868,
+  "def": 0.9939810040753684,
+  "goalie": 0.9990400981684844
+ }
+}
+entry_for [['K. Sherwood', 'L', 11.19], ['B. Tkachuk', 'L', 8.7], ['W. Carrier', 'L', 8.49], ['Z. Werenski', 'D', 7.9], ['A. Panarin', 'L', 7.7], ['M. Barzal', 'C', 7.01], ['N. Dowd', 'C', 7.0], ['E. Bouchard', 'D', 6.86]]
+exit_for [['B. Tkachuk', 'L', 7.21], ['K. Sherwood', 'L', 6.74], ['L. Draisaitl', 'C', 6.7], ['E. Bouchard', 'D', 5.59], ['A. Panarin', 'L', 5.59], ['J. LaCombe', 'D', 5.25], ['M. Eyssimont', 'C', 5.21], ['M. Foligno', 'L', 5.21]]
+entry_against [['M. Seider', 'D', -10.14], ['N. Schmidt', 'D', -8.08], ['B. Pesce', 'D', -6.95], ['I. Provorov', 'D', -6.75], ['E. Luostarinen', 'C', -6.72], ['A. Zub', 'D', -6.68], ['M. Anderson', 'D', -6.54], ['N. Cates', 'L', -6.54]]
+exit_against [['Q. Hughes', 'D', -6.72], ['B. Pesce', 'D', -6.04], ['N. Schmidt', 'D', -5.58], ['A. Barkov', 'C', -5.34], ['M. Boldy', 'L', -4.93], ['S. Aho', 'C', -4.92], ['M. Seider', 'D', -4.91], ['C. McDavid', 'C', -4.78]]
+{
+ "X": {
+  "off": 0.9899628979999835,
+  "def": 0.9843267743114231,
+  "goalie": 0.9959255356700722
+ },
+ "S": {
+  "off": 0.9959858835144868,
+  "def": 0.9939810040753684,
+  "goalie": 0.9990400981684844
+ },
+ "S3": {
+  "mean_diff": 0.06600711710400523,
+  "ci95": [
+   0.005498173061719668,
+   0.13089420883208
+  ],
+  "p_le_0": 0.01825,
+  "n": [
+   150,
+   102,
+   94,
+   131
+  ]
+ }
+}
+same keys True True 1000 1000
+737 {'off82': 0.599, 'def82': 0.432} null pid 556 617 null pos 0 620 bad {'pid': 556, 'name': 0, 'pos': 0, 'gp_career': 0, 'off82': 0, 'def82': 0, 'events': 0}
+live off [['Connor McDavid', 9.07], ['Auston Matthews', 5.98], ['Johnny Gaudreau', 5.8], ['Sidney Crosby', 5.21], ['Leon Draisaitl', 5.09], ['Zach Hyman', 4.99], ['Evgeni Malkin', 4.9], ['John Tavares', 4.53], ['Marian Gaborik', 4.12], ['Robert Thomas', 3.9]]
+live def D [['Jonas Siegenthaler', -3.16], ['Chris Tanev', -2.14], ['Esa Lindell', -2.11], ['Trevor van Riemsdyk', -2.02], ['Mario Ferraro', -1.71], ['Jamie Oleksiak', -1.65], ['Travis Sanheim', -1.61], ['Parker Wotherspoon', -1.57], ['Dylan DeMelo', -1.55], ['Andrew Peeke', -1.51]]
+new off [['Connor McDavid', 16.81], ['Auston Matthews', 11.14], ['Brady Tkachuk', 11.0], ['Nikita Kucherov', 10.72], ['Nathan MacKinnon', 10.39], ['Sidney Crosby', 10.08], ['Matthew Tkachuk', 9.67], ['Lane Hutson', 9.26], ['Carter Verhaeghe', 8.91], ['Adam Fox', 8.81]]
+new def D [['Adam Pelech', -6.86], ['Adam Fox', -6.58], ['Devon Toews', -5.52], ['Hampus Lindholm', -5.29], ['Kaedan Korczak', -5.1], ['Zach Whitecloud', -5.05], ['Parker Wotherspoon', -5.0], ['Jared Spurgeon', -4.79], ['Jaccob Slavin', -4.64], ['Dylan Samberg', -4.63]]

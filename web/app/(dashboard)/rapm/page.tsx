@@ -39,8 +39,8 @@ export default async function RapmPage({ searchParams }: { searchParams: Promise
         <h1 className="font-display text-3xl tracking-wide">RAPM</h1>
         <p className="text-sm text-text-secondary mt-1 max-w-3xl">
           What each skater&apos;s presence adds to expected goals for and against while on the ice,
-          holding the teammates on the ice with that skater constant. Opponents are not adjusted
-          for. {r.season}.
+          holding teammates, opponents, the opposing goalie, score, home ice and faceoff zone
+          constant. {r.season}.
         </p>
         <div className="flex flex-wrap gap-1.5 mt-2 text-[9px] uppercase tracking-widest">
           <span className="px-1.5 py-0.5 rounded border text-pos border-pos">offense stability {stamps.stability_off}</span>
@@ -93,9 +93,9 @@ export default async function RapmPage({ searchParams }: { searchParams: Promise
           Top 100 shown.
         </p>
         <p>
-          Pooled 2010-26 at even strength. A skater&apos;s figure trades off with those of the
+          Pooled 2010-26 at five-on-five. A skater&apos;s figure trades off with those of the
           linemates usually played with, which is why the stability figures above are what they are
-          (Methods, §12-b). Skaters with under 100 career games are hidden.
+          (Methods, §24). Skaters with under 100 career games are hidden.
         </p>
       </div>
     </div>

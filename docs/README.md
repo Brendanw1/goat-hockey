@@ -1,0 +1,21 @@
+# Docs index
+
+All hockey research, plans and notes live in this folder. New ones go here too.
+
+## Reference
+- [DATA-DICTIONARY.md](DATA-DICTIONARY.md): every table and column
+- [MODELS-NHL.md](MODELS-NHL.md): model inventory
+- [PLAN-12.md](PLAN-12.md): plan behind the §12 xG suite
+- [ARCHITECTURE-PROPOSAL.md](ARCHITECTURE-PROPOSAL.md): ZCode's proposed repo layout (not approved)
+
+## Research
+- [Player models and defense pairs](research/2026-12-player-models/report.md): sourced report; raw reading notes in `source-notes/`
+- [Stint RAPM review](research/2026-12-stint-rapm/README.md) and its [pre-registration, §24](research/2026-12-stint-rapm/REGISTRATION.md)
+- [Corrected seasons, §25](research/2026-12-season-fix/REGISTRATION.md)
+- [Hidden entries, team fingerprints, team effect, §26](research/2026-12-season-fix/REGISTRATION-26.md)
+- [Zone-entry cases that need a ruling](research/2026-12-season-fix/ENTRY-CASES.md)
+
+## Kept elsewhere on purpose
+- `pipeline/RESULTS-HOCKEY.md`: the numbered results ledger; scripts and rules point to it there
+- `AGENT-COORDINATION.md`: live notes between Perplexity and ZCode
+- `staged/*/code` and `staged/*/out`: the code and raw outputs behind the notes above

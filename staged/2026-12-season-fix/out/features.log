@@ -1,0 +1,69 @@
+  loaded play_by_play_2011.parquet (2010-2011): 410,342 events
+  loaded play_by_play_2012.parquet (2011-2012): 404,502 events
+  loaded play_by_play_2013.parquet (2012-2013): 253,224 events
+  loaded play_by_play_2014.parquet (2013-2014): 417,619 events
+  loaded play_by_play_2015.parquet (2014-2015): 423,034 events
+  loaded play_by_play_2016.parquet (2015-2016): 413,912 events
+  loaded play_by_play_2017.parquet (2016-2017): 413,339 events
+  loaded play_by_play_2018.parquet (2017-2018): 434,744 events
+  loaded play_by_play_2019.parquet (2018-2019): 433,203 events
+  loaded play_by_play_2020.parquet (2019-2020): 382,738 events
+  loaded play_by_play_2021.parquet (2020-2021): 287,926 events
+  loaded play_by_play_2022.parquet (2021-2022): 436,795 events
+  loaded play_by_play_2023.parquet (2022-2023): 440,786 events
+  loaded play_by_play_2024.parquet (2023-2024): 445,452 events
+  loaded play_by_play_2025.parquet (2024-2025): 451,857 events
+  loaded play_by_play_2026.parquet (2025-2026): 443,569 events
+[F4] time_into_shift matched on 986,458/989,825 on-net rows (99.7%) across 16 seasons
+[repro] season 2025-2026: 60,788 on-net EV rows
+[repro] F1 flurry position goal rates:
+              mean   size
+flurry_pos               
+1           0.0940  56698
+2           0.1486   3653
+3           0.1759    381
+4           0.1250     56
+[repro] F2 <=10ft: 0.144 goal rate (n=3,882)
+[repro] F2 10-30ft: 0.116 goal rate (n=12,889)
+[repro] F2 30-50ft: 0.091 goal rate (n=13,212)
+[repro] F2 >50ft: 0.086 goal rate (n=29,823)
+[repro] F3 rush_v2 rate: 0.0046 (goal rate rush 0.050 vs other 0.098)
+        nunique         min         max
+season                                 
+2010       1318  2010020001  2010030417
+2011       1316  2011020001  2011030416
+2012        806  2012020001  2012030416
+2013       1323  2013020001  2013030415
+2014       1319  2014020001  2014030416
+2015       1321  2015020001  2015030416
+2016       1317  2016020001  2016030416
+2017       1355  2017020001  2017030415
+2018       1358  2018020001  2018030417
+2019       1212  2019020001  2019030416
+2020        952  2020020001  2020030415
+2021       1401  2021020001  2021030416
+2022       1400  2022020001  2022030415
+2023       1400  2023020001  2023030417
+2024       1398  2024020001  2024030416
+2025       1394  2025020001  2025030416
+{
+ "D1": true,
+ "rows_old_unique": 920941,
+ "found": 0.9667459696115169,
+ "missing_by_season": {
+  "2025": 20416,
+  "2019": 7739,
+  "2024": 2466,
+  "2010": 4
+ },
+ "dist_equal": 0.9977491137977976,
+ "rebound_equal": 0.9997214472164939,
+ "travel_equal": 0.99774799060109,
+ "era_changed": 0.07688056824767835,
+ "xg_v1_r": 0.9669891962848155,
+ "onnet_old": 989240,
+ "onnet_new": 989825,
+ "games_new": 20590,
+ "live_dup_rows": 68299,
+ "D2": false
+}

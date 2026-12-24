@@ -1,0 +1,238 @@
+38298 {2010: 1229, 2011: 1230, 2012: 720, 2013: 1230, 2014: 1230, 2015: 1230, 2016: 1230, 2017: 1271, 2018: 1271, 2019: 1080, 2020: 868, 2021: 1312, 2022: 1312, 2023: 1312, 2024: 1312, 2025: 1312} hours missing 0.003185544937072432
+coach found 0.887148153950598 {('ANA', 2023): 82, ('ANA', 2024): 82, ('ANA', 2025): 82, ('BOS', 2024): 62, ('BOS', 2025): 82, ('CBJ', 2023): 82, ('CBJ', 2024): 82, ('CBJ', 2025): 82, ('CHI', 2024): 56, ('CHI', 2025): 82, ('DET', 2024): 48, ('DET', 2025): 82, ('EDM', 2023): 69, ('EDM', 2024): 82, ('EDM', 2025): 82, ('LAK', 2023): 34, ('LAK', 2024): 82, ('LAK', 2025): 82, ('MIN', 2023): 63, ('MIN', 2024): 82, ('MIN', 2025): 82, ('NJD', 2014): 5, ('NJD', 2023): 21, ('NJD', 2024): 82, ('NJD', 2025): 82, ('NSH', 2023): 82, ('NSH', 2024): 82, ('NSH', 2025): 82, ('NYI', 2023): 37, ('NYI', 2024): 82, ('NYI', 2025): 82, ('NYR', 2023): 82, ('NYR', 2024): 82, ('NYR', 2025): 82, ('OTT', 2024): 82, ('OTT', 2025): 82, ('PHI', 2024): 9, ('PHI', 2025): 82, ('PIT', 2025): 82, ('SEA', 2024): 82, ('SEA', 2025): 82, ('SJS', 2024): 82, ('SJS', 2025): 82, ('STL', 2023): 54, ('STL', 2024): 82, ('STL', 2025): 82, ('TBL', 2012): 2, ('TOR', 2024): 82, ('TOR', 2025): 82, ('UTA', 2024): 82, ('UTA', 2025): 82, ('VAN', 2025): 82, ('VGK', 2025): 8, ('WPG', 2022): 82, ('WPG', 2023): 82, ('WPG', 2024): 82, ('WPG', 2025): 82, ('WSH', 2023): 82, ('WSH', 2024): 82, ('WSH', 2025): 82}
+Empty DataFrame
+Columns: [ours, rec, last]
+Index: []
+{
+"league_shares": {
+"for_slot": 0.29,
+"for_g_slot": 0.573,
+"for_point": 0.297,
+"for_g_point": 0.078,
+"for_wide": 0.234,
+"for_g_wide": 0.174,
+"for_tip": 0.088,
+"for_g_tip": 0.129,
+"for_slap": 0.151,
+"for_g_slap": 0.088,
+"for_dman": 0.295,
+"for_g_dman": 0.151,
+"for_rebound": 0.059,
+"for_g_rebound": 0.162,
+"for_rush": 0.035,
+"for_g_rush": 0.047,
+"for_faceoff": 0.086,
+"for_g_faceoff": 0.064,
+"for_forecheck": 0.079,
+"for_g_forecheck": 0.123,
+"for_pace": 39.825,
+"ag_slot": 0.29,
+"ag_g_slot": 0.573,
+"ag_point": 0.297,
+"ag_g_point": 0.078,
+"ag_wide": 0.234,
+"ag_g_wide": 0.174,
+"ag_tip": 0.088,
+"ag_g_tip": 0.129,
+"ag_slap": 0.151,
+"ag_g_slap": 0.088,
+"ag_dman": 0.295,
+"ag_g_dman": 0.151,
+"ag_rebound": 0.059,
+"ag_g_rebound": 0.162,
+"ag_rush": 0.035,
+"ag_g_rush": 0.047,
+"ag_faceoff": 0.086,
+"ag_g_faceoff": 0.064,
+"ag_forecheck": 0.079,
+"ag_g_forecheck": 0.123,
+"ag_pace": 39.825
+},
+"F1": {
+"r_road": {
+"for_slot": 0.274,
+"for_point": 0.395,
+"for_wide": 0.455,
+"for_tip": 0.352,
+"for_slap": 0.533,
+"for_dman": 0.638,
+"for_rebound": 0.109,
+"for_rush": 0.201,
+"for_faceoff": 0.243,
+"for_forecheck": 0.268,
+"ag_slot": 0.214,
+"ag_point": 0.386,
+"ag_wide": 0.172,
+"ag_tip": 0.142,
+"ag_slap": 0.251,
+"ag_dman": 0.414,
+"ag_rebound": 0.073,
+"ag_rush": 0.01,
+"ag_faceoff": 0.142,
+"ag_forecheck": 0.218,
+"for_pace": 0.651,
+"ag_pace": 0.644
+},
+"r_all_games": {
+"for_slot": 0.67,
+"for_point": 0.682,
+"for_wide": 0.783,
+"for_tip": 0.606,
+"for_slap": 0.776,
+"for_dman": 0.775,
+"for_rebound": 0.352,
+"for_rush": 0.308,
+"for_faceoff": 0.472,
+"for_forecheck": 0.548,
+"ag_slot": 0.623,
+"ag_point": 0.651,
+"ag_wide": 0.576,
+"ag_tip": 0.348,
+"ag_slap": 0.62,
+"ag_dman": 0.591,
+"ag_rebound": 0.278,
+"ag_rush": 0.245,
+"ag_faceoff": 0.287,
+"ag_forecheck": 0.579,
+"for_pace": 0.804,
+"ag_pace": 0.777
+},
+"median_road": 0.25939631559356685,
+"kept": [
+"for_wide",
+"for_slap",
+"for_dman",
+"ag_dman",
+"for_pace",
+"ag_pace"
+],
+"goal_share_r_road": {
+"for_g_slot": 0.089,
+"for_g_point": 0.059,
+"for_g_wide": 0.101,
+"for_g_tip": 0.082,
+"for_g_slap": 0.043,
+"for_g_dman": 0.003,
+"for_g_rebound": 0.06,
+"for_g_rush": 0.042,
+"for_g_faceoff": -0.041,
+"for_g_forecheck": 0.035,
+"ag_g_slot": 0.012,
+"ag_g_point": 0.121,
+"ag_g_wide": -0.005,
+"ag_g_tip": -0.021,
+"ag_g_slap": 0.064,
+"ag_g_dman": 0.053,
+"ag_g_rebound": 0.001,
+"ag_g_rush": 0.046,
+"ag_g_faceoff": 0.038,
+"ag_g_forecheck": 0.05
+},
+"goal_median": 0.044279363050443825,
+"n": 494,
+"pass": false
+},
+"F2_F4_features": [
+"for_wide",
+"for_slap",
+"for_dman",
+"ag_dman",
+"for_pace",
+"ag_pace"
+],
+"F2": {
+"road": 0.2408906882591093,
+"all_games": 0.4939271255060729,
+"pass": true
+},
+"coach_found": 0.887148153950598,
+"coach_games_check": {
+"n": 113,
+"within_2_games": 1.0
+},
+"F3": {
+"n": 462,
+"coach_changes": 140,
+"dist_same": 0.908327721363043,
+"dist_new": 1.0012905490501431,
+"b_coach": 0.08588277587794098,
+"b_coach_95": [
+0.028543550750713225,
+0.1446143927249008
+],
+"b_returning": -0.19712461722120045,
+"b_returning_95": [
+-0.4948226991683197,
+0.061877803892597234
+],
+"pass": true
+},
+"F4": {
+"n": 61,
+"mean_pct": 0.45943766992382024,
+"p": 0.1338,
+"pass": false
+}
+}
+                coach  old  new    s0    s1       pct
+34    John Tortorella  CBJ  PHI  2020  2022  0.000000
+16      Dallas Eakins  EDM  ANA  2013  2019  0.000000
+6      Bruce Boudreau  WSH  ANA  2010  2011  0.000000
+48       Peter DeBoer  SJS  VGK  2018  2020  0.000000
+4         Bill Peters  CAR  CGY  2017  2018  0.034483
+23      Glen Gulutzan  DAL  CGY  2012  2016  0.035714
+28     Jacques Martin  MTL  OTT  2010  2023  0.066667
+14      Claude Julien  BOS  MTL  2016  2016  0.071429
+13      Claude Julien  MTL  BOS  2015  2015  0.071429
+53      Ralph Krueger  EDM  BUF  2012  2019  0.103448
+18       Dave Hakstol  PHI  SEA  2017  2021  0.133333
+59      Todd Richards  MIN  CBJ  2010  2011  0.142857
+57      Todd McLellan  SJS  EDM  2014  2015  0.142857
+42           Mike Yeo  MIN  STL  2015  2017  0.172414
+21     Gerard Gallant  FLA  VGK  2015  2017  0.172414
+55      Randy Carlyle  TOR  ANA  2013  2016  0.178571
+41       Mike Babcock  DET  TOR  2014  2015  0.214286
+20        David Quinn  NYR  SJS  2020  2022  0.233333
+10      Claude Julien  BOS  MTL  2012  2012  0.250000
+49       Peter DeBoer  VGK  DAL  2021  2022  0.266667
+56       Rick Tocchet  ARI  VAN  2020  2023  0.266667
+30   Joel Quenneville  CHI  FLA  2017  2019  0.275862
+7      Bruce Boudreau  ANA  MIN  2015  2016  0.285714
+17         Dan Bylsma  PIT  BUF  2013  2015  0.285714
+40         Lindy Ruff  NJD  BUF  2023  2024  0.300000
+39         Lindy Ruff  DAL  NJD  2016  2020  0.310345
+24      Glen Gulutzan  CGY  DAL  2016  2017  0.379310
+58      Todd McLellan  EDM  LAK  2017  2019  0.413793
+12      Claude Julien  BOS  MTL  2014  2014  0.428571
+9       Bruce Cassidy  BOS  VGK  2021  2022  0.466667
+22     Gerard Gallant  VGK  NYR  2019  2021  0.466667
+8      Bruce Boudreau  MIN  VAN  2019  2021  0.466667
+60  Willie Desjardins  VAN  LAK  2016  2018  0.482759
+19       Dave Tippett  ARI  EDM  2016  2019  0.482759
+3         Barry Trotz  WSH  NYI  2017  2018  0.517241
+32    John Tortorella  NYR  VAN  2012  2013  0.535714
+15       Craig Berube  PHI  STL  2014  2018  0.551724
+25      Glen Gulutzan  DAL  CGY  2017  2017  0.551724
+29     Jim Montgomery  DAL  BOS  2018  2022  0.566667
+31         John Hynes  NJD  NSH  2018  2020  0.586207
+27        Guy Boucher  TBL  OTT  2012  2016  0.607143
+51   Peter Laviolette  PHI  NSH  2012  2014  0.607143
+47       Peter DeBoer  NJD  SJS  2013  2015  0.607143
+36         Lindy Ruff  BUF  DAL  2013  2013  0.714286
+50     Peter Horachek  FLA  TOR  2013  2014  0.750000
+38         Lindy Ruff  BUF  DAL  2014  2015  0.750000
+44       Paul Maurice  CAR  WPG  2010  2014  0.750000
+35      Ken Hitchcock  STL  EDM  2016  2018  0.758621
+54      Randy Carlyle  ANA  TOR  2010  2012  0.785714
+2         Barry Trotz  NSH  WSH  2013  2014  0.821429
+52   Peter Laviolette  NSH  WSH  2019  2020  0.827586
+0     Alain Vigneault  VAN  NYR  2012  2013  0.857143
+1     Alain Vigneault  NYR  PHI  2017  2019  0.862069
+45       Paul Maurice  WPG  FLA  2020  2022  0.866667
+43           Mike Yeo  STL  PHI  2017  2021  0.900000
+33    John Tortorella  VAN  CBJ  2013  2015  0.928571
+11      Claude Julien  MTL  BOS  2013  2013  0.928571
+46       Peter DeBoer  FLA  NJD  2010  2011  0.928571
+5        Bob Boughner  FLA  SJS  2018  2019  0.931034
+26      Glen Gulutzan  CGY  DAL  2017  2025  0.933333
+37         Lindy Ruff  DAL  BUF  2014  2014  1.000000

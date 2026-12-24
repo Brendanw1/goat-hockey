@@ -1,0 +1,24 @@
+--- a/web/app/(dashboard)/lines/page.tsx
++++ b/web/app/(dashboard)/lines/page.tsx
+@@ -68,8 +68,8 @@
+           <h2 className="font-display text-xl tracking-wide">GOAT xG — qualified duos</h2>
+           <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
+             Together-xG/60 (EV on-net, GOAT xG v2 per-attempt summed while both on ice),
+-            top pairs by shared games, ≥300 shared minutes, 2025-26. Conservative: denominator
+-            is all-situation shared time.
++            top pairs by shared games, ≥300 shared minutes, 2025-26. Minutes are
++            even-strength shared time in the games that have xG.
+           </p>
+         </header>
+         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+--- a/web/app/(dashboard)/page.tsx
++++ b/web/app/(dashboard)/page.tsx
+@@ -50,7 +50,7 @@
+   const pointsNow = boxNow.skaters.slice(0, 5);
+   const ixg60 = xg.by_ixg60.slice(0, 5);
+   const finishing = xg.by_finishing.slice(0, 5);
+-  const duos = pairs.pairs.slice(0, 5);
++  const duos = [...pairs.pairs].sort((a, b) => b.xg60_together - a.xg60_together).slice(0, 5);
+   const notableFin = xg.by_finishing[0];
+   const notableHot = xg.by_ixg60[0];
+ 

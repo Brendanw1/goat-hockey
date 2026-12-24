@@ -1,0 +1,76 @@
+[D1] lines.parquet: 249,670 units | 20,533 games | units/team-game mean 6.1 (sanity: ~7)
+[D3] lines_xg.json: 60 qualified pairs (>=300 shared min)
+[D1] lines.parquet: 246,430 units | 20,533 games | units/team-game mean 6.0 (sanity: ~7)
+[D3] lines_xg.json: 60 qualified pairs (>=300 shared min)
+original code reproduces the live file: True
+pairs 60 -> 60 | mismatches 0
+                                    pair  min_before  min_after  xg60_before  xg60_after
+24      Cole Caufield / Juraj Slafkovský      2379.0      526.0         0.57        2.58
+10        Connor McDavid / Evan Bouchard      3246.0      909.0         0.72        2.58
+28        Nick Suzuki / Juraj Slafkovský      2707.0      607.0         0.54        2.42
+15        Jacob Trouba / Jackson LaCombe      3060.0      821.0         0.63        2.35
+22     Sebastian Aho / Andrei Svechnikov      2569.0      773.0         0.69        2.29
+39          Chris Kreider / Leo Carlsson      1822.0      552.0         0.68        2.25
+16       Andrei Svechnikov / Seth Jarvis      2163.0      607.0         0.63        2.24
+19           Sebastian Aho / Seth Jarvis      2749.0      797.0         0.62        2.16
+29         Taylor Hall / Logan Stankoven      1868.0      606.0         0.69        2.13
+20       Logan Stankoven / Jackson Blake      2334.0      882.0         0.80        2.13
+31           Taylor Hall / Jackson Blake      1912.0      599.0         0.66        2.12
+37           Darren Raddysh / J.J. Moser      2402.0      901.0         0.79        2.11
+7        Nathan MacKinnon / Martin Necas      3207.0     1042.0         0.68        2.10
+51              Devon Toews / Cale Makar      2504.0      766.0         0.62        2.04
+38         Patrick Kane / Alex DeBrincat      1838.0      709.0         0.78        2.03
+0            Nick Suzuki / Cole Caufield      3156.0     1025.0         0.64        1.98
+34       Jaccob Slavin / Jalen Chatfield      1933.0      519.0         0.53        1.96
+4              Brent Burns / Josh Manson      2032.0      809.0         0.77        1.94
+2           Sean Walker / K'Andre Miller      2967.0      921.0         0.59        1.89
+14    Erik Karlsson / Parker Wotherspoon      2776.0     1075.0         0.73        1.88
+12        Nick Schmaltz / Clayton Keller      2741.0      988.0         0.67        1.87
+21       Moritz Seider / Simon Edvinsson      2674.0     1061.0         0.74        1.87
+3           Mark Scheifele / Kyle Connor      2956.0     1225.0         0.77        1.86
+52       John Tavares / William Nylander      1685.0      597.0         0.66        1.86
+48           Anze Kopitar / Adrian Kempe      1962.0      659.0         0.63        1.86
+41              Ryan McLeod / Jack Quinn      1859.0      682.0         0.68        1.85
+53        Elias Lindholm / Morgan Geekie      1692.0      567.0         0.62        1.85
+49       Mikko Rantanen / Wyatt Johnston      2148.0      670.0         0.57        1.83
+44      Kirill Marchenko / Adam Fantilli      2018.0      808.0         0.73        1.82
+8         Brayden McNabb / Shea Theodore      2650.0      815.0         0.56        1.82
+27        Will Smith / Macklin Celebrini      2087.0      818.0         0.71        1.82
+13  Dougie Hamilton / Jonas Siegenthaler      2288.0      854.0         0.67        1.79
+30         Drew Doughty / Mikey Anderson      2385.0      846.0         0.63        1.78
+35         Joel Eriksson Ek / Matt Boldy      2389.0      734.0         0.54        1.77
+32             Jason Zucker / Jack Quinn      1473.0      549.0         0.63        1.69
+23            Brian Dumoulin / Cody Ceci      1849.0      714.0         0.65        1.68
+47         Oliver Kapanen / Ivan Demidov      1506.0      753.0         0.84        1.67
+6         Aaron Ekblad / Gustav Forsling      2569.0     1070.0         0.69        1.65
+45         Tomas Hertl / Pavel Dorofeyev      2012.0      572.0         0.45        1.60
+54  Viktor Arvidsson / Casey Mittelstadt      1366.0      670.0         0.78        1.59
+26          Alex Ovechkin / Dylan Strome      1898.0      677.0         0.56        1.58
+40           Adam Pelech / Tony DeAngelo      1850.0      745.0         0.62        1.55
+17        Joel Edmundson / Brandt Clarke      2227.0      960.0         0.66        1.54
+36   Zemgus Girgensons / Pontus Holmberg      1141.0      670.0         0.90        1.53
+46         Vladislav Gavrikov / Adam Fox      2009.0      831.0         0.62        1.50
+18          Esa Lindell / Miro Heiskanen      3147.0     1036.0         0.49        1.49
+9          Jordan Eberle / Matty Beniers      2365.0      984.0         0.61        1.48
+55         Rasmus Andersson / Kevin Bahl      1718.0      725.0         0.61        1.46
+42         Dylan DeMelo / Josh Morrissey      2479.0      997.0         0.58        1.45
+50              Bowen Byram / Owen Power      2513.0      585.0         0.34        1.45
+25            Jake Sanderson / Artem Zub      2278.0      900.0         0.56        1.41
+56       Elias Lindholm / David Pastrnak      1822.0      563.0         0.44        1.41
+1             Nate Schmidt / John Marino      2437.0      978.0         0.56        1.40
+5            Mike Matheson / Noah Dobson      2953.0      966.0         0.45        1.39
+43    Mattias Samuelsson / Rasmus Dahlin      2871.0      841.0         0.39        1.33
+11             Adam Larsson / Vince Dunn      2620.0     1174.0         0.58        1.30
+33        Tanner Jeannot / Mark Kastelic      1144.0      568.0         0.57        1.15
+57       Nikita Kucherov / Brayden Point      1646.0        NaN         0.68         NaN
+58            Chris Kreider / Troy Terry      1545.0        NaN         0.74         NaN
+59        Mitch Marner / Pavel Dorofeyev      2306.0        NaN         0.45         NaN
+ratio count    57.000000
+mean      2.904639
+std       0.583835
+min       1.702985
+25%       2.497525
+50%       2.803545
+75%       3.251534
+max       4.522814
+dtype: float64

@@ -1,0 +1,38 @@
+--- a/web/app/(dashboard)/rapm/page.tsx
++++ b/web/app/(dashboard)/rapm/page.tsx
+@@ -39,8 +39,8 @@
+         <h1 className="font-display text-3xl tracking-wide">RAPM</h1>
+         <p className="text-sm text-text-secondary mt-1 max-w-3xl">
+           What each skater&apos;s presence adds to expected goals for and against while on the ice,
+-          holding the teammates on the ice with that skater constant. Opponents are not adjusted
+-          for. {r.season}.
++          holding teammates, opponents, the opposing goalie, score, home ice and faceoff zone
++          constant. {r.season}.
+         </p>
+         <div className="flex flex-wrap gap-1.5 mt-2 text-[9px] uppercase tracking-widest">
+           <span className="px-1.5 py-0.5 rounded border text-pos border-pos">offense stability {stamps.stability_off}</span>
+@@ -93,9 +93,9 @@
+           Top 100 shown.
+         </p>
+         <p>
+-          Pooled 2010-26 at even strength. A skater&apos;s figure trades off with those of the
++          Pooled 2010-26 at five-on-five; 2013-14 is missing. A skater&apos;s figure trades off with those of the
+           linemates usually played with, which is why the stability figures above are what they are
+-          (Methods, §12-b). Skaters with under 100 career games are hidden.
++          (Methods, §24). Skaters with under 100 career games are hidden.
+         </p>
+       </div>
+     </div>
+--- a/web/app/(dashboard)/players/[pid]/page.tsx
++++ b/web/app/(dashboard)/players/[pid]/page.tsx
+@@ -132,8 +132,8 @@
+               <span className={`font-bold tabular ${rapmP.def82 != null && rapmP.def82 <= 0 ? "text-pos" : "text-neg"}`}>{signed(rapmP.def82)}</span>
+               <span className="text-text-dim"> allowed, per 82 games</span>
+               <span className="text-text-dim"> — expected goals while on ice relative to the average player, so less
+-              allowed is better. Pooled 2010-26 at even strength; the allowed figure is the less stable of
+-              the two (Methods, §12-b).</span>
++              allowed is better. Pooled 2010-26 at five-on-five; the allowed figure is the less stable of
++              the two (Methods, §24).</span>
+             </p>
+           )}
+         </section>

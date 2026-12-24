@@ -1,0 +1,28 @@
+{
+ "mcdavid": 1,
+ "elite_top10": 4,
+ "top10": [
+  "Connor McDavid",
+  "Brady Tkachuk",
+  "Nikita Kucherov",
+  "Auston Matthews",
+  "Matthew Tkachuk",
+  "Brendan Gallagher",
+  "Nathan MacKinnon",
+  "Sidney Crosby",
+  "Carter Verhaeghe",
+  "Andrei Svechnikov"
+ ],
+ "career_stability": {
+  "off": 0.703061804071709,
+  "def": 0.5752329117979437
+ },
+ "yoy": 0.7495646603555088,
+ "yoy_n": 554,
+ "lam": [
+  10.000000000000002,
+  100.00000000000004,
+  299.99999999999994,
+  299.99999999999994
+ ]
+}

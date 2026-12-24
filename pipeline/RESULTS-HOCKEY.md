@@ -1441,3 +1441,20 @@ season start year (the page label had been rendering `20242025-42026`).
 A test rebuild on 2026-12-24 gave 84 players with EDGE and 84 distinct
 blocks. The export is rebuilt and published only after the pull lands.
 Hazard 14 in the data dictionary.
+
+## §24 — Stint RAPM, blue-line crossings, pair minutes (2026-12-24)
+Registered before the fits in `docs/research/2026-12-stint-rapm/REGISTRATION.md`
+(kept there while §18-§23 were being written here). RAPM S0-S5 PASS, first without
+2013-14, then again on corrected seasons (§25). Crossings: E1 PASS, E2 FAIL, so
+they are not published as zone entries. Pair minutes PASS.
+
+## §25 — Corrected seasons (2026-12-24)
+Registered in `docs/research/2026-12-season-fix/REGISTRATION.md`. D1 PASS; D2 FAIL
+as written; D2b, added after seeing that, PASS. xG v2 refit: X1 PASS, X2 FAIL, live xG kept.
+Stint RAPM on corrected seasons: S0-S5 PASS, published. Linemates by league id: PASS,
+published. Live `xg_features_v65` and `component_events` still carry the fault.
+
+## §26 — Hidden entries, fingerprints, team effect (2026-12-24)
+Registered in `docs/research/2026-12-season-fix/REGISTRATION-26.md`. E4 FAIL. F1 FAIL
+(six traits repeat). F2 PASS, F3 PASS, F4 PASS at p = 0.032 after two voided
+runs. T1 PASS, T2 PASS (3 of 4). Nothing from §26 is on the site.

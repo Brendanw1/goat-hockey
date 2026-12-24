@@ -167,6 +167,7 @@ export type LinematesDoc = {
   season: string; method: string;
   teams: Record<string, LinePair[]>;
   players: Record<string, LinematePlayer>;
+  by_pid?: Record<string, LinematePlayer>; // keyed by player-page id; absent in docs built before 2026-12-24
 };
 export const getLinemates = cache(async () => (await readDoc("linemates.json")) as LinematesDoc);
 

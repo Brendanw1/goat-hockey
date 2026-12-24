@@ -1,0 +1,10 @@
+[XG-G] val M1 0.07946/0.7463 M2 0.07787/0.7587 -> M1_logistic
+[XG-G] TEST {'log_loss': 0.28825, 'mae': 0.16559, 'rmse': 0.28822, 'brier': 0.08307, 'auc': 0.7322} | slope 0.948 | league +0.1% | gates auc/slope/league True/True/True -> PASS
+Traceback (most recent call last):
+  File "/Users/brendanwaterval/Projects/goat-hockey/staged/2026-12-season-fix/code/run_xg.py", line 18, in <module>
+    P={k:score(d) for k,d in (('live',LIVE),('new',X.OUTROOT))}
+         ^^^^^^^^
+  File "/Users/brendanwaterval/Projects/goat-hockey/staged/2026-12-season-fix/code/run_xg.py", line 14, in score
+    a=joblib.load(root/'XG-G/model.joblib'); L=te[a['feats']].copy()
+                                                  ~^^^^^^^^^
+KeyError: 'feats'

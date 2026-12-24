@@ -111,6 +111,10 @@ def main() -> int:
         r = json.loads(line)
         pos_by_norm[norm_name(r.get("full_name") or "")] = r.get("position_code")
     is_g = (sh["pos"] == "G") | sh["norm_name"].map(pos_by_norm).eq("G")
+    # both miss goalies who have left the league (no pos, not on a roster);
+    # the box scores flag every goalie by id
+    box = pd.read_parquet(MART / "box_player_game.parquet", columns=["nhl_pid", "is_goalie"])
+    is_g |= sh["pid"].isin(box.loc[box["is_goalie"].astype(bool), "nhl_pid"])
     sh = sh[sh["pid"].notna() & ~is_g.fillna(False)]
     lines = reconstruct_units(sh)
     MART.parent.joinpath("data/mart")  # noop for path clarity
@@ -167,18 +171,32 @@ def main() -> int:
 
     sh_cur = sh[sh["game_id"] >= 2025020000]
 
+    # Shared EVEN-STRENGTH seconds from a players x seconds presence matrix.
+    # start_s/end_s restart every period, so each period gets its own block;
+    # a boolean matrix also counts duplicated shift rows once. Only games that
+    # have xG are used, so minutes and xG cover the same games.
+    want = {p for pair, _ in top_pairs for p in pair}
+    together = {}
+    xg_games = set(cur["game_id"].astype(int))
+    for _, g in sh_cur[sh_cur["game_id"].isin(xg_games)].groupby("game_id"):
+        off = g["period"].astype(int).to_numpy() * 2000
+        s0, s1 = off + g["start_s"].astype(int).to_numpy(), off + g["end_s"].astype(int).to_numpy()
+        keys = list(zip(g["team"], g["pid"].astype(int)))
+        kidx = {k: i for i, k in enumerate(sorted(set(keys)))}
+        P = np.zeros((len(kidx), int(s1.max()) + 1), dtype=bool)
+        for k, a0, a1 in zip(keys, s0, s1):
+            P[kidx[k], a0:a1] = True
+        first = np.array([k[0] == keys[0][0] for k in kidx])
+        P &= P[first].sum(0) == P[~first].sum(0)
+        have = {p: (t, i) for (t, p), i in kidx.items() if p in want}
+        for (pa, pb), _ in top_pairs:
+            # same team only: traded players also meet as opponents
+            if pa in have and pb in have and have[pa][0] == have[pb][0]:
+                together[(pa, pb)] = together.get((pa, pb), 0) + int(
+                    (P[have[pa][1]] & P[have[pb][1]]).sum())
+
     def pair_toi(pa, pb):
-        t = 0
-        gg = sh_cur[sh_cur["pid"].isin([pa, pb])]
-        for _, g in gg.groupby(["game_id", "team"]):
-            A = g[g["pid"] == pa][["start_s", "end_s"]].to_numpy()
-            B = g[g["pid"] == pb][["start_s", "end_s"]].to_numpy()
-            if len(A) == 0 or len(B) == 0:
-                continue
-            for a0, a1 in A:
-                for b0, b1 in B:
-                    t += max(0, min(int(a1), int(b1)) - max(int(a0), int(b0)))
-        return t
+        return together.get((pa, pb), 0)
 
     x = cur["xg"].to_numpy()
     board = []

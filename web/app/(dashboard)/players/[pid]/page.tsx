@@ -27,7 +27,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
   const p = players.find((x) => String(x.pid) === pid);
   if (!p) notFound();
   const normKey = (p.name || "").toLowerCase().replace(/[.\-]/g, " ").replace(/[\u0300-\u036f]/g, "").split(/\s+/).join(" ").trim();
-  const lm = linemates.players[normKey];
+  // by id first: two players can share a name (the two Elias Petterssons)
+  const lm = linemates.by_pid ? linemates.by_pid[pid] : linemates.players[normKey];
 
   const myShots = shots.filter((s) => s.pid === Number(pid));
   const leaderCats = Object.entries(p.leaders ?? {})
@@ -132,8 +133,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
               <span className={`font-bold tabular ${rapmP.def82 != null && rapmP.def82 <= 0 ? "text-pos" : "text-neg"}`}>{signed(rapmP.def82)}</span>
               <span className="text-text-dim"> allowed, per 82 games</span>
               <span className="text-text-dim"> — expected goals while on ice relative to the average player, so less
-              allowed is better. Pooled 2010-26 at even strength; the allowed figure is the less stable of
-              the two (Methods, §12-b).</span>
+              allowed is better. Pooled 2010-26 at five-on-five; the allowed figure is the less stable of
+              the two (Methods, §24).</span>
             </p>
           )}
         </section>

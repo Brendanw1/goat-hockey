@@ -1,0 +1,749 @@
+{
+ "league_shares": {
+  "for_slot": 0.29,
+  "for_g_slot": 0.573,
+  "for_point": 0.297,
+  "for_g_point": 0.078,
+  "for_wide": 0.234,
+  "for_g_wide": 0.174,
+  "for_tip": 0.088,
+  "for_g_tip": 0.129,
+  "for_slap": 0.151,
+  "for_g_slap": 0.088,
+  "for_dman": 0.295,
+  "for_g_dman": 0.151,
+  "for_rebound": 0.059,
+  "for_g_rebound": 0.162,
+  "for_rush": 0.035,
+  "for_g_rush": 0.047,
+  "for_faceoff": 0.086,
+  "for_g_faceoff": 0.064,
+  "for_forecheck": 0.079,
+  "for_g_forecheck": 0.123,
+  "for_pace": 39.825,
+  "ag_slot": 0.29,
+  "ag_g_slot": 0.573,
+  "ag_point": 0.297,
+  "ag_g_point": 0.078,
+  "ag_wide": 0.234,
+  "ag_g_wide": 0.174,
+  "ag_tip": 0.088,
+  "ag_g_tip": 0.129,
+  "ag_slap": 0.151,
+  "ag_g_slap": 0.088,
+  "ag_dman": 0.295,
+  "ag_g_dman": 0.151,
+  "ag_rebound": 0.059,
+  "ag_g_rebound": 0.162,
+  "ag_rush": 0.035,
+  "ag_g_rush": 0.047,
+  "ag_faceoff": 0.086,
+  "ag_g_faceoff": 0.064,
+  "ag_forecheck": 0.079,
+  "ag_g_forecheck": 0.123,
+  "ag_pace": 39.825
+ },
+ "F1": {
+  "r_road": {
+   "for_slot": 0.274,
+   "for_point": 0.395,
+   "for_wide": 0.455,
+   "for_tip": 0.352,
+   "for_slap": 0.533,
+   "for_dman": 0.638,
+   "for_rebound": 0.109,
+   "for_rush": 0.201,
+   "for_faceoff": 0.243,
+   "for_forecheck": 0.268,
+   "ag_slot": 0.214,
+   "ag_point": 0.386,
+   "ag_wide": 0.172,
+   "ag_tip": 0.142,
+   "ag_slap": 0.251,
+   "ag_dman": 0.414,
+   "ag_rebound": 0.073,
+   "ag_rush": 0.01,
+   "ag_faceoff": 0.142,
+   "ag_forecheck": 0.218,
+   "for_pace": 0.651,
+   "ag_pace": 0.644
+  },
+  "r_all_games": {
+   "for_slot": 0.67,
+   "for_point": 0.682,
+   "for_wide": 0.783,
+   "for_tip": 0.606,
+   "for_slap": 0.776,
+   "for_dman": 0.775,
+   "for_rebound": 0.352,
+   "for_rush": 0.308,
+   "for_faceoff": 0.472,
+   "for_forecheck": 0.548,
+   "ag_slot": 0.623,
+   "ag_point": 0.651,
+   "ag_wide": 0.576,
+   "ag_tip": 0.348,
+   "ag_slap": 0.62,
+   "ag_dman": 0.591,
+   "ag_rebound": 0.278,
+   "ag_rush": 0.245,
+   "ag_faceoff": 0.287,
+   "ag_forecheck": 0.579,
+   "for_pace": 0.804,
+   "ag_pace": 0.777
+  },
+  "median_road": 0.25939631559356685,
+  "kept": [
+   "for_wide",
+   "for_slap",
+   "for_dman",
+   "ag_dman",
+   "for_pace",
+   "ag_pace"
+  ],
+  "goal_share_r_road": {
+   "for_g_slot": 0.089,
+   "for_g_point": 0.059,
+   "for_g_wide": 0.101,
+   "for_g_tip": 0.082,
+   "for_g_slap": 0.043,
+   "for_g_dman": 0.003,
+   "for_g_rebound": 0.06,
+   "for_g_rush": 0.042,
+   "for_g_faceoff": -0.041,
+   "for_g_forecheck": 0.035,
+   "ag_g_slot": 0.012,
+   "ag_g_point": 0.121,
+   "ag_g_wide": -0.005,
+   "ag_g_tip": -0.021,
+   "ag_g_slap": 0.064,
+   "ag_g_dman": 0.053,
+   "ag_g_rebound": 0.001,
+   "ag_g_rush": 0.046,
+   "ag_g_faceoff": 0.038,
+   "ag_g_forecheck": 0.05
+  },
+  "goal_median": 0.044279363050443825,
+  "n": 494,
+  "pass": false
+ },
+ "F2_F4_features": [
+  "for_wide",
+  "for_slap",
+  "for_dman",
+  "ag_dman",
+  "for_pace",
+  "ag_pace"
+ ],
+ "F2": {
+  "road": 0.2408906882591093,
+  "all_games": 0.4939271255060729,
+  "pass": true
+ },
+ "coach_found": 0.9956655700036555,
+ "coach_games_check": {
+  "n": 131,
+  "within_2_games": 0.9923664122137404
+ },
+ "F3": {
+  "n": 462,
+  "coach_changes": 148,
+  "dist_same": 0.9041671764590862,
+  "dist_new": 1.0050926333632895,
+  "b_coach": 0.09484438093268009,
+  "b_coach_95": [
+   0.040363232207506636,
+   0.16077099925343694
+  ],
+  "b_returning": -0.19961469727391074,
+  "b_returning_95": [
+   -0.49411890011288645,
+   0.05997389130422515
+  ],
+  "pass": true
+ },
+ "F4": {
+  "n": 72,
+  "mean_pct": 0.43701537128261264,
+  "p": 0.0318,
+  "moves": [
+   [
+    "Alain Vigneault",
+    "VAN",
+    "NYR",
+    2012,
+    2013,
+    0.86
+   ],
+   [
+    "Alain Vigneault",
+    "NYR",
+    "PHI",
+    2017,
+    2019,
+    0.86
+   ],
+   [
+    "Andrew Brunette",
+    "FLA",
+    "NSH",
+    2021,
+    2023,
+    0.13
+   ],
+   [
+    "Barry Trotz",
+    "NSH",
+    "WSH",
+    2013,
+    2014,
+    0.82
+   ],
+   [
+    "Barry Trotz",
+    "WSH",
+    "NYI",
+    2017,
+    2018,
+    0.52
+   ],
+   [
+    "Bill Peters",
+    "CAR",
+    "CGY",
+    2017,
+    2018,
+    0.03
+   ],
+   [
+    "Bob Boughner",
+    "FLA",
+    "SJS",
+    2018,
+    2019,
+    0.93
+   ],
+   [
+    "Bruce Boudreau",
+    "WSH",
+    "ANA",
+    2010,
+    2011,
+    0.0
+   ],
+   [
+    "Bruce Boudreau",
+    "ANA",
+    "MIN",
+    2015,
+    2016,
+    0.29
+   ],
+   [
+    "Bruce Boudreau",
+    "MIN",
+    "VAN",
+    2019,
+    2021,
+    0.47
+   ],
+   [
+    "Bruce Cassidy",
+    "BOS",
+    "VGK",
+    2021,
+    2022,
+    0.47
+   ],
+   [
+    "Claude Julien",
+    "BOS",
+    "MTL",
+    2016,
+    2017,
+    0.34
+   ],
+   [
+    "Craig Berube",
+    "PHI",
+    "STL",
+    2014,
+    2018,
+    0.55
+   ],
+   [
+    "Craig Berube",
+    "STL",
+    "TOR",
+    2022,
+    2024,
+    0.73
+   ],
+   [
+    "Dallas Eakins",
+    "EDM",
+    "ANA",
+    2013,
+    2019,
+    0.0
+   ],
+   [
+    "Dan Bylsma",
+    "PIT",
+    "BUF",
+    2013,
+    2015,
+    0.29
+   ],
+   [
+    "Dan Bylsma",
+    "BUF",
+    "SEA",
+    2016,
+    2024,
+    0.8
+   ],
+   [
+    "Dave Hakstol",
+    "PHI",
+    "SEA",
+    2017,
+    2021,
+    0.13
+   ],
+   [
+    "Dave Tippett",
+    "ARI",
+    "EDM",
+    2016,
+    2019,
+    0.48
+   ],
+   [
+    "David Quinn",
+    "NYR",
+    "SJS",
+    2020,
+    2022,
+    0.23
+   ],
+   [
+    "Dean Evason",
+    "MIN",
+    "CBJ",
+    2022,
+    2024,
+    0.67
+   ],
+   [
+    "Gerard Gallant",
+    "FLA",
+    "VGK",
+    2015,
+    2017,
+    0.17
+   ],
+   [
+    "Gerard Gallant",
+    "VGK",
+    "NYR",
+    2019,
+    2021,
+    0.47
+   ],
+   [
+    "Glen Gulutzan",
+    "DAL",
+    "CGY",
+    2012,
+    2016,
+    0.04
+   ],
+   [
+    "Glen Gulutzan",
+    "CGY",
+    "DAL",
+    2017,
+    2025,
+    0.93
+   ],
+   [
+    "Guy Boucher",
+    "TBL",
+    "OTT",
+    2012,
+    2016,
+    0.61
+   ],
+   [
+    "Jacques Martin",
+    "MTL",
+    "OTT",
+    2010,
+    2023,
+    0.07
+   ],
+   [
+    "Jeff Blashill",
+    "DET",
+    "CHI",
+    2021,
+    2025,
+    0.27
+   ],
+   [
+    "Jim Montgomery",
+    "DAL",
+    "BOS",
+    2018,
+    2022,
+    0.57
+   ],
+   [
+    "Jim Montgomery",
+    "BOS",
+    "STL",
+    2023,
+    2024,
+    0.3
+   ],
+   [
+    "Joe Sacco",
+    "COL",
+    "BOS",
+    2012,
+    2024,
+    0.17
+   ],
+   [
+    "Joel Quenneville",
+    "CHI",
+    "FLA",
+    2017,
+    2019,
+    0.28
+   ],
+   [
+    "Joel Quenneville",
+    "FLA",
+    "ANA",
+    2020,
+    2025,
+    0.37
+   ],
+   [
+    "John Hynes",
+    "NJD",
+    "NSH",
+    2018,
+    2020,
+    0.59
+   ],
+   [
+    "John Hynes",
+    "NSH",
+    "MIN",
+    2022,
+    2023,
+    0.7
+   ],
+   [
+    "John Tortorella",
+    "NYR",
+    "VAN",
+    2012,
+    2013,
+    0.54
+   ],
+   [
+    "John Tortorella",
+    "VAN",
+    "CBJ",
+    2013,
+    2015,
+    0.93
+   ],
+   [
+    "John Tortorella",
+    "CBJ",
+    "PHI",
+    2020,
+    2022,
+    0.0
+   ],
+   [
+    "Ken Hitchcock",
+    "STL",
+    "DAL",
+    2016,
+    2017,
+    0.48
+   ],
+   [
+    "Ken Hitchcock",
+    "DAL",
+    "EDM",
+    2017,
+    2018,
+    0.76
+   ],
+   [
+    "Lane Lambert",
+    "NYI",
+    "SEA",
+    2023,
+    2025,
+    0.37
+   ],
+   [
+    "Lindy Ruff",
+    "BUF",
+    "DAL",
+    2011,
+    2013,
+    0.32
+   ],
+   [
+    "Lindy Ruff",
+    "DAL",
+    "NJD",
+    2016,
+    2020,
+    0.31
+   ],
+   [
+    "Lindy Ruff",
+    "NJD",
+    "BUF",
+    2023,
+    2024,
+    0.3
+   ],
+   [
+    "Mike Babcock",
+    "DET",
+    "TOR",
+    2014,
+    2015,
+    0.21
+   ],
+   [
+    "Mike Sullivan",
+    "PIT",
+    "NYR",
+    2024,
+    2025,
+    0.67
+   ],
+   [
+    "Mike Yeo",
+    "MIN",
+    "STL",
+    2015,
+    2017,
+    0.17
+   ],
+   [
+    "Mike Yeo",
+    "STL",
+    "PHI",
+    2017,
+    2021,
+    0.9
+   ],
+   [
+    "Patrick Roy",
+    "COL",
+    "NYI",
+    2015,
+    2024,
+    0.47
+   ],
+   [
+    "Paul Maurice",
+    "CAR",
+    "WPG",
+    2010,
+    2014,
+    0.75
+   ],
+   [
+    "Paul Maurice",
+    "WPG",
+    "FLA",
+    2020,
+    2022,
+    0.87
+   ],
+   [
+    "Peter DeBoer",
+    "FLA",
+    "NJD",
+    2010,
+    2011,
+    0.93
+   ],
+   [
+    "Peter DeBoer",
+    "NJD",
+    "SJS",
+    2013,
+    2015,
+    0.61
+   ],
+   [
+    "Peter DeBoer",
+    "SJS",
+    "VGK",
+    2018,
+    2020,
+    0.0
+   ],
+   [
+    "Peter DeBoer",
+    "VGK",
+    "DAL",
+    2021,
+    2022,
+    0.27
+   ],
+   [
+    "Peter Horachek",
+    "FLA",
+    "TOR",
+    2013,
+    2014,
+    0.75
+   ],
+   [
+    "Peter Laviolette",
+    "PHI",
+    "NSH",
+    2012,
+    2014,
+    0.61
+   ],
+   [
+    "Peter Laviolette",
+    "NSH",
+    "WSH",
+    2019,
+    2020,
+    0.83
+   ],
+   [
+    "Peter Laviolette",
+    "WSH",
+    "NYR",
+    2022,
+    2023,
+    0.13
+   ],
+   [
+    "Ralph Krueger",
+    "EDM",
+    "BUF",
+    2012,
+    2019,
+    0.1
+   ],
+   [
+    "Randy Carlyle",
+    "ANA",
+    "TOR",
+    2010,
+    2012,
+    0.79
+   ],
+   [
+    "Randy Carlyle",
+    "TOR",
+    "ANA",
+    2013,
+    2016,
+    0.18
+   ],
+   [
+    "Rick Tocchet",
+    "ARI",
+    "VAN",
+    2020,
+    2023,
+    0.27
+   ],
+   [
+    "Rick Tocchet",
+    "VAN",
+    "PHI",
+    2024,
+    2025,
+    0.53
+   ],
+   [
+    "Scott Arniel",
+    "CBJ",
+    "WPG",
+    2011,
+    2024,
+    0.07
+   ],
+   [
+    "Sheldon Keefe",
+    "TOR",
+    "NJD",
+    2023,
+    2024,
+    0.13
+   ],
+   [
+    "Todd McLellan",
+    "SJS",
+    "EDM",
+    2014,
+    2015,
+    0.14
+   ],
+   [
+    "Todd McLellan",
+    "EDM",
+    "LAK",
+    2017,
+    2019,
+    0.41
+   ],
+   [
+    "Todd McLellan",
+    "LAK",
+    "DET",
+    2023,
+    2024,
+    0.67
+   ],
+   [
+    "Todd Richards",
+    "MIN",
+    "CBJ",
+    2010,
+    2012,
+    0.18
+   ],
+   [
+    "Travis Green",
+    "VAN",
+    "OTT",
+    2020,
+    2024,
+    0.23
+   ],
+   [
+    "Willie Desjardins",
+    "VAN",
+    "LAK",
+    2016,
+    2018,
+    0.48
+   ]
+  ],
+  "pass": true
+ }
+}

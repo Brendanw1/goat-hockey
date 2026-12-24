@@ -50,7 +50,7 @@ export default async function HubPage() {
   const pointsNow = boxNow.skaters.slice(0, 5);
   const ixg60 = xg.by_ixg60.slice(0, 5);
   const finishing = xg.by_finishing.slice(0, 5);
-  const duos = pairs.pairs.slice(0, 5);
+  const duos = [...pairs.pairs].sort((a, b) => b.xg60_together - a.xg60_together).slice(0, 5);
   const notableFin = xg.by_finishing[0];
   const notableHot = xg.by_ixg60[0];
 
