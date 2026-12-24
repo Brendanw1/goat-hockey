@@ -1,7 +1,12 @@
 """Build the player-profile surface: registry bios + shiftcharts usage +
 leaderboard appearances + pilot shot counts.
 
-    python pipeline/build_players.py     # -> data/export/web/players.json
+    python pipeline/build_players.py             # -> data/export/web/players.json
+    python pipeline/build_players.py --no-edge   # leave the skating block out
+
+Rows carry both ids: `pid` is the page, `nhl_pid` is the league's. Everything
+joins on `nhl_pid`; names are only ever compared inside build_id_map.py. Run
+build_id_map.py and build_xg_surface.py after this one.
 
 Usage comes from the NHL-direct shiftcharts (games pulled so far — an
 in-progress season; coverage stated honestly in the doc). Duration strings
@@ -12,25 +17,20 @@ pilot shots doc (5 games — grows with the plays backfill).
 
 import json
 import pandas as pd
-import unicodedata
 from collections import Counter, defaultdict
 from datetime import date
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_id_map import league_people, match_registry, registry  # noqa: E402
 from rawio import each_file as raw_each, lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
 BDL_RAW = ROOT / "hockey_mart" / "data" / "raw"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
-
-
-def norm_name(s: str) -> str:
-    s = unicodedata.normalize("NFD", s or "")
-    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    return " ".join(s.lower().replace(".", "").replace("-", " ").split())
+MART = ROOT / "hockey_mart" / "data" / "mart"
 
 
 def parse_dur(s: str) -> int:
@@ -43,53 +43,41 @@ def parse_dur(s: str) -> int:
 
 
 def main() -> None:
-    # registry bios (BDL players pull — has birthplace + team tricode)
-    bios = {}
-    for line in zst_lines(BDL_RAW / "players_current.pages.jsonl"):
-        r = json.loads(line)
-        teams = r.get("teams") or []
-        bios[r["id"]] = {
-            "name": r.get("full_name"),
-            "pos": r.get("position_code"),
-            "shoots": r.get("shoots_catches"),
-            "h": r.get("height_in_inches"),
-            "w": r.get("weight_in_pounds"),
-            "birth": r.get("birth_date"),
-            "birthplace": r.get("birth_place"),
-            "team": teams[-1].get("tricode") if teams else None,
-        }
+    # who is who: registry bios, league ids, and the one match between them
+    box = pd.read_parquet(MART / "box_player_game.parquet")
+    bios = registry()
+    league = league_people(box)
+    nhl_of = match_registry(bios, league)
+    now = int(box["season"].max())
+    dressed_now = set(box[(box["season"] == now) & (box["toi_s"] > 0)]["nhl_pid"].dropna().astype(int))
 
-    # shiftcharts usage (NHL-direct, games pulled so far). NHL player ids are
-    # a DIFFERENT id space than the BDL registry — shiftcharts rows carry
-    # firstName/lastName + teamAbbrev, so usage keys by normalized name and
-    # joins to registry bios by the same key.
-    games_of = defaultdict(set)
-    toi_s = defaultdict(int)
-    shifts = defaultdict(int)
-    game_toi = defaultdict(dict)  # norm name -> {nhl_id: toi_s}
-    nhl_names = {}                # norm name -> display name
-    nhl_teams = defaultdict(Counter)
-    for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl.zst"):
+    # shiftcharts usage, by league id. Real shifts only (typeCode 517): the
+    # feed also lists each goal as a zero-length row. Period 5 is the shootout
+    # in the regular season but second overtime in the playoffs. An exact
+    # repeat of a shift counts once (about 60 games list every shift twice), and
+    # a shift counts only if the player dressed for that game: the league's file
+    # for 2025020565 (BUF @ NJD) also holds a VGK-SJS game.
+    dressed = set(zip(box["game_id"], box["nhl_pid"]))
+    game_toi = defaultdict(lambda: defaultdict(int))
+    shifts = Counter()
+    games, seen = set(), set()
+    for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl"):
         r = json.loads(line)
-        first, last = r.get("firstName"), r.get("lastName")
-        if not first and not last:
+        games.add(r["nhl_id"])
+        nhl, sec = r.get("playerId"), parse_dur(r.get("duration") or "")
+        k = (r["nhl_id"], nhl, r.get("period"), r.get("startTime"), r.get("endTime"))
+        shootout = r.get("period") == 5 and str(r["nhl_id"])[4:6] == "02"
+        if r.get("typeCode") != 517 or not sec or shootout or k in seen or k[:2] not in dressed:
             continue
-        name = f"{first or ''} {last or ''}".strip()
-        key = norm_name(name)
-        nhl_names[key] = name
-        if r.get("teamAbbrev"):
-            nhl_teams[key][r["teamAbbrev"]] += 1
-        sec = parse_dur(r.get("duration") or "")
-        toi_s[key] += sec
-        shifts[key] += 1
-        games_of[key].add(r["nhl_id"])
-        game_toi[key][r["nhl_id"]] = game_toi[key].get(r["nhl_id"], 0) + sec
+        seen.add(k)
+        game_toi[nhl][r["nhl_id"]] += sec
+        shifts[nhl] += 1
+    games_pulled = len(games)
 
     # leaderboard appearances (regular season)
-    leader_rows = [json.loads(l) for l in zst_lines(BDL_RAW / "leaders.pages.jsonl")]
     appear = defaultdict(dict)  # pid -> {f"{season}_{type}": {rank, value}}
     by_cat = defaultdict(list)
-    for r in leader_rows:
+    for r in (json.loads(l) for l in zst_lines(BDL_RAW / "leaders.pages.jsonl")):
         if r.get("postseason") or r.get("scope") != "player":
             continue
         by_cat[f"{r['season']}_{r['type']}"].append((r["player"]["id"], r["value"]))
@@ -98,77 +86,41 @@ def main() -> None:
         for i, (pid, val) in enumerate(entries, 1):
             appear[pid][cat] = {"rank": i, "value": val}
 
-    # pilot shot counts
-    shots_doc = json.loads((OUT / "shots.json").read_text())
-    shot_n = defaultdict(int)
-    for s in shots_doc["shots"]:
-        if s.get("pid"):
-            shot_n[s["pid"]] += 1
+    # pilot shot counts (the shots doc carries league ids)
+    shot_n = Counter(s["pid"] for s in json.loads((OUT / "shots.json").read_text())["shots"] if s.get("pid"))
 
-    games_pulled = len({r["nhl_id"] for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl")
-                        for r in [json.loads(line)]})
+    # one page per person: everyone in the registry with ice time in 2025-26 or
+    # this season or a leaderboard rank, then everyone else with ice time in
+    # either season, under his league id
     today = date.today()
-    bio_by_norm = {norm_name(b["name"]): (pid, b) for pid, b in bios.items() if b.get("name")}
-    shot_by_norm = defaultdict(int)
-    pid_to_norm_name = {}
-    for s in shots_doc["shots"]:
-        if s.get("s"):
-            shot_by_norm[norm_name(s["s"])] += 1
-    for r in leader_rows:
-        if r.get("scope") == "player":
-            pl = r["player"]
-            pid_to_norm_name[pl["id"]] = norm_name(f"{pl.get('first_name','')} {pl.get('last_name','')}")
-
+    pages = [(pid, nhl_of.get(pid), bio) for pid, bio in bios.items()]
+    known = set(nhl_of.values())
+    for nhl in sorted((set(game_toi) | dressed_now) - known):
+        p = league[nhl]
+        pages.append((nhl, nhl, {"name": p["name"], "pos": p["pos"], "shoots": p["shoots"], "h": None,
+                                 "w": None, "birth": p["birth"], "birthplace": None, "team": p["team"]}))
     players = []
-    seen_keys = set()
-    # registry players first (they carry bios + BDL pid for leaders/props joins)
-    for pid, bio in bios.items():
-        key = norm_name(bio["name"] or "")
-        seen_keys.add(key)
-        gp = len(games_of.get(key, ()))
-        toi = toi_s.get(key, 0)
-        if gp == 0 and pid not in appear:
+    for pid, nhl, bio in pages:
+        per_game = game_toi.get(nhl, {})
+        if not per_game and nhl not in dressed_now and pid not in appear:
             continue
-        gtoi = sorted(game_toi.get(key, {}).items())
-        team = bio.get("team") or (nhl_teams.get(key) and nhl_teams[key].most_common(1)[0][0])
+        gp, toi, n_shift = len(per_game), sum(per_game.values()), shifts[nhl]
         players.append({
-            "pid": pid, "name": bio["name"], **{k: bio[k] for k in ("pos", "shoots", "h", "w", "birth", "birthplace")},
-            "team": team,
-            "age": (today - date.fromisoformat(bio["birth"])).days // 365 if bio.get("birth") else None,
+            "pid": pid, "nhl_pid": nhl, **{k: bio[k] for k in ("name", "pos", "shoots", "h", "w", "birth", "birthplace")},
+            "team": bio["team"] or (league[nhl]["team"] if nhl else None),
+            "age": (today - date.fromisoformat(bio["birth"])).days // 365 if bio["birth"] else None,
             "usage": {
                 "games": gp,
                 "toi_min": round(toi / 60),
                 "toi_pg": round(toi / 60 / gp, 1) if gp else None,
-                "shifts": shifts.get(key, 0),
-                "shift_pg": round(shifts.get(key, 0) / gp, 1) if gp else None,
-                "avg_shift_s": round(toi / max(1, shifts.get(key, 1))),
+                "shifts": n_shift,
+                "shift_pg": round(n_shift / gp, 1) if gp else None,
+                "avg_shift_s": round(toi / max(1, n_shift)),
                 "games_covered": games_pulled,
             },
-            "game_toi": [[g, round(t / 60, 1)] for g, t in gtoi[-15:]],
+            "game_toi": [[g, round(t / 60, 1)] for g, t in sorted(per_game.items())[-15:]],
             "leaders": appear.get(pid, {}),
-            "shots_pilot": shot_by_norm.get(key, 0),
-        })
-    # shiftcharts-only players (no registry/bio match) — usage + team only
-    for key in games_of:
-        if key in seen_keys or toi_s.get(key, 0) == 0:
-            continue
-        gp = len(games_of[key])
-        players.append({
-            "pid": None, "name": nhl_names.get(key, key), "pos": None, "shoots": None,
-            "h": None, "w": None, "birth": None, "birthplace": None,
-            "team": nhl_teams.get(key) and nhl_teams[key].most_common(1)[0][0],
-            "age": None,
-            "usage": {
-                "games": gp,
-                "toi_min": round(toi_s[key] / 60),
-                "toi_pg": round(toi_s[key] / 60 / gp, 1),
-                "shifts": shifts[key],
-                "shift_pg": round(shifts[key] / gp, 1),
-                "avg_shift_s": round(toi_s[key] / max(1, shifts[key])),
-                "games_covered": games_pulled,
-            },
-            "game_toi": [[g, round(t / 60, 1)] for g, t in sorted(game_toi[key].items())[-15:]],
-            "leaders": {}, "shots_pilot": 0,
+            "shots_pilot": shot_n[nhl],
         })
     players.sort(key=lambda p: -(p["usage"]["toi_min"] or 0))
 
@@ -179,17 +131,6 @@ def main() -> None:
     pbp = pq.read_table(ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl" / "play_by_play_2026.parquet").to_pandas()
     ATT = ("Shot", "Goal", "Missed Shot", "Blocked Shot")
     ev = pbp[pbp["event"].isin(ATT)]
-    nhl_name_by_id = {}
-    sub = pbp[["event_player_1_id", "event_player_1_name"]].dropna()
-    for pid, nm in zip(sub["event_player_1_id"].astype(int), sub["event_player_1_name"]):
-        nhl_name_by_id[pid] = nm
-    nhl_toi = defaultdict(int)
-    for line in zst_lines(RAW / "nhl_shiftcharts_2025.pages.jsonl.zst"):
-        r = json.loads(line)
-        if r.get("typeCode") != 517 or r.get("period") == 5:
-            continue
-        mm, ss = (r.get("duration") or "0:0").split(":")
-        nhl_toi[r.get("playerId")] += int(mm) * 60 + int(ss)
     # vectorized attribution — CORRECTED block semantics: event_team_abbr on
     # blocks = the BLOCKER (distance-sanity proven), so the shooting team is
     # the opponent. The first shipped version had this inverted: ~39K blocked
@@ -214,18 +155,13 @@ def main() -> None:
     goals = L[L["is_goal"]].groupby(["pid", "is_shooting"]).size().unstack(fill_value=0)
     xg_sums = L.groupby(["pid", "is_shooting"])["xg"].sum().unstack(fill_value=0.0)
 
-    impact_by_norm = {}
-    for nhl_pid, nm in nhl_name_by_id.items():
-        impact_by_norm[norm_name(nm)] = nhl_pid
-
     # EDGE skating data (league api-web edge/skater-detail, pulled per NHL id,
     # season and game type into edge_skater_detail_<season><season+1>_<gt>;
     # 22+ mph bursts from edge_skater_speed_*). Regular season only — the page
-    # shows season totals — keyed by the player's norm name (the impact join)
-    # and by start year, which is what the page labels. Read through rawio: a
+    # shows season totals — keyed by the player's league id and by start year, which is what the page labels. Read through rawio: a
     # finished season exists only as .zst, and a tier being pulled is appended
     # to while this runs, so a torn last line is skipped and counted.
-    edge_by_norm = defaultdict(dict)
+    edge_by_id = defaultdict(dict)
     bad_lines = 0
 
     def edge_rows(pattern: str):
@@ -237,8 +173,8 @@ def main() -> None:
                 except json.JSONDecodeError:
                     bad_lines += 1
                     continue
-                if r.get("game_type", 2) == 2 and r.get("nhl_pid") in nhl_name_by_id:
-                    yield norm_name(nhl_name_by_id[r["nhl_pid"]]), str(r.get("season"))[:4], r
+                if r.get("game_type", 2) == 2 and r.get("nhl_pid"):
+                    yield r["nhl_pid"], str(r.get("season"))[:4], r
 
     for key, season, r in edge_rows("edge_skater_detail_*.pages.jsonl"):
         ss = r.get("skatingSpeed") or {}
@@ -248,7 +184,7 @@ def main() -> None:
         ts = r.get("topShotSpeed") or {}
         ov = sm.get("overlay") or {}
         zt = r.get("zoneTimeDetails") or {}
-        edge_by_norm[key][season] = {
+        edge_by_id[key][season] = {
             "gp": (r.get("player") or {}).get("gamesPlayed"),
             "speed_max_mph": sm.get("imperial"),
             "speed_pct": sm.get("percentile"),
@@ -264,24 +200,23 @@ def main() -> None:
             "oz_ev_pct": zt.get("offensiveZoneEvPercentile"),
         }
     for key, season, r in edge_rows("edge_skater_speed_*.pages.jsonl"):
-        if season in edge_by_norm[key]:
+        if season in edge_by_id[key]:
             b22 = (r.get("skatingSpeedDetails") or {}).get("burstsOver22") or {}
-            edge_by_norm[key][season]["bursts_22"] = b22.get("value")
+            edge_by_id[key][season]["bursts_22"] = b22.get("value")
     if bad_lines:
         print(f"EDGE: {bad_lines} unreadable line(s) skipped — a tier mid-pull?")
-    print(f"EDGE: {sum(len(v) for v in edge_by_norm.values())} skater-seasons for "
-          f"{len(edge_by_norm)} players, seasons {sorted({s for v in edge_by_norm.values() for s in v})}")
+    print(f"EDGE: {sum(len(v) for v in edge_by_id.values())} skater-seasons for "
+          f"{len(edge_by_id)} players, seasons {sorted({s for v in edge_by_id.values() for s in v})}")
     for p in players:
-        pkey = norm_name(p["name"] or "")
-        # EDGE attaches by the player's own name, independent of the impact
-        # floor below. Until 2026-12-23 this read edge_by_norm[key] with the
+        nhl_pid = p["nhl_pid"]
+        # EDGE attaches by the player's own id, independent of the impact
+        # floor below. Until 2026-12-23 this read edge_by_id[key] with the
         # parse loop's leftover key: every player got the last row's EDGE.
-        if pkey in edge_by_norm:
-            p["edge"] = edge_by_norm[pkey]
-        nhl_pid = impact_by_norm.get(pkey)
+        if nhl_pid in edge_by_id and "--no-edge" not in sys.argv:
+            p["edge"] = edge_by_id[nhl_pid]
         if nhl_pid is None or nhl_pid not in counts.index:
             continue
-        toi = nhl_toi.get(nhl_pid, 0)
+        toi = sum(game_toi.get(nhl_pid, {}).values())
         if toi < 1200:   # ≥ 20 on-ice minutes
             continue
         row_c, row_g, row_x = counts.loc[nhl_pid], goals.loc[nhl_pid] if nhl_pid in goals.index else None, xg_sums.loc[nhl_pid] if nhl_pid in xg_sums.index else None

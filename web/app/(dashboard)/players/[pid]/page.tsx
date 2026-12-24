@@ -30,7 +30,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
   // by id first: two players can share a name (the two Elias Petterssons)
   const lm = linemates.by_pid ? linemates.by_pid[pid] : linemates.players[normKey];
 
-  const myShots = shots.filter((s) => s.pid === Number(pid));
+  // the shots doc carries league ids
+  const myShots = p.nhl_pid ? shots.filter((s) => s.pid === p.nhl_pid) : [];
   const leaderCats = Object.entries(p.leaders ?? {})
     .sort((a, b) => a[1].rank - b[1].rank)
     .slice(0, 6);
@@ -62,6 +63,9 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
       </header>
 
       {/* usage tiles */}
+      {u.games === 0 && (
+        <p className="text-xs text-text-dim">No NHL ice time in 2025-26, the season these totals cover.</p>
+      )}
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
         <Tile label="Games" value={String(u.games)} />
         <Tile label="TOI (min)" value={u.toi_min.toLocaleString()} tone="elite" />
@@ -119,7 +123,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
             <p className="text-xs text-text-secondary mb-1">
               Closest style group{" "}
               <span className="text-flag font-bold">
-                {profile ? profile.top.map((t) => `${t.feature} ${t.dir}`).join(" · ") : `group ${cp.cluster}`}
+                {profile ? profile.top.filter((t) => t.feature !== "rush/60").map((t) => `${t.feature} ${t.dir}`).join(" · ") : `group ${cp.cluster}`}
               </span>
               {" "}— {group === clusters?.forwards ? "forward" : "defensemen"} group {cp.cluster + 1} of {group?.kmeans_k}
               <span className="text-text-dim"> (2025-26; descriptive only. The groups are not well separated, so this is a label, not a finding — Methods, §15)</span>
@@ -157,7 +161,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
           {p.impact.ixg != null && (
             <div className="mt-2">
               <p className="text-[10px] text-text-dim mb-1.5 uppercase tracking-widest">
-                GOAT xG v1 — own attempts (EV on-net, {p.impact.ixg_attempts ?? 0} attempts)
+                GOAT xG v2 — own attempts (EV on-net, {p.impact.ixg_attempts ?? 0} attempts)
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <Tile label="ixG" value={String(p.impact.ixg)} />

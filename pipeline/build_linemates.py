@@ -13,30 +13,19 @@ Petterssons in Vancouver).
 
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_id_map import load_map, norm  # noqa: E402
+from build_id_map import fix_name, load_map, norm  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
 SEASON = 2025
-
-
-def fix_name(s: str) -> str:
-    """Some shift rows carry UTF-8 names decoded as Latin-1 (SlafkovskÃ½)."""
-    try:
-        return s.encode("cp1252").decode("utf-8")
-    except (UnicodeEncodeError, UnicodeDecodeError):
-        try:
-            return s.encode("latin-1").decode("utf-8")
-        except (UnicodeEncodeError, UnicodeDecodeError):
-            return s
 
 
 def page_key(s: str) -> str:
@@ -51,9 +40,13 @@ def main() -> None:
                          filters=[("game_id", ">=", SEASON * 1_000_000), ("game_id", "<", (SEASON + 1) * 1_000_000)])
     df = df[df["pid"].notna()].astype({"pid": int, "period": int})
     box = pd.read_parquet(MART / "box_player_game.parquet", filters=[("season", "==", SEASON)],
-                          columns=["nhl_pid", "pos", "is_goalie"])
+                          columns=["game_id", "nhl_pid", "pos", "is_goalie"])
     goalies = set(box.loc[box["is_goalie"].astype(bool), "nhl_pid"].astype(int))
     pos = box.groupby("nhl_pid")["pos"].agg(lambda s: s.mode().iloc[0] if s.notna().any() else None).to_dict()
+    # only men who dressed for the game: the shift file for 2025020565 (BUF @ NJD)
+    # also holds a VGK-SJS game
+    dressed = pd.MultiIndex.from_frame(box[["game_id", "nhl_pid"]].dropna().astype("int64"))
+    df = df[pd.MultiIndex.from_frame(df[["game_id", "pid"]].astype("int64")).isin(dressed)]
     sk = df[~df["pid"].isin(goalies)]
 
     name = {p: norm(fix_name(n)) for p, n in sk.groupby("pid")["name"].first().items()}
@@ -90,22 +83,6 @@ def main() -> None:
 
     idmap = load_map()
     site = {r["pid"]: r for r in json.loads((OUT / "players.json").read_text())["players"] if r["pid"] is not None}
-    # The map matches some players by initial and surname, so two men can claim
-    # one page (the Slavins). A full-name match, split by position when a name
-    # is shared (the Petterssons), overrides it; a claim still shared is dropped.
-    group = lambda c: {"D": "D", "G": "G"}.get(str(c)[:1], "F")  # noqa: E731
-    exact = {}
-    for page, r in site.items():
-        hit = [p for p in toi if name[p] == norm(r["name"])]
-        if len(hit) > 1:
-            hit = [p for p in hit if group(pos.get(p)) == group(r["pos"])]
-        if len(hit) == 1:
-            exact.setdefault(hit[0], []).append(page)
-    exact = {p: pages[0] for p, pages in exact.items() if len(pages) == 1}
-    taken = set(exact.values())
-    idmap = {**{p: g for p, g in idmap.items() if p in toi and g not in taken}, **exact}
-    claims = Counter(idmap.values())
-    idmap = {p: g for p, g in idmap.items() if claims[g] == 1}
     players_doc, by_pid = {}, {}
     for p, per in toi.items():
         row = {

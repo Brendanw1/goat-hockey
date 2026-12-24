@@ -1,35 +1,59 @@
-"""id_map — league player id -> BDL player id, so model and box rows can link.
+"""id_map — league player id -> player-page id, so model and box rows can link.
 
-Player pages are keyed by BDL id (players.json, built from the BDL registry).
-The league's boxscores and shiftcharts, and every model built on them, carry
-NHL ids. The two spaces share nothing (hazard #7). Until this table existed
-the box-score, GAR and RAPM boards linked to /players/<NHL id>, which is a
-404 for every row.
+Player pages are keyed by the registry (BDL) id. The league's boxscores and
+shiftcharts, and every model built on them, carry NHL ids (hazard #7).
 
-Matching is by name, because that is all the sources share:
-  1. full name (shiftcharts) against the registry; a name two players share is
-     settled by the player's current team when exactly one candidate fits
-  2. otherwise the boxscore name ("C. McDavid"): first initial + surname
-A player still left with several candidates, or with none, is unmapped.
+Until 2026-12-24 this matched on name, falling back to surname and first
+initial. That sent Kevan Miller to K'Andre Miller's page and left about 300
+players of 2025-26 without a page at all. Now:
 
-    python pipeline/build_id_map.py        # rebuild from the marts on disk
+  registry()       every person the registry data names: the players pull plus
+                   the player object on each leaderboard row, which holds about
+                   300 people the players pull lacks (Dylan Larkin is one).
+  match_registry() registry person -> NHL id. Skaters: surname and birth date
+                   (within a day: the two sources differ by one). Goalies have
+                   no birth date on the league side here: full name among men
+                   who have dressed as goalies, then initial and surname.
+                   One NHL id per person; every fallback is printed.
 
-build_box_mart.py calls build_map() itself, so the table is rebuilt before
-the season docs are written.
+A player the registry has never heard of gets his NHL id as page id. NHL ids
+start at 8,000,000 and registry ids stop near 2,400,000, so they cannot clash.
+
+build_players.py runs the match and stores `nhl_pid` on each page row; this
+table is read straight from those rows, so there is one match, in one place.
+
+    python pipeline/build_id_map.py        # rebuild from players.json
 """
 
 import json
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
+NHL_RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
+BDL_RAW = ROOT / "hockey_mart" / "data" / "raw"
 MAP = MART / "id_map.parquet"
+
+
+def fix_name(s: str) -> str:
+    """Some shift rows carry UTF-8 names decoded as Latin-1 (SlafkovskÃ½)."""
+    try:
+        return s.encode("cp1252").decode("utf-8")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        try:
+            return s.encode("latin-1").decode("utf-8")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            return s
 
 
 def norm(s) -> str:
@@ -38,47 +62,104 @@ def norm(s) -> str:
     return " ".join(s.lower().replace(".", "").replace("-", " ").split())
 
 
-def build_map(box: pd.DataFrame) -> dict[int, int | None]:
-    """Every league id seen in the boxscores or the shiftcharts -> BDL id or
-    None. `box` is the player-game frame (nhl_pid, name, team)."""
-    reg = []
-    for r in json.loads((WEB / "players.json").read_text())["players"]:
-        parts = norm(r.get("name")).split()
-        if len(parts) >= 2 and r.get("pid"):
-            reg.append({"pid": r["pid"], "full": " ".join(parts), "last": parts[-1],
-                        "initial": parts[0][0], "team": r.get("team")})
-    by_full, by_last = defaultdict(list), defaultdict(list)
-    for r in reg:
-        by_full[r["full"]].append(r)
-        by_last[r["last"]].append(r)
+def registry() -> dict[int, dict]:
+    """Registry id -> bio."""
+    people = {}
+    for line in raw_lines(BDL_RAW / "players_current.pages.jsonl"):
+        r = json.loads(line)
+        people[r["id"]] = r
+    for line in raw_lines(BDL_RAW / "leaders.pages.jsonl"):
+        r = json.loads(line)
+        if r.get("scope") == "player":
+            people.setdefault(r["player"]["id"], r["player"])
+    return {pid: {
+        "name": r.get("full_name"), "pos": r.get("position_code"),
+        "shoots": r.get("shoots_catches"), "h": r.get("height_in_inches"),
+        "w": r.get("weight_in_pounds"), "birth": r.get("birth_date"),
+        "birthplace": r.get("birth_place"),
+        "team": r["teams"][-1].get("tricode") if r.get("teams") else None,
+    } for pid, r in people.items()}
 
-    shifts = pd.read_parquet(MART / "shifts.parquet", columns=["pid", "name"])
-    shifts = shifts[shifts["pid"].notna()]
-    full_name = shifts.groupby("pid")["name"].first().to_dict()
 
-    box_cur = box[box["nhl_pid"].notna()].sort_values(["season", "game_id"])
-    box_name = box_cur.groupby("nhl_pid")["name"].last().to_dict()
-    box_team = box_cur.groupby("nhl_pid")["team"].last().to_dict()
+def league_people(box: pd.DataFrame) -> dict[int, dict]:
+    """NHL id -> name, birth date, position, hand, latest club. Birth date and
+    hand are known only for skaters with an EDGE record."""
+    box = box[box["nhl_pid"].notna()].sort_values(["season", "game_id"])
+    people = {}
+    for r in box.groupby("nhl_pid").last().reset_index().itertuples():
+        people[int(r.nhl_pid)] = {"name": r.name, "pos": "G" if r.is_goalie else r.pos,
+                                  "team": r.team, "birth": None, "shoots": None}
+    shifts = pd.read_parquet(MART / "shifts.parquet", columns=["pid", "name"]).dropna()
+    for pid, name in shifts.groupby("pid")["name"].last().items():
+        people.setdefault(int(pid), {"pos": None, "team": None, "birth": None, "shoots": None})
+        people[int(pid)]["name"] = fix_name(name)
+    for f in raw_each(NHL_RAW, "edge_skater_detail_*.pages.jsonl"):
+        for line in raw_lines(f):
+            try:
+                p = json.loads(line).get("player") or {}
+            except json.JSONDecodeError:      # last line of a file being pulled
+                continue
+            if p.get("id") in people:
+                people[p["id"]].update(
+                    name=f"{p['firstName']['default']} {p['lastName']['default']}",
+                    birth=p.get("birthDate"), shoots=p.get("shootsCatches"),
+                    pos=p.get("position") or people[p["id"]]["pos"])
+    return people
 
-    def by_team(cands, team):
-        return [c for c in cands if team and c["team"] == team] or cands
 
+# Two goalies named Matt Murray, told apart by hand: born 1994 (Pittsburgh,
+# Toronto, Seattle) and born 1998 (Dallas, Nashville).
+BY_HAND = {201: 8476899, 2559: 8483575}
+
+
+def match_registry(reg: dict[int, dict], league: dict[int, dict]) -> dict[int, int]:
+    """Registry id -> NHL id."""
+    day = lambda s: date.fromisoformat(s).toordinal()  # noqa: E731
+    by_birth, goalie_full, goalie_short = defaultdict(list), defaultdict(list), defaultdict(list)
+    for nhl, p in league.items():
+        parts = norm(p["name"]).split()
+        if p["pos"] == "G":
+            goalie_full[" ".join(parts)].append(nhl)
+            goalie_short[(parts[0][0], parts[-1])].append(nhl)
+        elif p["birth"]:
+            by_birth[(day(p["birth"]), parts[-1])].append(nhl)
     out = {}
-    for pid in sorted(set(full_name) | set(box_name)):
-        pid = int(pid)
-        team = box_team.get(pid)
-        cands = by_full.get(norm(full_name.get(pid)), [])
-        if len(cands) > 1:
-            cands = by_team(cands, team)
-        if len(cands) != 1:
-            parts = norm(box_name.get(pid)).split()
-            alt = [c for c in by_last.get(parts[-1], []) if c["initial"] == parts[0][0]] \
-                if len(parts) >= 2 else []
-            if len(alt) > 1:
-                alt = by_team(alt, team)
-            if len(alt) == 1:
-                cands = alt
-        out[pid] = cands[0]["pid"] if len(cands) == 1 else None
+    for pid, r in reg.items():
+        parts = norm(r["name"]).split()
+        if pid in BY_HAND:
+            hit = [BY_HAND[pid]]
+        elif r["pos"] == "G":
+            hit = goalie_full.get(" ".join(parts), [])
+            if not hit:
+                hit = goalie_short.get((parts[0][0], parts[-1]), [])
+                if len(hit) == 1:
+                    print(f"  by initial and surname: {r['name']} -> {league[hit[0]]['name']} {hit[0]}")
+        else:
+            hit = [n for d in (-1, 0, 1) for n in by_birth.get((day(r["birth"]) + d, parts[-1]), [])] \
+                if r["birth"] else []
+        if len(hit) == 1:
+            out[pid] = hit[0]
+        else:
+            print(f"  no league id: {r['name']} ({r['pos']}, born {r['birth']}), candidates {hit}")
+    shared = [n for n, k in Counter(out.values()).items() if k > 1]
+    if shared:
+        raise SystemExit(f"two registry people matched one league id: {shared}")
+    return out
+
+
+def build_map(box: pd.DataFrame | None = None) -> dict[int, int | None]:
+    """NHL id -> page id, from the pages that exist. With `box`, league ids
+    that have no page are listed as None."""
+    rows = json.loads((WEB / "players.json").read_text())["players"]
+    if any("nhl_pid" not in r for r in rows):
+        raise SystemExit("players.json has no nhl_pid; run pipeline/build_players.py first")
+    linked = [(r["nhl_pid"], r["pid"]) for r in rows if r["nhl_pid"]]
+    out = dict(linked)
+    if len(out) != len(linked) or len(set(out.values())) != len(linked):
+        raise SystemExit("players.json: a league id or a page id is used twice")
+    if box is not None:
+        for nhl in box["nhl_pid"].dropna().unique():
+            out.setdefault(int(nhl), None)
     return out
 
 
@@ -89,7 +170,7 @@ def write_map(mapping: dict[int, int | None]) -> None:
 
 
 def load_map() -> dict[int, int]:
-    """League id -> BDL id, mapped players only."""
+    """League id -> page id, mapped players only."""
     if not MAP.exists():
         return {}
     m = pd.read_parquet(MAP)

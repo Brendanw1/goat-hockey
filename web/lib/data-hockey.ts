@@ -116,7 +116,7 @@ export type ShotsDoc = {
 export const getShots = cache(async () => (await readDoc("shots.json")) as ShotsDoc);
 
 export type PlayerRow = {
-  pid: number | null; name: string; team: string | null;
+  pid: number; nhl_pid: number | null; name: string; team: string | null;
   pos: string | null; shoots: string | null; h: number | null; w: number | null;
   birth: string | null; birthplace: string | null; age: number | null;
   usage: { games: number; toi_min: number; toi_pg: number | null; shifts: number;

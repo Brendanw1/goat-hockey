@@ -76,37 +76,17 @@ def main() -> int:
     print(f"[tooltips] {n_filled:,} shots xG-filled across {n_files} game docs")
 
     # ---- 2. player impact + leaderboards (current season) ----
-    # id-space hazard #7: players.json pid = BDL id; mart = NHL id. Join by
-    # normalized name (+ modal team to split same-name players).
-    def norm(s):
-        import unicodedata
-        s = unicodedata.normalize("NFD", str(s or ""))
-        s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-        return " ".join(s.lower().replace(".", "").replace("-", " ").split())
-
+    # id-space hazard #7: players.json pid = page id, mart = league id. Page rows
+    # carry both, so this joins on the league id.
     s = ev[(ev["season"] == SEASON) & ev["event_player_1_id"].notna()].copy()
     s["pid"] = s["event_player_1_id"].astype(int)
-    team_mod = s.groupby("pid")["event_team_abbr"].agg(
-        lambda t: t.mode().iat[0] if len(t.mode()) else None)
     agg = s.groupby("pid").agg(xg=("xg", "sum"), goals=("target", "sum"),
                                attempts=("xg", "size"))
 
     players_doc = json.loads((WEB / "players.json").read_text())
     rows = players_doc["players"] if isinstance(players_doc["players"], list) \
         else list(players_doc["players"].values())
-    by_key = {}
-    for r in rows:
-        by_key.setdefault((norm(r["name"]), r.get("team")), r)
-        by_key.setdefault((norm(r["name"]), None), r)
-
-    def lookup(pid):
-        r = by_key.get((norm(names.get(pid, "")), team_mod.get(pid)))
-        return r or by_key.get((norm(names.get(pid, "")), None))
-
-    names = {}
-    sub = s[["pid", "event_player_1_name"]].dropna()
-    for pid, nm in zip(sub["pid"], sub["event_player_1_name"]):
-        names[pid] = nm
+    lookup = {r["nhl_pid"]: r for r in rows if r["nhl_pid"]}.get
     n_imp = 0
     board = []
     for pid, r in agg.iterrows():
