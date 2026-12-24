@@ -1,4 +1,4 @@
-141 numbers read from output files
+152 numbers read from output files
 ok   0.13 and 0.07 (voided coach runs): docs/research/2026-12-season-fix/REGISTRATION-26.md
 ok   0.996 (simulation): staged/2026-12-season-fix/out/run_rapm.log
 ok   about 3% by chance: docs/research/2026-12-season-fix/REGISTRATION-26.md
@@ -7,6 +7,11 @@ ok   14 wrong links: docs/research/2026-12-season-fix/REGISTRATION.md
 ok   first 1,000 rows: docs/research/2026-12-season-fix/REGISTRATION-26.md
 ok   six pair-minute faults: docs/research/2026-12-stint-rapm/README.md
 ok   files 2014 to 2018: docs/research/2026-12-season-fix/REGISTRATION.md
+ok   96.67% and 725 games: docs/research/2026-12-season-fix/REGISTRATION.md
+ok   3,156 to 1,025 and 2.9 times: docs/research/2026-12-stint-rapm/README.md
+ok   two repairs failed: docs/research/2026-12-stint-rapm/README.md
+ok   33, 39, 21 and 7 of 100 entries: docs/research/2026-12-season-fix/ENTRY-CASES.md
+ok   15-second window: docs/research/2026-12-rush/RESULTS.md
 ok   24 goals: docs/research/2026-12-goal-tracking/RESULTS.md
 ok   extra game in shift file: docs/research/2026-12-player-pages/README.md
 ok   47.8% by hand: a3z

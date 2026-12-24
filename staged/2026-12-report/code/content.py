@@ -166,12 +166,33 @@ FG('fig4-goals.png','Figure 4. Rush goals from the clips. A: league share by tim
 P(f"""The event log misses most of these goals. Our earlier rush rule finds {p(ex['r27']['recall'],'.0f')} of them, and the flag inside the live shot model finds {p(ex['v2']['recall'])}. Edgehalla reports the same kind of gap.[^edgehalla]""")
 P(f"""As a team trait, rush share failed. Odd and even games agreed at only {n(G6['r'])} (95% range {n(G6['ci'][0])} to {n(G6['ci'][1])}). Teams ran from {p(G6['range'][0],'.0f')} to {p(G6['range'][1],'.0f')}, but the spread of {n(100*G6['sd'],'.1f')} points is close to the {n(100*G6['sd_from_chance'],'.1f')} expected by chance from about {i(G6['goals_per_team'])} goals a team.
 Edgehalla also found that teams\u2019 shares differ only a little more than luck would make them.[^edgehalla]""")
-h1('6. Discussion')
+h1('6. Difficulties and how we handled them')
+P("""Several problems were not in the plan. This section covers the ones that changed the results or the direction. Appendix B is the full list.""")
+h2('6.1 Season files that held the wrong season')
+P(f"""Five play-by-play files each held the season after the one in their name. No error appeared, because every file was complete and readable. The clue was the game number, which begins with its season. We replaced all 16 seasons and now check every file by game number instead of by name.""")
+P(f"""Our first check on the new files failed. It matched rows by event number, and found only 96.67% of them because the source had renumbered events in 725 games. Matching on game, period, clock, shooter and event found {p(d2['found'],'.3f')}. We kept the first check on record as a failure, because the second was designed after seeing it.""")
+P(f"""The rerun also shrank a result. The ratings had first been tested without 2013-14, on the seasons we had, and their average gain for traded players was {n(mean(mv0))}. With all seasons, the source\u2019s updated shot values and the periods first planned, it was {n(mean(mv))}. We cannot say which of those changes mattered most, and we report the later, smaller number.""")
+h2('6.2 Shared minutes that looked plausible')
+P("""Some defense pairs and linemates showed far too much ice time together. We first blamed one fault: shifts from different periods were being counted as overlapping. There were six. Suzuki and Caufield fell from 3,156 shared minutes to 1,025, and the pairs we checked had been about 2.9 times too high on average. Our first two repairs also failed. What settled it was a second count, written separately and working second by second, which had to agree on every pair.""")
+h2('6.3 Zone entries that nobody records')
+P("""We did not have the hand-tracked data that would answer the question directly. We therefore took ten hand-tagged games, removed events until they resembled the league\u2019s log, and asked which entries could still be found. Of every 100, 33 were found within ten seconds. Another 39 left no trace, 21 were hidden because the puck\u2019s earlier exit was never logged, and 7 were found at the wrong time. A better model could not repair this, because the information was missing.""")
+P(f"""Some cases needed a hockey ruling, not a formula. If the other team\u2019s goalie plays a dump-in, the author ruled that it is a failed entry. That raised the carried share of successful entries from {p(er['as_tagged']['carried_share'])} to {p(er['ruling1']['carried_share'])}. A puck carried over the line and dumped in the same second was ruled a carry, but it happened only {i(er['carried_and_dumped_same_second'])} times.""")
+h2('6.4 Rushes, and changing the data instead of the model')
+P(f"""We fitted the rush rule\u2019s time window to come as close as possible to the hand count. Even the longest window allowed, 15 seconds, found under half as many rush goals. We stopped adjusting the rule and looked for data that shows the puck. The league\u2019s goal clips do, at the cost of covering goals only. Since those clips have no hand tags, we trained and graded the reader on the ten tagged games, then compared its totals with two published counts.""")
+P(f"""A reader that searches a short clip can find an entry by accident. We ran the same search ten seconds too early as a control. It found {p(G2['placebo'])}, against {p(G2['found'])} at the right time.""")
+h2('6.5 Separating a player from his team and coach')
+P(f"""Players, teammates, system and coach change together, so no single season can separate them. Players who changed teams gave the best available test. Coaches were harder. The first list of coaches was cut off at 1,000 rows, and the second put two coaches in the wrong seasons. We threw out both runs without changing the test. The result then passed, but it moved from p = 0.13 to {n(F4['p'],'.3f')} as the list was corrected, so it depends on a few coaches. We call it suggestive for that reason.""")
+h2('6.6 What we would do again')
+L("""Write the pass mark before the test, and keep the failures. Eleven failed tests shaped this report as much as the passes did.""",
+"""Check important numbers a second way, with separate code or an outside source. Files that load and numbers that look reasonable can still be wrong.""",
+f"""Ask whether a number repeats before explaining it. Team rush share ran from {p(G6['range'][0],'.0f')} to {p(G6['range'][1],'.0f')}, which looks like style, but most of that spread is chance.""",
+"""When a method fails, ask first whether the data contains the answer.""")
+h1('7. Discussion')
 P("""The first question gets a qualified yes. A player\u2019s effect can be separated from his teammates and opponents well enough to repeat, and more so than before for defensemen. There is also a team effect on top of the players, and knowing the new team\u2019s helped the forecast in three of the four groups of traded players. For a player who struggled on one team, the useful question is therefore \u201chow does he rate once his surroundings are accounted for, and what is he moving into?\u201d""")
 P("""The second question gets a narrower yes. Teams differ reliably in how often they shoot and who does the shooting. They do not differ reliably, in half a season of public data, in slot share, rebounds, rush share or tips. A full \u201cfingerprint\u201d of how a team enters, shoots and scores is not available from these sources. The part that is available moves somewhat with the coach.""")
 P("""The third question splits by source. The event log cannot count entries or rushes. The goal clips can describe how goals were scored, but only goals. A high rush share could mean many rushes, good finishing on them, or few goals of other kinds, and the clips cannot say which.""")
-h1('7. Limitations')
-L("""The tests were written down in the project\u2019s own files on the same day they were run, not on a public registry. The player rating tests were run first on seasons with the labeling fault and repeated after it was fixed, so the second pass is not a fresh test.""",
+h1('8. Limitations')
+L("""The tests were written down in the project\u2019s own files on the same day they were run, not on a public registry. The player rating tests were run first without the missing 2013-14 season and repeated after the files were fixed, so the second pass is not a fresh test.""",
 f"""With {i(NP+NF)} tests, some passes near the line may be luck. The coach travel result (p = {n(F4['p'],'.3f')}) and the traded-player gain are the most exposed.""",
 """The six style traits were chosen on the same seasons used to describe teams with them.""",
 """The team term mixes system, coaching and teammate quality. Nothing here isolates a coach\u2019s effect.""",
@@ -180,7 +201,7 @@ f"""The reader was graded on broadcast-derived tracking, while the league clips 
 f"""{p(ex['short_clip']['and_no_entry'])} of goals have less than 6 seconds of puck track and no entry in it, so some rushes are missed. Without short clips the share is {p(ex['short_clip']['rush_share_if_long'])}.""",
 """The league-share and team-count checks compare our reader with others using the same clips. They test the reader, not the clips.""",
 """The live shot model was trained before the season labels were fixed. A refit on corrected seasons did worse, so the live model was kept.""")
-h1('8. Next steps')
+h1('9. Next steps')
 L("""Grade the reader on real league clips. A list of 24 goals with replay links is ready for the author to judge.""",
 """Test the shot model again on corrected seasons under a new written plan.""",
 """Separate coach from roster by following coaches and players who moved at different times.""",

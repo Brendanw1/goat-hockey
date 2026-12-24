@@ -296,7 +296,84 @@
   ],
   [
    "h1",
-   "6. Discussion"
+   "6. Difficulties and how we handled them"
+  ],
+  [
+   "p",
+   "Several problems were not in the plan. This section covers the ones that changed the results or the direction. Appendix B is the full list."
+  ],
+  [
+   "h2",
+   "6.1 Season files that held the wrong season"
+  ],
+  [
+   "p",
+   "Five play-by-play files each held the season after the one in their name. No error appeared, because every file was complete and readable. The clue was the game number, which begins with its season. We replaced all 16 seasons and now check every file by game number instead of by name."
+  ],
+  [
+   "p",
+   "Our first check on the new files failed. It matched rows by event number, and found only 96.67% of them because the source had renumbered events in 725 games. Matching on game, period, clock, shooter and event found ⁢99.997%⁣. We kept the first check on record as a failure, because the second was designed after seeing it."
+  ],
+  [
+   "p",
+   "The rerun also shrank a result. The ratings had first been tested without 2013-14, on the seasons we had, and their average gain for traded players was ⁢0.07⁣. With all seasons, the source’s updated shot values and the periods first planned, it was ⁢0.03⁣. We cannot say which of those changes mattered most, and we report the later, smaller number."
+  ],
+  [
+   "h2",
+   "6.2 Shared minutes that looked plausible"
+  ],
+  [
+   "p",
+   "Some defense pairs and linemates showed far too much ice time together. We first blamed one fault: shifts from different periods were being counted as overlapping. There were six. Suzuki and Caufield fell from 3,156 shared minutes to 1,025, and the pairs we checked had been about 2.9 times too high on average. Our first two repairs also failed. What settled it was a second count, written separately and working second by second, which had to agree on every pair."
+  ],
+  [
+   "h2",
+   "6.3 Zone entries that nobody records"
+  ],
+  [
+   "p",
+   "We did not have the hand-tracked data that would answer the question directly. We therefore took ten hand-tagged games, removed events until they resembled the league’s log, and asked which entries could still be found. Of every 100, 33 were found within ten seconds. Another 39 left no trace, 21 were hidden because the puck’s earlier exit was never logged, and 7 were found at the wrong time. A better model could not repair this, because the information was missing."
+  ],
+  [
+   "p",
+   "Some cases needed a hockey ruling, not a formula. If the other team’s goalie plays a dump-in, the author ruled that it is a failed entry. That raised the carried share of successful entries from ⁢48.7%⁣ to ⁢52.5%⁣. A puck carried over the line and dumped in the same second was ruled a carry, but it happened only ⁢6⁣ times."
+  ],
+  [
+   "h2",
+   "6.4 Rushes, and changing the data instead of the model"
+  ],
+  [
+   "p",
+   "We fitted the rush rule’s time window to come as close as possible to the hand count. Even the longest window allowed, 15 seconds, found under half as many rush goals. We stopped adjusting the rule and looked for data that shows the puck. The league’s goal clips do, at the cost of covering goals only. Since those clips have no hand tags, we trained and graded the reader on the ten tagged games, then compared its totals with two published counts."
+  ],
+  [
+   "p",
+   "A reader that searches a short clip can find an entry by accident. We ran the same search ten seconds too early as a control. It found ⁢10.4%⁣, against ⁢91.0%⁣ at the right time."
+  ],
+  [
+   "h2",
+   "6.5 Separating a player from his team and coach"
+  ],
+  [
+   "p",
+   "Players, teammates, system and coach change together, so no single season can separate them. Players who changed teams gave the best available test. Coaches were harder. The first list of coaches was cut off at 1,000 rows, and the second put two coaches in the wrong seasons. We threw out both runs without changing the test. The result then passed, but it moved from p = 0.13 to ⁢0.039⁣ as the list was corrected, so it depends on a few coaches. We call it suggestive for that reason."
+  ],
+  [
+   "h2",
+   "6.6 What we would do again"
+  ],
+  [
+   "ul",
+   [
+    "Write the pass mark before the test, and keep the failures. Eleven failed tests shaped this report as much as the passes did.",
+    "Check important numbers a second way, with separate code or an outside source. Files that load and numbers that look reasonable can still be wrong.",
+    "Ask whether a number repeats before explaining it. Team rush share ran from ⁢26%⁣ to ⁢47%⁣, which looks like style, but most of that spread is chance.",
+    "When a method fails, ask first whether the data contains the answer."
+   ]
+  ],
+  [
+   "h1",
+   "7. Discussion"
   ],
   [
    "p",
@@ -312,12 +389,12 @@
   ],
   [
    "h1",
-   "7. Limitations"
+   "8. Limitations"
   ],
   [
    "ul",
    [
-    "The tests were written down in the project’s own files on the same day they were run, not on a public registry. The player rating tests were run first on seasons with the labeling fault and repeated after it was fixed, so the second pass is not a fresh test.",
+    "The tests were written down in the project’s own files on the same day they were run, not on a public registry. The player rating tests were run first without the missing 2013-14 season and repeated after the files were fixed, so the second pass is not a fresh test.",
     "With ⁢35⁣ tests, some passes near the line may be luck. The coach travel result (p = ⁢0.039⁣) and the traded-player gain are the most exposed.",
     "The six style traits were chosen on the same seasons used to describe teams with them.",
     "The team term mixes system, coaching and teammate quality. Nothing here isolates a coach’s effect.",
@@ -330,7 +407,7 @@
   ],
   [
    "h1",
-   "8. Next steps"
+   "9. Next steps"
   ],
   [
    "ul",

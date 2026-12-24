@@ -127,7 +127,46 @@ The event log misses most of these goals. Our earlier rush rule finds 37% of the
 
 As a team trait, rush share failed. Odd and even games agreed at only 0.17 (95% range -0.01 to 0.33). Teams ran from 26% to 47%, but the spread of 4.5 points is close to the 3.8 expected by chance from about 161 goals a team. Edgehalla also found that teams’ shares differ only a little more than luck would make them.[^edgehalla]
 
-## 6. Discussion
+## 6. Difficulties and how we handled them
+
+Several problems were not in the plan. This section covers the ones that changed the results or the direction. Appendix B is the full list.
+
+### 6.1 Season files that held the wrong season
+
+Five play-by-play files each held the season after the one in their name. No error appeared, because every file was complete and readable. The clue was the game number, which begins with its season. We replaced all 16 seasons and now check every file by game number instead of by name.
+
+Our first check on the new files failed. It matched rows by event number, and found only 96.67% of them because the source had renumbered events in 725 games. Matching on game, period, clock, shooter and event found 99.997%. We kept the first check on record as a failure, because the second was designed after seeing it.
+
+The rerun also shrank a result. The ratings had first been tested without 2013-14, on the seasons we had, and their average gain for traded players was 0.07. With all seasons, the source’s updated shot values and the periods first planned, it was 0.03. We cannot say which of those changes mattered most, and we report the later, smaller number.
+
+### 6.2 Shared minutes that looked plausible
+
+Some defense pairs and linemates showed far too much ice time together. We first blamed one fault: shifts from different periods were being counted as overlapping. There were six. Suzuki and Caufield fell from 3,156 shared minutes to 1,025, and the pairs we checked had been about 2.9 times too high on average. Our first two repairs also failed. What settled it was a second count, written separately and working second by second, which had to agree on every pair.
+
+### 6.3 Zone entries that nobody records
+
+We did not have the hand-tracked data that would answer the question directly. We therefore took ten hand-tagged games, removed events until they resembled the league’s log, and asked which entries could still be found. Of every 100, 33 were found within ten seconds. Another 39 left no trace, 21 were hidden because the puck’s earlier exit was never logged, and 7 were found at the wrong time. A better model could not repair this, because the information was missing.
+
+Some cases needed a hockey ruling, not a formula. If the other team’s goalie plays a dump-in, the author ruled that it is a failed entry. That raised the carried share of successful entries from 48.7% to 52.5%. A puck carried over the line and dumped in the same second was ruled a carry, but it happened only 6 times.
+
+### 6.4 Rushes, and changing the data instead of the model
+
+We fitted the rush rule’s time window to come as close as possible to the hand count. Even the longest window allowed, 15 seconds, found under half as many rush goals. We stopped adjusting the rule and looked for data that shows the puck. The league’s goal clips do, at the cost of covering goals only. Since those clips have no hand tags, we trained and graded the reader on the ten tagged games, then compared its totals with two published counts.
+
+A reader that searches a short clip can find an entry by accident. We ran the same search ten seconds too early as a control. It found 10.4%, against 91.0% at the right time.
+
+### 6.5 Separating a player from his team and coach
+
+Players, teammates, system and coach change together, so no single season can separate them. Players who changed teams gave the best available test. Coaches were harder. The first list of coaches was cut off at 1,000 rows, and the second put two coaches in the wrong seasons. We threw out both runs without changing the test. The result then passed, but it moved from p = 0.13 to 0.039 as the list was corrected, so it depends on a few coaches. We call it suggestive for that reason.
+
+### 6.6 What we would do again
+
+- Write the pass mark before the test, and keep the failures. Eleven failed tests shaped this report as much as the passes did.
+- Check important numbers a second way, with separate code or an outside source. Files that load and numbers that look reasonable can still be wrong.
+- Ask whether a number repeats before explaining it. Team rush share ran from 26% to 47%, which looks like style, but most of that spread is chance.
+- When a method fails, ask first whether the data contains the answer.
+
+## 7. Discussion
 
 The first question gets a qualified yes. A player’s effect can be separated from his teammates and opponents well enough to repeat, and more so than before for defensemen. There is also a team effect on top of the players, and knowing the new team’s helped the forecast in three of the four groups of traded players. For a player who struggled on one team, the useful question is therefore “how does he rate once his surroundings are accounted for, and what is he moving into?”
 
@@ -135,9 +174,9 @@ The second question gets a narrower yes. Teams differ reliably in how often they
 
 The third question splits by source. The event log cannot count entries or rushes. The goal clips can describe how goals were scored, but only goals. A high rush share could mean many rushes, good finishing on them, or few goals of other kinds, and the clips cannot say which.
 
-## 7. Limitations
+## 8. Limitations
 
-- The tests were written down in the project’s own files on the same day they were run, not on a public registry. The player rating tests were run first on seasons with the labeling fault and repeated after it was fixed, so the second pass is not a fresh test.
+- The tests were written down in the project’s own files on the same day they were run, not on a public registry. The player rating tests were run first without the missing 2013-14 season and repeated after the files were fixed, so the second pass is not a fresh test.
 - With 35 tests, some passes near the line may be luck. The coach travel result (p = 0.039) and the traded-player gain are the most exposed.
 - The six style traits were chosen on the same seasons used to describe teams with them.
 - The team term mixes system, coaching and teammate quality. Nothing here isolates a coach’s effect.
@@ -147,7 +186,7 @@ The third question splits by source. The event log cannot count entries or rushe
 - The league-share and team-count checks compare our reader with others using the same clips. They test the reader, not the clips.
 - The live shot model was trained before the season labels were fixed. A refit on corrected seasons did worse, so the live model was kept.
 
-## 8. Next steps
+## 9. Next steps
 
 - Grade the reader on real league clips. A list of 24 goals with replay links is ready for the author to judge.
 - Test the shot model again on corrected seasons under a new written plan.
