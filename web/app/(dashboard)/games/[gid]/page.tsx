@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clubColor, getGames, getSeasonGames, getTeams } from "@/lib/data-hockey";
+import { clubColor, clubInk, getGames, getSeasonGames, getTeams } from "@/lib/data-hockey";
 
 export const revalidate = 300;
 
@@ -40,7 +40,7 @@ export default async function GamePage({ params }: { params: Promise<{ gid: stri
         <p>
           This page is the final score. Shot charts with per-shot expected goals are on
           the {" "}<Link href="/shots" className="text-ice hover:underline">Shots</Link> page for the
-          completed 2025-26 season. Play-by-play for the season in progress is not in the pipeline yet.
+          completed 2025-26 season.
         </p>
       </section>
     </div>
@@ -53,7 +53,7 @@ function TeamSide({ abbr, name, score, won, right }: {
   return (
     <div className={`flex flex-col ${right ? "items-end text-right" : "items-start"}`}>
       <div className="w-10 h-10 rounded tile-edge border border-border-default flex items-center justify-center font-display text-lg mb-1"
-        style={{ background: `${clubColor(abbr)}22`, color: clubColor(abbr) }}>
+        style={{ background: `${clubColor(abbr)}22`, color: clubInk(abbr) }}>
         {abbr}
       </div>
       <div className="text-xs text-text-secondary">{name}</div>

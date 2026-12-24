@@ -14,15 +14,10 @@
 import { useMemo, useState } from "react";
 import { Rink } from "@/components/Rink";
 import type { ShotRow } from "@/lib/clubs";
-import { clubColor } from "@/lib/clubs";
 
 type Hex = { cx: number; cy: number; n: number; medD: number; goals: number; members: ShotRow[] };
 
 type Hover = { kind: "shot" | "hex"; row: ShotRow | Hex; clientX: number; clientY: number };
-
-const TYPE_LABEL: Record<ShotRow["ty"], string> = {
-  goal: "GOAL", sog: "Shot on goal", miss: "Missed", block: "Blocked",
-};
 
 function hexbin(shots: ShotRow[], size = 5): Hex[] {
   const cells = new Map<string, ShotRow[]>();

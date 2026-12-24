@@ -1,9 +1,9 @@
 import Link from "next/link";
 import {
   getBoxSeason, getBoxSeasons, getEra, getGames, getLinePairs, getMeta, getReads, getSeasonGames,
-  getTeams, getXg, type SeasonGame,
+  dayLabel, getTeams, getXg, seasonLabel, type SeasonGame,
 } from "@/lib/data-hockey";
-import { clubColor } from "@/lib/data-hockey";
+import { clubColor, clubInk } from "@/lib/data-hockey";
 
 export const metadata = { title: "GOAT Hockey — an NHL analytics research log" };
 export const revalidate = 300;
@@ -137,12 +137,12 @@ export default async function HubPage() {
         </header>
         <p className="text-[11px] text-text-secondary max-w-3xl">
           The points board and the results above follow the season in progress. The three model
-          boards cover the completed 2025-26 season.
+          boards cover the completed 2025-26 season; <Link href="/rankings" className="text-ice hover:underline">Rankings</Link> has both seasons by position and age.
         </p>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {([
             { title: "Points", sub: `${boxNow.season} · season in progress`, rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
-            { title: "ixG / 60", sub: "2025-26 · GOAT xG v2 · min 300 min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
+            { title: "ixG / 60", sub: "2025-26 · GOAT xG v2 · min 300 EV min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
             { title: "Finishing (G − ixG)", sub: "2025-26 · goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
             { title: "Best duos", sub: "2025-26 · together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },
           ] as const).map(({ title, sub, rows, href }) => (
@@ -159,7 +159,7 @@ export default async function HubPage() {
                     <span className="flex-1 min-w-0 truncate">{r.name}</span>
                     {r.team && (
                       <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold shrink-0"
-                        style={{ background: `${clubColor(r.team)}30`, color: clubColor(r.team) }}>
+                        style={{ background: `${clubColor(r.team)}30`, color: clubInk(r.team) }}>
                         {r.team}
                       </span>
                     )}
@@ -228,7 +228,8 @@ export default async function HubPage() {
         {/* standings top 8 */}
         <section>
           <h2 className="font-display text-xl mb-3">
-            {teams.season} points race <Link href="/teams" className="text-xs text-ice hover:underline font-sans">all 32 →</Link>
+            {seasonLabel(teams.season)} points race <Link href="/teams" className="text-xs text-ice hover:underline font-sans">all 32 →</Link>
+            <span className="block text-[10px] text-text-dim font-sans">through {dayLabel(teams.through)}</span>
           </h2>
           <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle">
             {leaders.map((t, i) => (

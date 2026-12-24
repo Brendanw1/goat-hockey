@@ -1,15 +1,32 @@
 import Link from "next/link";
-import { getTeams } from "@/lib/data-hockey";
-import { clubColor } from "@/lib/data-hockey";
+import { clubColor, dayLabel, getTeams, seasonLabel, type TeamRow } from "@/lib/data-hockey";
 
 export const metadata = { title: "Teams" };
 export const revalidate = 300;
 
 export default async function TeamsPage() {
-  const { season, rows } = await getTeams();
+  const { season, through, rows } = await getTeams();
   const byConf = (conf: string) => rows.filter((r) => r.conf === conf);
 
-  const Table = ({ title, list }: { title: string; list: typeof rows }) => (
+  return (
+    <div className="py-6 space-y-8">
+      <header>
+        <h1 className="font-display text-3xl tracking-wide">TEAMS</h1>
+        <p className="text-sm text-text-secondary mt-1">
+          {seasonLabel(season)} standings through {dayLabel(through)}, rebuilt from the league&apos;s game results and checked
+          against its own table. Rest is the average number of days between games over the last 10.
+        </p>
+      </header>
+      <div className="grid xl:grid-cols-2 gap-8">
+        <Table title="Eastern" list={byConf("Eastern")} />
+        <Table title="Western" list={byConf("Western")} />
+      </div>
+    </div>
+  );
+}
+
+function Table({ title, list }: { title: string; list: TeamRow[] }) {
+  return (
     <section>
       <h2 className="font-display text-xl mb-2">{title}</h2>
       <div className="tile-edge rounded border border-border-subtle bg-surface-2 overflow-hidden">
@@ -59,20 +76,5 @@ export default async function TeamsPage() {
         </table>
       </div>
     </section>
-  );
-
-  return (
-    <div className="py-6 space-y-8">
-      <header>
-        <h1 className="font-display text-3xl tracking-wide">TEAMS</h1>
-        <p className="text-sm text-text-secondary mt-1">
-          {season} standings — reconstructed from game results, §1-exact vs the API. Rest = avg days between games, last 10 (§3a: B2B teams win 43%).
-        </p>
-      </header>
-      <div className="grid xl:grid-cols-2 gap-8">
-        <Table title="Eastern" list={byConf("Eastern")} />
-        <Table title="Western" list={byConf("Western")} />
-      </div>
-    </div>
   );
 }

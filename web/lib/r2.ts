@@ -215,7 +215,7 @@ async function localFile(path: string): Promise<string> {
   // goat-hockey's web bakes live in data/export/web/ (pipeline/web_export.py), one
   // level under the pipeline artifacts so the derived files can be gitignored
   // as a unit.
-  return join(process.cwd(), "..", "hockey_mart", "data", "export", "web", path);
+  return join(/*turbopackIgnore: true*/ process.cwd(), "..", "hockey_mart", "data", "export", "web", path);
 }
 
 async function download(path: string, shared: boolean): Promise<Loaded> {
@@ -358,7 +358,7 @@ export async function streamFromR2(path: string): Promise<R2Stream | null> {
     const { Readable } = await import("node:stream");
     for (const candidate of candidates) {
       let filePath = localPath.join(
-        process.cwd(), "..", "hockey_mart", "data", "export", "web", candidate);
+        /*turbopackIgnore: true*/ process.cwd(), "..", "hockey_mart", "data", "export", "web", candidate);
       if (!fs.existsSync(filePath) && candidate.endsWith(".gz")) {
         // local bakes write plain .json; only R2 carries the .gz mirrors —
         // serve the plain file so USE_LOCAL_DATA works without a local mirror

@@ -1,21 +1,15 @@
 /**
- * Server-side fetchers for the hockey surfaces — local bake files under
- * hockey_mart/data/export/web/. Same seam as the hoops sibling's R2
- * fetchers: swap `readDoc` for fetchGzippedJson when the docs move to R2
- * (env HOCKEY_DATA overrides the root; prod deploys set it).
+ * Server-side fetchers for the hockey surfaces. The docs are baked to
+ * hockey_mart/data/export/web/ and mirrored to R2; r2.ts reads R2 in
+ * production and the local export dir when USE_LOCAL_DATA=true.
  * Every number is a raw mart value or a plain rate; provenance lives in
  * meta.json.validation, stamped by pipeline/hockey_export.py.
  */
 import { cache } from "react";
-import fs from "fs/promises";
-import path from "path";
 
 import type { ShotRow } from "./clubs";
 export type { ShotRow } from "./clubs";
-export { clubColor } from "./clubs";
-
-const ROOT = process.env.HOCKEY_DATA
-  ?? path.join(process.cwd(), "..", "hockey_mart", "data", "export", "web");
+export { clubColor, clubInk } from "./clubs";
 
 // §17 deployment: docs are mirrored to R2 (hockey/ prefix, .json.gz keys);
 // USE_LOCAL_DATA=true reads the same local dir for dev (r2.ts handles both).
@@ -28,8 +22,14 @@ const readDoc = (async (name: string): Promise<unknown> => {
   return doc;
 });
 
+/** 2026 -> "2026-27" */
+export const seasonLabel = (start: number) => `${start}-${String(start + 1).slice(2)}`;
+/** "2026-12-22" -> "December 22"; a doc baked before dates were stamped has none. */
+export const dayLabel = (iso: string | undefined) =>
+  iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "an unknown date";
+
 export type Meta = {
-  asof: string; season: number; seasons: number[];
+  asof: string; season: number; through?: string; seasons: number[];
   validation: Record<string, string>;
   note: string;
 };
@@ -48,7 +48,7 @@ export type TeamRow = {
   gf: number; ga: number; gd: number;
   b2b_count: number; avg_rest: number; rest_last10: number;
 };
-export const getTeams = cache(async () => (await readDoc("teams.json")) as { season: number; rows: TeamRow[] });
+export const getTeams = cache(async () => (await readDoc("teams.json")) as { season: number; through?: string; rows: TeamRow[] });
 
 export type GameRow = {
   id: number; date: string; away: string; home: string;
@@ -88,12 +88,13 @@ export type TeamStatsRow = {
   streak: { type: string; n: number } | null;
   periods: Record<string, number>;
 };
-export const getTeamStats = cache(async () => (await readDoc("stats.json")) as { season: number; teams: TeamStatsRow[] });
+export const getTeamStats = cache(async () => (await readDoc("stats.json")) as { season: number; through?: string; teams: TeamStatsRow[] });
 
 export type LeaderEntry = { name: string; value: number; pos?: string; pid?: number; team?: string };
 export const getLeaders = cache(async () => (await readDoc("leaders.json")) as {
   player: Record<string, LeaderEntry[]>;
   team: Record<string, LeaderEntry[]>;
+  through?: string; gaa_floor?: number;
 });
 
 export type OddsDoc = {
@@ -186,12 +187,12 @@ export const getRapm = cache(async () => (await readDoc("rapm.json")) as RapmDoc
 
 export type XgBoardRow = {
   pid: number; name: string; team: string | null; pos: string | null;
-  toi_min: number; ixg: number; ixg60: number | null;
+  toi_min: number; ev_min: number; ixg: number; ixg60: number | null;
   gf_minus_ixg: number; attempts: number;
 };
 export type XgStatRow = {
   pid: number; name: string; team: string | null; pos: string | null;
-  toi_min: number; games: number; attempts: number; goals: number;
+  toi_min: number; ev_min: number; games: number; attempts: number; goals: number;
   ixg: number; ixg60: number | null; gf_minus_ixg: number;
   xg_per_att: number; avg_dist_ft: number;
   reb_share: number | null; reb60: number | null;
@@ -205,6 +206,23 @@ export type XgDoc = {
 };
 export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);
 
+/** §31 player rankings. `was` is the rank the old arithmetic gave within the same
+ *  position group; `off`/`def` are §24 RAPM, pooled over a career. */
+export type RankSkater = {
+  pid: number | null; name: string; team: string; pos: "C" | "L" | "R" | "D"; age: number | null;
+  gp: number; min: number; g: number; xg: number; x60: number; gx: number;
+  rk: number; was: number; off: number | null; def: number | null;
+};
+export type RankGoalie = {
+  pid: number | null; name: string; team: string; age: number | null; gp: number;
+  sa: number; ga: number; xga: number; gsax: number; sv: number; rk: number;
+};
+export type RankSeason = {
+  label: string; through: string; games: number; min_floor: number; shot_floor: number;
+  skaters: RankSkater[]; goalies: RankGoalie[];
+};
+export type RankDoc = { generated: string; model: string; seasons: Record<string, RankSeason> };
+export const getRankings = cache(async () => (await readDoc("rankings.json")) as RankDoc);
 
 export type GarPlayer = {
   nhl_pid: number; pid: number | null; name: string; pos: string | null;

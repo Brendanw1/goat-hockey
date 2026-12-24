@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { getBoxSeason, getBoxSeasons, getLeaders, getXg } from "@/lib/data-hockey";
+import { dayLabel, getBoxSeason, getBoxSeasons, getLeaders, getXg, seasonLabel } from "@/lib/data-hockey";
 import BoxBoards from "@/components/BoxBoards";
-import { clubColor } from "@/lib/data-hockey";
+import { clubColor, clubInk } from "@/lib/data-hockey";
 import XgBoards from "@/components/XgBoards";
 
 export const metadata = { title: "Leaderboards" };
 export const revalidate = 900;
 
-/** Leaderboards, top to bottom: the published BDL category tops (frozen when
- *  the trial ended: 2025-26, and 2026-27 through Nov 14); GOAT xG v2 for the
+/** Leaderboards, top to bottom: category tops counted from the league's box
+ *  scores (last season and the one in progress); GOAT xG v2 for the
  *  completed 2025-26 season; box-score stats for any season on disk, the
  *  season in progress by default. */
 export default async function LeadersPage({
@@ -17,7 +17,7 @@ export default async function LeadersPage({
   searchParams: Promise<{ season?: string; scope?: string; type?: string; bs?: string }>;
 }) {
   const params = await searchParams;
-  const { player, team } = await getLeaders();
+  const { player, team, through, gaa_floor } = await getLeaders();
   const xg = await getXg();
   // box-score season: ?bs=<start year>, defaulting to the season in progress.
   // Only a season in the index is accepted, so it cannot name an arbitrary doc.
@@ -47,6 +47,7 @@ export default async function LeadersPage({
   const fmt = (v: number) => {
     const k = activeKey ?? "";
     if (k.includes("pctg") || k.includes("percentage")) return v.toFixed(3);
+    if (k.includes("time_on_ice")) return `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, "0")}`;
     if (k.includes("average") || k.includes("per_game")) return v.toFixed(2);
     return String(v);
   };
@@ -57,7 +58,8 @@ export default async function LeadersPage({
         <div>
           <h1 className="font-display text-3xl tracking-wide">LEADERS</h1>
           <p className="text-sm text-text-secondary mt-1">
-            Stat leaders from the BDL leaders endpoints — {keys.length} categories for {season}.
+            {seasonLabel(season)} regular season{season === 2026 ? `, through ${dayLabel(through)}` : ""}, counted from the league&apos;s
+            box scores. {keys.length} categories.
           </p>
         </div>
         <div className="flex gap-1 text-xs">
@@ -100,7 +102,7 @@ export default async function LeadersPage({
                     {e.team && (
                       <span className="inline-flex items-center gap-1">
                         <span className="w-3 h-3 rounded-sm inline-flex items-center justify-center text-[7px] font-bold"
-                          style={{ background: `${clubColor(e.team)}30`, color: clubColor(e.team) }}>
+                          style={{ background: `${clubColor(e.team)}30`, color: clubInk(e.team) }}>
                           {e.team}
                         </span>
                       </span>
@@ -131,13 +133,11 @@ export default async function LeadersPage({
       )}
 
       <p className="text-[10px] text-text-dim">
-        Season {season} leaderboard top-N per category. Team chip = current registry
-        affiliation. Full player tables with splits land when box scores finish
-        pulling (~Thursday) — until then this page is the API&apos;s published tops,
-        not mart-derived.
+        Top 50 in each category. The chip is the player&apos;s latest club that season. Goals-against average needs{" "}
+        {gaa_floor ?? 25} games over a full season, scaled to the games played so far. Time on ice is minutes per game.
       </p>
 
-      {/* GOAT xG v1 boards — our own validated model (§10 PASS); interactive */}
+      {/* GOAT xG boards: our own model (§12); rates per even-strength minute (§31) */}
       <section className="pt-4 space-y-3">
         <header className="flex flex-wrap items-end justify-between gap-2">
           <div>

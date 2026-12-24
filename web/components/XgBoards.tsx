@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { clubColor } from "@/lib/clubs";
+import { clubColor, clubInk } from "@/lib/clubs";
 
 export type StatRow = {
   pid: number; name: string; team: string | null; pos: string | null;
-  toi_min: number; games: number; attempts: number; goals: number;
+  toi_min: number; ev_min: number; games: number; attempts: number; goals: number;
   ixg: number; ixg60: number | null; gf_minus_ixg: number;
   xg_per_att: number; avg_dist_ft: number;
   reb_share: number | null; reb60: number | null;
@@ -23,16 +23,16 @@ type Col = {
  *  column. All data baked server-side; interactivity is client-only. */
 const COLS: Col[] = [
   { key: "ixg", label: "ixG", sub: "individual xG total", fmt: (v) => (v as number).toFixed(1), higher: true, floor: 0 },
-  { key: "ixg60", label: "ixG / 60", sub: "rate", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
+  { key: "ixg60", label: "ixG / 60", sub: "per 60 even-strength minutes", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
   { key: "gf_minus_ixg", label: "G − ixG", sub: "finishing vs expectation", fmt: (v) => (v as number) >= 0 ? `+${(v as number).toFixed(1)}` : (v as number).toFixed(1), higher: true, floor: 300 },
   { key: "goals", label: "Goals", sub: "counted, EV", fmt: (v) => String(v), higher: true, floor: 0 },
   { key: "attempts", label: "Attempts", sub: "EV on-net volume", fmt: (v) => String(v), higher: true, floor: 0 },
   { key: "xg_per_att", label: "xG / att", sub: "mean shot quality", fmt: (v) => (v as number).toFixed(3), higher: true, floor: 300 },
   { key: "avg_dist_ft", label: "Avg dist", sub: "shot distance, ft (closer = better)", fmt: (v) => (v as number).toFixed(1), higher: false, floor: 300 },
   { key: "reb_share", label: "Reb ixG%", sub: "share of ixG from rebounds", fmt: (v) => v == null ? "—" : `${v.toFixed(1)}%`, higher: true, floor: 300 },
-  { key: "reb60", label: "Reb / 60", sub: "rebound attempts / 60", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
+  { key: "reb60", label: "Reb / 60", sub: "rebound attempts per 60 even-strength minutes", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
   { key: "early_share", label: "Early %", sub: "attempts in first 20s of shift", fmt: (v) => `${(v as number).toFixed(1)}%`, higher: true, floor: 300 },
-  { key: "early60", label: "Early / 60", sub: "early-shift attempts / 60", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
+  { key: "early60", label: "Early / 60", sub: "early-shift attempts per 60 even-strength minutes", fmt: (v) => v == null ? "—" : v.toFixed(2), higher: true, floor: 300 },
 ];
 
 export default function XgBoards({ players }: { players: StatRow[] }) {
@@ -48,7 +48,7 @@ export default function XgBoards({ players }: { players: StatRow[] }) {
   const rows = useMemo(() => {
     const val = (p: StatRow) => (p[col.key] == null ? -Infinity : (p[col.key] as number));
     return players
-      .filter((p) => p.toi_min >= floor
+      .filter((p) => p.ev_min >= floor
         && (pos === "all" || (pos === "F" ? p.pos !== "D" : p.pos === "D"))
         && (team === "all" || p.team === team))
       .sort((a, b) => (col.higher ? val(b) - val(a) : val(a) - val(b)));
@@ -85,7 +85,7 @@ export default function XgBoards({ players }: { players: StatRow[] }) {
           <select value={floor} onChange={(e) => setFloor(Number(e.target.value))}
             className="px-2 py-0.5 rounded text-[10px] bg-surface-3 border border-border-subtle text-text-secondary">
             {[0, 150, 300, 600].map((m) => (
-              <option key={m} value={m}>{m === 0 ? "ANY TOI" : `${m}+ MIN`}</option>
+              <option key={m} value={m}>{m === 0 ? "ANY MINUTES" : `${m}+ EV MIN`}</option>
             ))}
           </select>
           <span className="text-[10px] text-text-dim tabular">{rows.length}</span>
@@ -101,12 +101,12 @@ export default function XgBoards({ players }: { players: StatRow[] }) {
             <span className="flex-1 min-w-0 truncate">{p.name}</span>
             {p.team && (
               <span className="w-4 h-3.5 rounded-sm inline-flex items-center justify-center text-[7px] font-bold shrink-0"
-                style={{ background: `${clubColor(p.team)}30`, color: clubColor(p.team) }}>
+                style={{ background: `${clubColor(p.team)}30`, color: clubInk(p.team) }}>
                 {p.team}
               </span>
             )}
             <span className="tabular text-text-dim w-9 text-right">{p.pos}</span>
-            <span className="tabular text-text-dim w-12 text-right">{p.toi_min}m</span>
+            <span className="tabular text-text-dim w-12 text-right">{p.ev_min}m</span>
             <span className="tabular text-text-dim w-10 text-right">{p.goals}G</span>
             <span className="tabular font-bold text-ice w-14 text-right">
               {col.fmt(p[col.key] as number | null)}

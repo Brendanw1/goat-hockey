@@ -14,18 +14,6 @@ export default async function PeriodsPage() {
   const closers = [...p.teams].sort((a, b) => b.p3_gd_pg - a.p3_gd_pg).slice(0, 6);
   const slow = p.teams.slice(-3);
 
-  const RateBar = ({ label, value, max, tint }: { label: string; value: number; max: number; tint: string }) => (
-    <div className="flex items-center gap-3">
-      <span className="w-8 text-[10px] uppercase tracking-widest text-text-dim">{label}</span>
-      <div className="flex-1 h-5 rounded bg-white/[0.04] overflow-hidden">
-        <div className="h-full flex items-center justify-end pr-2 rounded"
-          style={{ width: `${(value / max) * 100}%`, background: tint }}>
-          <span className="tabular text-[10px] font-bold text-surface-0">{value.toFixed(2)}</span>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <div className="py-6 space-y-8">
       <header>
@@ -132,6 +120,20 @@ function Rank({ rows, keyName }: { rows: Array<{ team: string; [k: string]: unkn
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+function RateBar({ label, value, max, tint }: { label: string; value: number; max: number; tint: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="w-8 text-[10px] uppercase tracking-widest text-text-dim">{label}</span>
+      <div className="flex-1 h-5 rounded bg-white/[0.04] overflow-hidden">
+        <div className="h-full flex items-center justify-end pr-2 rounded"
+          style={{ width: `${(value / max) * 100}%`, background: tint }}>
+          <span className="tabular text-[10px] font-bold text-surface-0">{value.toFixed(2)}</span>
+        </div>
+      </div>
     </div>
   );
 }

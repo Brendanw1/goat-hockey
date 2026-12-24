@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { clubColor } from "@/lib/clubs";
+import { clubColor, clubInk } from "@/lib/clubs";
 
 export type Slim = {
   pid: number; name: string; team: string | null; pos: string | null;
@@ -56,7 +56,7 @@ function Picker({ players, value, onChange, accent }: {
                 <button key={p.pid} onClick={() => { onChange(p.pid); setQ(""); }}
                   className="w-full flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-surface-3 text-left">
                   <span className="flex-1 truncate">{p.name}</span>
-                  {p.team && <span className="text-[9px]" style={{ color: clubColor(p.team) }}>{p.team}</span>}
+                  {p.team && <span className="text-[9px]" style={{ color: clubInk(p.team) }}>{p.team}</span>}
                   <span className="text-[9px] text-text-dim">{p.pos}</span>
                 </button>
               ))}
@@ -82,7 +82,7 @@ export default function CompareClient({ players }: { players: Slim[] }) {
     ["Shifts / game", (p) => fmt(p.shift_pg, "", 1), (p) => p.shift_pg, false],
     ["CF%", (p) => fmt(p.cf_pct, "%", 1), (p) => p.cf_pct, true],
     ["GF%", (p) => fmt(p.gf_pct, "%", 1), (p) => p.gf_pct, true],
-    ["ixG (GOAT v1)", (p) => fmt(p.ixg), (p) => p.ixg, false],
+    ["ixG (GOAT v2)", (p) => fmt(p.ixg), (p) => p.ixg, false],
     ["ixG / 60", (p) => fmt(p.ixg60, "", 2), (p) => p.ixg60, false],
     ["G − ixG", (p) => p.gf_minus_ixg == null ? "—" : (p.gf_minus_ixg >= 0 ? `+${p.gf_minus_ixg.toFixed(1)}` : p.gf_minus_ixg.toFixed(1)),
       (p) => p.gf_minus_ixg, true],
@@ -101,7 +101,7 @@ export default function CompareClient({ players }: { players: Slim[] }) {
       <header>
         <h1 className="font-display text-3xl tracking-wide">COMPARE</h1>
         <p className="text-sm text-text-secondary mt-1">
-          Side-by-side from the baked mart — usage, on-ice impact, GOAT xG v1, EDGE skating. 2025-26.
+          Side-by-side from the baked mart — usage, on-ice impact, GOAT xG v2, EDGE skating. 2025-26.
         </p>
       </header>
 

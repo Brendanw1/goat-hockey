@@ -1,20 +1,18 @@
 import Link from "next/link";
-import { getTeamStats } from "@/lib/data-hockey";
-import { clubColor } from "@/lib/data-hockey";
+import { clubColor, dayLabel, getTeamStats, seasonLabel } from "@/lib/data-hockey";
 
 export const metadata = { title: "Team statistics — splits included" };
 export const revalidate = 300;
 
 /** Team statistics with the splits we can defend from current data:
- *  venue, rest, period, and game-state. Strength splits (PP/PK rates)
- *  and player-level anything wait for plays/box — gated, never faked. */
+ *  venue, rest and period. Power-play and penalty-kill rates are on /leaders. */
 export default async function StatsPage({
   searchParams,
 }: {
   searchParams: Promise<{ conf?: string }>;
 }) {
   const { conf } = await searchParams;
-  const { season, teams } = await getTeamStats();
+  const { season, through, teams } = await getTeamStats();
   const show = conf === "Eastern" || conf === "Western" ? teams.filter((t) => t.conf === conf) : teams;
   const confTabs = [null, "Eastern", "Western"];
 
@@ -24,7 +22,8 @@ export default async function StatsPage({
         <div>
           <h1 className="font-display text-3xl tracking-wide">TEAM STATS</h1>
           <p className="text-sm text-text-secondary mt-1">
-            {season} · every value from the validated spine/mart; splits computed per team-game.
+            {seasonLabel(season)} through {dayLabel(through)}, from the league&apos;s game results. Splits are wins, regulation
+            losses and overtime or shootout losses.
           </p>
         </div>
         <div className="flex gap-1 text-xs">
@@ -91,7 +90,7 @@ export default async function StatsPage({
                   {t.last10 ? `${t.last10.w}-${t.last10.l}-${t.last10.otl}` : "—"}
                 </td>
                 <td className="tabular text-right px-3"
-                  style={{ color: t.streak?.type === "W" ? "var(--color-pos)" : "var(--color-neg)" }}>
+                  style={{ color: t.streak?.type === "W" ? "var(--color-pos)" : t.streak?.type === "OT" ? "var(--color-flag)" : "var(--color-neg)" }}>
                   {t.streak ? `${t.streak.type}${t.streak.n}` : "—"}
                 </td>
               </tr>
@@ -112,8 +111,8 @@ export default async function StatsPage({
             periodSplit />
         </div>
         <p className="text-[10px] text-text-dim">
-          §3(a) context: B2B teams win 43% of asymmetric matchups league-wide. Strength splits
-          (PP%/PK%) and player stats arrive with box scores + plays — see Methods.
+          Teams on a back-to-back win 43% of games against a rested opponent (Methods, §3). Power-play and
+          penalty-kill rates are on the team tab of Leaders.
         </p>
       </section>
     </div>

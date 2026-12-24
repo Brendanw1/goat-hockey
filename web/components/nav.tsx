@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/shots", label: "Shots" },
   { href: "/stats", label: "Stats" },
   { href: "/leaders", label: "Leaders" },
+  { href: "/rankings", label: "Rankings" },
   { href: "/compare", label: "Compare" },
   { href: "/rapm", label: "RAPM" },
   { href: "/odds", label: "Odds" },
@@ -27,12 +28,12 @@ export function Nav() {
         <Link href="/" className="font-display text-lg tracking-wide glow-ice text-ice shrink-0 whitespace-nowrap">
           GOAT HOCKEY
         </Link>
-        <div className="flex gap-4 text-xs min-w-0 overflow-x-auto [scrollbar-width:none]">
+        <div className="flex gap-3 text-xs min-w-0 overflow-x-auto [scrollbar-width:none]">
           {LINKS.map((l) => {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
             return (
               <Link key={l.href} href={l.href}
-                className={`uppercase tracking-widest py-1 border-b -mb-px transition-colors ${
+                className={`uppercase tracking-wider py-1 border-b -mb-px transition-colors ${
                   active ? "text-ice border-ice" : "text-text-secondary border-transparent hover:text-text-primary"
                 }`}>
                 {l.label}

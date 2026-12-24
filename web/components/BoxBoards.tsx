@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { clubColor } from "@/lib/clubs";
+import { clubColor, clubInk } from "@/lib/clubs";
 
 type Skater = {
   nhl_pid: number; pid: number | null; name: string; team: string | null; pos: string | null;
@@ -115,7 +115,7 @@ export default function BoxBoards({ skaters, goalies, caption }: {
               <span className="flex-1 min-w-0 truncate">{r.name}</span>
               {team && (
                 <span className="w-5 h-3.5 rounded-sm inline-flex items-center justify-center text-[7px] font-bold shrink-0"
-                  style={{ background: `${clubColor(team)}30`, color: clubColor(team) }}>
+                  style={{ background: `${clubColor(team)}30`, color: clubInk(team) }}>
                   {team}
                 </span>
               )}

@@ -22,3 +22,14 @@ const CLUB_COLORS: Record<string, string> = {
   WPG: "#041E42", WSH: "#C8102E",
 };
 export const clubColor = (abbr: string) => CLUB_COLORS[abbr] ?? "#5a6472";
+
+/** The club color as text on the dark background: navy and forest green are mixed
+ *  toward white until they can be read (contrast of at least 5 to 1 on black). */
+export function clubInk(abbr: string): string {
+  let rgb = [1, 3, 5].map((i) => parseInt(clubColor(abbr).slice(i, i + 2), 16));
+  const light = (c: number[]) => c
+    .map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  while (light(rgb) < 0.2) rgb = rgb.map((v) => Math.min(255, Math.round(v + (255 - v) * 0.1) + 1));
+  return `rgb(${rgb.join(", ")})`;
+}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShotMap } from "@/components/ShotMap";
 import {
-  clubColor, getClusters, getLinemates, getPlayers, getRapm, getShots, signed,
+  clubColor, clubInk, getClusters, getLinemates, getPlayers, getRapm, getShots, signed, seasonLabel,
 } from "@/lib/data-hockey";
 
 export const revalidate = 900;
@@ -12,7 +12,7 @@ const IN = (inches: number | null) =>
 
 export default async function PlayerPage({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = await params;
-  const [{ players }, { games, shots }, linemates, clusters, rapm] = await Promise.all([
+  const [{ players }, { shots }, linemates, clusters, rapm] = await Promise.all([
     getPlayers(), getShots(), getLinemates(), getClusters(), getRapm(),
   ]);
   const pidNum = Number(pid);
@@ -44,7 +44,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
       {/* header */}
       <header className="flex flex-wrap items-center gap-4">
         <div className="w-14 h-14 rounded tile-edge border border-border-default flex items-center justify-center font-display text-xl"
-          style={{ background: `${clubColor(p.team ?? "")}22`, color: clubColor(p.team ?? "") }}>
+          style={{ background: `${clubColor(p.team ?? "")}22`, color: clubInk(p.team ?? "") }}>
           {p.team ?? "—"}
         </div>
         <div className="flex-1 min-w-0">
@@ -87,6 +87,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
                 className="tile-edge rounded border border-border-subtle bg-surface-2 px-3 py-2 flex items-center gap-3 hover:border-ice transition-colors">
                 <span className={`tabular font-bold ${r.rank <= 3 ? "text-lamp" : "text-elite"}`}>#{r.rank}</span>
                 <span className="text-xs capitalize text-text-secondary">{cat.slice(5).replace(/_/g, " ")}</span>
+                <span className="text-[10px] text-text-dim">{seasonLabel(Number(cat.slice(0, 4)))}</span>
                 <span className="tabular text-sm">{r.value}</span>
               </Link>
             ))}
@@ -161,7 +162,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
           {p.impact.ixg != null && (
             <div className="mt-2">
               <p className="text-[10px] text-text-dim mb-1.5 uppercase tracking-widest">
-                GOAT xG v2 — own attempts (EV on-net, {p.impact.ixg_attempts ?? 0} attempts)
+                GOAT xG v2 — own shots on goal at even strength, 2025-26 regular season ({p.impact.ixg_attempts ?? 0})
               </p>
               <div className="grid grid-cols-3 gap-2">
                 <Tile label="ixG" value={String(p.impact.ixg)} />

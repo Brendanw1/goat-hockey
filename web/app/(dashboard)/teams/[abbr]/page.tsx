@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clubColor, getGames, getTeams } from "@/lib/data-hockey";
+import { clubColor, clubInk, getGames, getTeams } from "@/lib/data-hockey";
 
 export const revalidate = 300;
 
@@ -16,13 +16,14 @@ export default async function TeamPage({ params }: { params: Promise<{ abbr: str
     <div className="py-6 space-y-6">
       <header className="flex items-center gap-4">
         <div className="w-12 h-12 rounded tile-edge border border-border-default flex items-center justify-center font-display text-xl"
-          style={{ background: `${clubColor(abbrU)}22`, color: clubColor(abbrU) }}>
+          style={{ background: `${clubColor(abbrU)}22`, color: clubInk(abbrU) }}>
           {abbrU}
         </div>
         <div>
           <h1 className="font-display text-3xl">{team.name}</h1>
           <p className="text-xs text-text-dim mt-0.5">
             {team.conf} · {team.div} · {teams.season}–{String(teams.season + 1).slice(2)}
+            {teams.through ? ` · through ${teams.through}` : ""}
           </p>
         </div>
       </header>
