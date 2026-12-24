@@ -280,3 +280,20 @@ export const getSeasonGames = cache(async () => (await readDoc("season_games.jso
 /** +9.07, -2.4, — when null: one format for every signed stat on the site. */
 export const signed = (v: number | null | undefined) =>
   v == null ? "—" : v > 0 ? `+${v}` : String(v);
+
+/** §26 + §28 team and coach style. Six traits, road games, 2010-11 on. */
+export type StyleTrait = { k: string; label: string; unit: string; desc: string; r: number; rel: number; move: number };
+export type StyleRow = {
+  s: number; t: string; gp: number; main: string; bench: [string, number][];
+  v: number[]; z: number[]; lo: number[]; hi: number[]; dz: number[] | null;
+};
+export type StyleDoc = {
+  generated: string; seasons: number[]; names: Record<string, string>; traits: StyleTrait[];
+  league: Record<string, { avg: number[]; sd: number[] }>; rows: StyleRow[];
+  moves: { coach: string; old: string; new: string; s0: number; s1: number; pct: number }[];
+  tests: {
+    median_r: number; match: number; coach_b: number; coach_ci: number[]; changes: number; pairs: number;
+    move_pct: number; move_p: number; moves: number; similar: number;
+  };
+};
+export const getStyles = cache(async () => (await readDoc("fingerprints.json")) as StyleDoc);

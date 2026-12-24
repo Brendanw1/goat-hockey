@@ -15,6 +15,8 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - [Hidden entries, team fingerprints, team effect, §26](research/2026-12-season-fix/REGISTRATION-26.md)
 - [Zone-entry cases and rulings](research/2026-12-season-fix/ENTRY-CASES.md)
 - [Rush input, §27: results](research/2026-12-rush/RESULTS.md) and its [pre-registration](research/2026-12-rush/REGISTRATION.md)
+- [Team and coach style pages, §28: results](research/2026-12-fingerprints/RESULTS.md) and its [pre-registration](research/2026-12-fingerprints/REGISTRATION-28.md)
+- [Rush goals from the NHL's goal tracking, §29: results](research/2026-12-goal-tracking/RESULTS.md), its [pre-registration](research/2026-12-goal-tracking/REGISTRATION-29.md) and [reader notes](research/2026-12-goal-tracking/READER-NOTES-29.md)
 - [Player pages, name matching and links](research/2026-12-player-pages/README.md)
 
 ## Kept elsewhere on purpose

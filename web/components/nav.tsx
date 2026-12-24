@@ -15,6 +15,7 @@ const LINKS = [
   { href: "/odds", label: "Odds" },
   { href: "/lines", label: "Lines" },
   { href: "/teams", label: "Teams" },
+  { href: "/styles", label: "Styles" },
   { href: "/methods", label: "Methods" },
 ];
 
@@ -23,10 +24,10 @@ export function Nav() {
   return (
     <nav className="border-b border-border-subtle sticky top-0 z-10 backdrop-blur bg-surface-0/80">
       <div className="mx-auto max-w-6xl px-4 h-12 flex items-center gap-6">
-        <Link href="/" className="font-display text-lg tracking-wide glow-ice text-ice">
+        <Link href="/" className="font-display text-lg tracking-wide glow-ice text-ice shrink-0 whitespace-nowrap">
           GOAT HOCKEY
         </Link>
-        <div className="flex gap-4 text-xs">
+        <div className="flex gap-4 text-xs min-w-0 overflow-x-auto [scrollbar-width:none]">
           {LINKS.map((l) => {
             const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
             return (
@@ -39,7 +40,7 @@ export function Nav() {
             );
           })}
         </div>
-        <div className="ml-auto text-[10px] text-text-dim tabular hidden sm:block">
+        <div className="ml-auto text-[10px] text-text-dim tabular hidden xl:block shrink-0">
           validated · 1988–2026
         </div>
       </div>

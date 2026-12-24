@@ -1470,3 +1470,27 @@ five-on-five goals against 47.8% by hand; defensive-zone origin 75.7% (needed 55
 neutral-zone turnovers 54.2% (ok). R2 FAIL: precision 0.69, recall 0.27. R3 FAIL: AUC
 0.7452 against 0.7471, change -0.0019 (95% -0.0029 to -0.0009). R4 FAIL. R5: rush/60
 is off the site. Details in `docs/research/2026-12-rush/RESULTS.md`.
+
+## §28 — PRE-REGISTERED (2026-12-24, before any run): what a team fingerprint page may show
+Gates P1-P3 (P4 reported) in `docs/research/2026-12-fingerprints/REGISTRATION-28.md`:
+separate recount, honest error bands, closest matches. Six §26 traits, road games only.
+Verdict to follow as its own section.
+
+## §29 — PRE-REGISTERED (2026-12-24, before any goal is read): rush goals from the goal tracking
+Gates G1-G6 in `docs/research/2026-12-goal-tracking/REGISTRATION-29.md`: clips against the
+event log, entries and carried or dumped against ten hand-tagged games, league and team
+rush shares against two published counts, and whether a team's share repeats. Goals only.
+Verdict to follow as its own section.
+
+## §28 VERDICT (2026-12-24): P1 PASS, P2 PASS, P3 FAIL
+P1 identical recount. P2 bands cover 95.3-97.6%. P3 mean rank 0.367 (95% 0.344-0.394,
+needed 0.35): no "similar teams" list. P4 reported. Correction to §26 F4: Bowness's move
+from Dallas to Winnipeg was missing; now 73 moves, mean 0.440, p = 0.039 (was 72, 0.437,
+0.032). Details in `docs/research/2026-12-fingerprints/RESULTS.md`.
+
+## §29 VERDICT (2026-12-24): G1-G5 PASS, G6 FAIL, usable for goals only
+G1 median gap 3.0 ft, 97.7% usable. G2 finds 91.0% of tagged entries (chance 10.4%). G3
+balanced accuracy 0.866 on unseen games. G4 36.2% of five-on-five goals are rushes
+(published 35%). G5 r = 0.84 with Glin's team counts. G6 FAIL: team rush share repeats at
+r = 0.17 (needed 0.40), so it stays off the fingerprints. The live `rush_v2` flag finds
+1.1% of these rush goals. Details in `docs/research/2026-12-goal-tracking/RESULTS.md`.

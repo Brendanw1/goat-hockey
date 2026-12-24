@@ -37,6 +37,8 @@ export default async function TeamPage({ params }: { params: Promise<{ abbr: str
         <Tile label="Avg rest" value={`${team.avg_rest.toFixed(1)}d`} tone={team.rest_last10 < 1.9 ? "neg" : undefined} />
       </div>
 
+      <Link href={`/styles?team=${abbrU}`} className="inline-block text-sm text-ice hover:underline">How they play: style against the league →</Link>
+
       {/* schedule */}
       <section>
         <h2 className="font-display text-xl mb-2">Recent games</h2>

@@ -1,0 +1,25 @@
+group,date,game,period,clock,reader,seconds,p_controlled,link
+carried or dumped is unclear,2026-01-07,MTL v CGY,2,08:12,not a rush,4.3,0.4,https://www.nhl.com/ppt-replay/goal/2025020678/626
+carried or dumped is unclear,2025-11-08,VAN v CBJ,2,05:28,rush,5.0,0.63,https://www.nhl.com/ppt-replay/goal/2025020241/467
+carried or dumped is unclear,2026-04-01,SJS v ANA,3,00:27,not a rush,5.1,0.41,https://www.nhl.com/ppt-replay/goal/2025021190/819
+carried or dumped is unclear,2026-01-15,BOS v SEA,1,00:54,not a rush,3.1,0.44,https://www.nhl.com/ppt-replay/goal/2025020739/64
+carried or dumped is unclear,2025-10-19,CHI v ANA,3,09:43,rush,5.0,0.58,https://www.nhl.com/ppt-replay/goal/2025020091/105
+carried or dumped is unclear,2026-01-01,MTL v CAR,2,16:46,not a rush,5.3,0.48,https://www.nhl.com/ppt-replay/goal/2025020636/825
+entry 5 to 7 seconds before the shot,2025-12-13,FLA v DAL,2,05:45,not a rush,6.6,1.0,https://www.nhl.com/ppt-replay/goal/2025020505/625
+entry 5 to 7 seconds before the shot,2025-12-18,OTT v PIT,2,04:50,not a rush,6.9,1.0,https://www.nhl.com/ppt-replay/goal/2025020537/574
+entry 5 to 7 seconds before the shot,2025-10-18,COL v BOS,3,04:14,not a rush,6.5,1.0,https://www.nhl.com/ppt-replay/goal/2025020085/846
+entry 5 to 7 seconds before the shot,2025-12-11,BOS v WPG,2,14:36,not a rush,6.1,1.0,https://www.nhl.com/ppt-replay/goal/2025020489/782
+entry 5 to 7 seconds before the shot,2026-03-09,LAK v CBJ,1,06:46,rush,5.3,1.0,https://www.nhl.com/ppt-replay/goal/2025020828/137
+entry 5 to 7 seconds before the shot,2025-10-09,VAN v CGY,3,11:43,not a rush,6.6,1.0,https://www.nhl.com/ppt-replay/goal/2025020019/1011
+quick shot after a dump-in,2025-10-25,BOS v COL,2,19:55,not a rush,3.6,0.06,https://www.nhl.com/ppt-replay/goal/2025020128/847
+quick shot after a dump-in,2026-03-17,BUF v VGK,1,18:02,not a rush,3.6,0.04,https://www.nhl.com/ppt-replay/goal/2025021075/203
+quick shot after a dump-in,2025-10-21,WSH v SEA,2,00:25,not a rush,5.0,0.22,https://www.nhl.com/ppt-replay/goal/2025020102/519
+quick shot after a dump-in,2026-01-17,BOS v CHI,3,11:02,not a rush,3.7,0.18,https://www.nhl.com/ppt-replay/goal/2025020763/952
+quick shot after a dump-in,2026-04-11,VAN v SJS,2,05:56,not a rush,3.2,0.03,https://www.nhl.com/ppt-replay/goal/2025021275/539
+quick shot after a dump-in,2026-03-28,NSH v MTL,3,16:26,not a rush,3.0,0.05,https://www.nhl.com/ppt-replay/goal/2025021161/1064
+clear rush (control),2025-10-11,ANA v SJS,2,06:19,rush,0.3,1.0,https://www.nhl.com/ppt-replay/goal/2025020036/601
+clear rush (control),2026-03-24,LAK v CGY,3,00:17,rush,1.2,1.0,https://www.nhl.com/ppt-replay/goal/2025021133/816
+clear rush (control),2026-03-12,UTA v CHI,2,05:47,rush,2.0,1.0,https://www.nhl.com/ppt-replay/goal/2025021037/567
+clear rush (control),2026-01-03,PIT v DET,1,03:44,rush,3.0,1.0,https://www.nhl.com/ppt-replay/goal/2025020644/104
+clear rush (control),2025-12-20,SEA v SJS,3,04:27,rush,2.2,0.99,https://www.nhl.com/ppt-replay/goal/2025020561/835
+clear rush (control),2025-12-22,PHI v VAN,3,15:35,rush,2.0,1.0,https://www.nhl.com/ppt-replay/goal/2025020572/989
