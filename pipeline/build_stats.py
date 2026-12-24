@@ -1,7 +1,11 @@
 """Build the stats surfaces: team statistics with splits, player/team
 leaderboards, and the §5 odds calibration.
 
-    python pipeline/build_stats.py     # writes data/export/web/{stats,leaders,odds}.json
+    python pipeline/build_stats.py          # writes data/export/web/{stats,leaders}.json
+    python pipeline/build_stats.py --odds   # also odds.json, a closed study (§5) keyed on
+                                            # BDL game ids; the odds feed ended 2026-11-21
+
+Since §30 the season in progress is read from the league's files, so this runs nightly.
 
 Descriptive only; the odds calibration is judged against §5's pre-registered
 gates (monotonic buckets, >=5pt spread, n>=30) and the verdict is stamped
@@ -9,7 +13,6 @@ into the odds doc.
 """
 
 import json
-import re
 from collections import defaultdict
 import sys
 from pathlib import Path
@@ -18,13 +21,15 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
+from build_games_mart import LEAGUE_FROM, league_games, league_periods  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data"
 RAW = MART / "raw"
 OUT = MART / "export" / "web"
-STATE = ROOT / "hockey_mart" / "nhl_state.db"
-SEASON = 2026
+SEASON = LEAGUE_FROM
+RAW_NHL = MART / "raw_nhl"
+GAA_GAMES = 25   # the league's floor for a full season's GAA table, scaled by games played
 
 
 def teams_map() -> dict:
@@ -51,19 +56,7 @@ def build_stats(teams_map, ctx) -> dict:
     cur = ts[(ts["season"] == SEASON)].set_index("team_id")
 
     # period splits for the season (correct cross join pattern from §4)
-    import sqlite3
-    con = sqlite3.connect(STATE)
-    ok = {int(k.split("_")[-1]) for (k,) in con.execute(
-        "SELECT key FROM receipts WHERE step='team_periods' AND status='ok'")}
-    con.close()
-    prow = []
-    if SEASON in ok:
-        for line in raw_lines(RAW / f"team_periods_{SEASON}.pages.jsonl"):
-            r = json.loads(line)
-            if r["period_type"] == "REG" and r["period"] <= 3:
-                prow.append({"game_id": r["game_id"], "period": r["period"],
-                             "team_id": r["team"]["id"], "goals": r["goals"]})
-    pdf = pd.DataFrame(prow)
+    pdf = league_periods(SEASON)
     mirror = pdf[["game_id", "period", "team_id", "goals"]].rename(
         columns={"team_id": "opp_id", "goals": "opp_goals"})
     pdf = pdf.merge(mirror, on=["game_id", "period"])
@@ -77,13 +70,14 @@ def build_stats(teams_map, ctx) -> dict:
     rows = []
     for tid, r in cur.iterrows():
         tm = teams_map.get(tid, {"abbr": "?", "name": "?"})
-        g = reg[reg["team_id"] == tid].sort_values("game_date")
+        g = reg[reg["team_id"] == tid].sort_values(["game_date", "id"])
 
         def rec(d):
             if len(d) == 0:
                 return None
             w = int((d["gf"] > d["ga"]).sum())
-            l = int((d["gf"] < d["ga"]).sum())
+            # regulation losses only: an overtime loss belongs in otl, not in both
+            l = int(((d["gf"] < d["ga"]) & (d["period"] <= 3)).sum())
             otl = int(((d["gf"] < d["ga"]) & (d["period"] > 3)).sum())
             return {"gp": len(d), "w": w, "l": l, "otl": otl,
                     "gf_pg": round(d["gf"].mean(), 2), "ga_pg": round(d["ga"].mean(), 2)}
@@ -98,7 +92,8 @@ def build_stats(teams_map, ctx) -> dict:
         # streak: walk backwards
         streak = None
         if len(g):
-            res = (g["gf"] > g["ga"]).tolist()
+            res = ["W" if f > a else "OT" if p > 3 else "L"
+                   for f, a, p in zip(g["gf"], g["ga"], g["period"])]
             cur_res = res[-1]
             n = 0
             for v in reversed(res):
@@ -106,7 +101,7 @@ def build_stats(teams_map, ctx) -> dict:
                     n += 1
                 else:
                     break
-            streak = {"type": "W" if cur_res else "L", "n": n}
+            streak = {"type": cur_res, "n": n}
         pg = period_pg.loc[tid] if tid in period_pg.index.get_level_values(0) else None
 
         rows.append({
@@ -125,47 +120,99 @@ def build_stats(teams_map, ctx) -> dict:
                         for p in (1, 2, 3)
                         for k, v in (pg.loc[p].to_dict() if pg is not None else {}).items()},
         })
-    rows.sort(key=lambda x: -x["pts"])
-    return {"season": SEASON, "teams": rows}
+    rows.sort(key=lambda x: (-x["pts"], x["gp"], -x["rw"], x["abbr"]))   # the league's order for ties
+    return {"season": SEASON, "through": str(reg["game_date"].max())[:10], "teams": rows}
 
 
-def player_team_map() -> dict:
-    """pid -> tricode, from the current players registry. Shown as CURRENT
-    affiliation (a 2025 leader may have moved; noted on the page)."""
-    m = {}
-    for line in raw_lines(RAW / "players_current.pages.jsonl"):
+def build_leaders() -> dict:
+    """Category tops for last season and this one, regular season, counted from the
+    league's box scores. Game-winning goals are not in a box score and are left out."""
+    ids = {}
+    for r in json.loads((OUT / "players.json").read_text())["players"]:
+        if r["nhl_pid"]:
+            ids[int(r["nhl_pid"])] = (r["pid"], r["name"])
+    names = {t["id"]: t for t in (json.loads(x) for x in raw_lines(RAW / "teams.pages.jsonl"))}
+    players, teams = {}, {}
+    through = None
+    for season in (SEASON - 1, SEASON):
+        box = pd.read_parquet(MART / "mart" / "box_player_game.parquet",
+                              filters=[("season", "==", season)])
+        box = box[box["game_id"] // 10_000 % 100 == 2].sort_values("game_id")
+        box["wins"] = box["decision"].eq("W").astype(int)
+        # a shutout belongs to a goalie who played the whole game without one against
+        solo = box[box["is_goalie"] & (box["toi_s"] > 0)].groupby(["game_id", "side"])["nhl_pid"]\
+            .transform("size")
+        box["shutouts"] = (box["is_goalie"] & box["ga"].eq(0) & (box["toi_s"] > 0)
+                           & solo.reindex(box.index).eq(1)).astype(int)
+        t = box.groupby("nhl_pid").agg(
+            name=("name", "last"), team=("team", "last"), pos=("pos", "last"),
+            goalie=("is_goalie", "max"), points=("points", "sum"), goals=("goals", "sum"),
+            assists=("assists", "sum"), plus_minus=("plus_minus", "sum"),
+            penalty_minutes=("pim", "sum"), power_play_goals=("pp_goals", "sum"),
+            wins=("wins", "sum"), shutouts=("shutouts", "sum"), ga=("ga", "sum"),
+            toi=("toi_s", "sum"), gp=("toi_s", lambda x: int((x > 0).sum())))
+        t["time_on_ice_per_game"] = (t["toi"] / t["gp"].clip(lower=1)).round()
+        t["goals_against_average"] = (t["ga"] * 3600 / t["toi"].clip(lower=1)).round(2)
+        club_games = box.groupby("team")["game_id"].nunique().median()
+        skater, goalie = t[~t["goalie"].astype(bool)], t[t["goalie"].astype(bool)]
+        floor = goalie[goalie["gp"] >= GAA_GAMES * club_games / 82]
+        boards = [(skater, c, False) for c in ("points", "goals", "assists", "plus_minus",
+                                               "penalty_minutes", "power_play_goals",
+                                               "time_on_ice_per_game")]
+        boards += [(goalie, "wins", False), (goalie, "shutouts", False),
+                   (floor, "goals_against_average", True)]
+        for frame, col, low_first in boards:
+            top = frame.sort_values([col, "gp", "name"], ascending=[low_first, True, True]).head(50)
+            players[f"{season}_{col}"] = [
+                {"name": ids.get(int(i), (None, r["name"]))[1], "value": float(r[col]),
+                 "pos": r["pos"], "pid": ids.get(int(i), (None,))[0], "team": r["team"]}
+                for i, r in top.iterrows()]
+        try:
+            teams |= team_leaders(season, names)
+        except FileNotFoundError:
+            pass
+        through = str(league_games(season)["game_date"].max())[:10]
+    return {"player": players, "team": teams, "through": through,
+            "gaa_floor": GAA_GAMES}
+
+
+def team_leaders(season: int, names: dict) -> dict:
+    """Power play, penalty kill, faceoffs and goals against, summed over games."""
+    games = league_games(season)
+    games = games[~games["postseason"]].set_index("id")
+    tot = defaultdict(lambda: defaultdict(float))
+    for line in raw_lines(RAW_NHL / f"game_stats_{season}.pages.jsonl"):
         r = json.loads(line)
-        teams = r.get("teams") or []
-        if teams:
-            m[r["id"]] = teams[-1].get("tricode")
-    return m
-
-
-def build_leaders(pteam: dict) -> dict:
-    players = defaultdict(list)
-    teams = defaultdict(list)
-    try:
-        for line in raw_lines(RAW / "leaders.pages.jsonl"):
-            r = json.loads(line)
-            if r.get("postseason"):
-                continue
-            # r["name"] is the STAT name; the entity name lives in the nested object
-            if r["scope"] == "player":
-                pl = r["player"]
-                entry = {"name": pl["full_name"], "value": r["value"],
-                         "pos": pl.get("position_code"), "pid": pl["id"],
-                         "team": pteam.get(pl["id"])}
-                players[f"{r['season']}_{r['type']}"].append(entry)
-            else:
-                entry = {"name": r["team"]["full_name"], "abbr": r["team"].get("tricode"),
-                         "value": r["value"]}
-                teams[f"{r['season']}_{r['type']}"].append(entry)
-    except FileNotFoundError:
-        pass
-    for d in (players, teams):
-        for k in d:
-            d[k] = sorted(d[k], key=lambda x: -x["value"])[:50]
-    return {"player": players, "team": teams}
+        if r["nhl_id"] not in games.index:
+            continue
+        g = games.loc[r["nhl_id"]]
+        side = [int(g["home_team"]), int(g["away_team"])]
+        score = [g["home_score"], g["away_score"]]
+        for i in (0, 1):
+            me, opp = tot[side[i]], tot[side[1 - i]]
+            me["gp"] += 1
+            me["ga"] += score[1 - i]
+            made, tries = map(int, r["stats"]["powerPlay"][i].split("/"))
+            me["ppg"] += made
+            me["ppo"] += tries
+            opp["pkg"] += made
+            opp["pko"] += tries
+            won, taken = map(int, r["stats"]["faceoffWins"][i].split("/"))
+            me["fow"] += won
+            me["fot"] += taken
+    calc = {"goals_against_per_game": lambda t: t["ga"] / t["gp"],
+            "power_play_percentage": lambda t: t["ppg"] / max(t["ppo"], 1),
+            "penalty_kill_percentage": lambda t: 1 - t["pkg"] / max(t["pko"], 1),
+            "faceoff_win_percentage": lambda t: t["fow"] / max(t["fot"], 1)}
+    out = {f"{season}_{k}": sorted(
+        [{"name": names[i]["full_name"], "abbr": names[i]["tricode"], "value": round(f(t), 6)}
+         for i, t in tot.items()], key=lambda x, up=(k == "goals_against_per_game"):
+        x["value"] if up else -x["value"]) for k, f in calc.items()}
+    ts = pd.read_parquet(MART / "mart" / "team_season.parquet")
+    ts = ts[ts["season"] == season].sort_values("pts", ascending=False)
+    out[f"{season}_points"] = [{"name": names[i]["full_name"], "abbr": names[i]["tricode"],
+                                "value": int(p)} for i, p in zip(ts["team_id"], ts["pts"])]
+    return out
 
 
 def build_odds() -> dict:
@@ -261,11 +308,23 @@ if __name__ == "__main__":
     ctx = standings_ctx()
     docs = {
         "stats.json": build_stats(tm, ctx),
-        "leaders.json": build_leaders(player_team_map()),
-        "odds.json": build_odds(),
+        "leaders.json": build_leaders(),
     }
+    if "--odds" in sys.argv:
+        docs["odds.json"] = build_odds()
     OUT.mkdir(parents=True, exist_ok=True)
     for name, doc in docs.items():
         (OUT / name).write_text(json.dumps(doc, separators=(",", ":")))
+    # each player's own page lists his places on these boards
+    page = json.loads((OUT / "players.json").read_text())
+    places = defaultdict(dict)
+    for cat, rows in docs["leaders.json"]["player"].items():
+        for rank, r in enumerate(rows, 1):
+            if r["pid"]:
+                places[r["pid"]][cat] = {"rank": rank, "value": r["value"]}
+    for p in page["players"]:
+        p["leaders"] = places.get(p["pid"], {})
+    (OUT / "players.json").write_text(json.dumps(page, separators=(",", ":")))
     print(f"baked: {', '.join(docs)} -> {OUT}")
-    print("§5 verdict:", docs["odds.json"]["validation"])
+    if "odds.json" in docs:
+        print("§5 verdict:", docs["odds.json"]["validation"])

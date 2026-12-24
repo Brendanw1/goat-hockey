@@ -21,15 +21,15 @@ def main() -> int:
     # fold team-games back to game level via the home-side rows
     games = reg[reg["is_home"]].copy()
     games["home_won"] = games["gf"] > games["ga"]
+    games["total"] = games["gf"] + games["ga"]
     era = games.groupby("season").agg(
         gp=("id", "count"),
-        home_gpg=("gf", "mean"),          # home goals/game; total = 2x
+        gpg=("total", "mean"),            # both teams; was home goals x 2, which ran high
         home_win_pct=("home_won", "mean"),
         ot_rate=("is_ot", "mean"),
         so_rate=("is_so", "mean"),
         tie_rate=("tie_after_ot", "mean"),
     )
-    era["gpg"] = era.pop("home_gpg") * 2
     era.to_parquet(MART / "era_season.parquet")
     cols = ["gp", "gpg", "home_win_pct", "ot_rate", "so_rate", "tie_rate"]
 

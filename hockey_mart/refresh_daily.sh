@@ -43,12 +43,14 @@ step() {  # step <label> <command...>: output to the log, one FAILED line on err
   else
     step "season schedule" $PY nhl_direct.py --club-schedule "$SEASON"
     step "boxscores $SEASON" $PY nhl_direct.py --boxscores "$SEASON"
+    step "game stats $SEASON" $PY pull_game_stats.py "$SEASON"
   fi
   step "games mart"  $PY ../pipeline/build_games_mart.py
   step "schedule"    $PY ../pipeline/build_schedule_features.py
   step "era"         $PY ../pipeline/build_era_analytics.py
   step "periods"     $PY ../pipeline/build_periods.py
   step "box mart"    $PY ../pipeline/build_box_mart.py
+  step "team stats"  $PY ../pipeline/build_stats.py
   step "bake"        $PY ../pipeline/hockey_export.py
   step "xg surface"  $PY ../pipeline/build_xg_surface.py
   if [ "$FAILED" -eq 0 ]; then

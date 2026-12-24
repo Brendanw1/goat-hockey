@@ -1,0 +1,43 @@
+{
+ "N1": {
+  "teams": 32,
+  "cells": 288,
+  "wrong": 0
+ },
+ "N2": {
+  "teams": 32,
+  "cells": 288,
+  "wrong": 0,
+  "where": {}
+ },
+ "N3": {
+  "teams": 32,
+  "wrong": []
+ },
+ "N5": {
+  "goals": {
+   "cut": 19,
+   "mine": 14,
+   "league": 14,
+   "equal": true
+  },
+  "assists": {
+   "cut": 33,
+   "mine": 11,
+   "league": 11,
+   "equal": true
+  },
+  "points": {
+   "cut": 45,
+   "mine": 10,
+   "league": 10,
+   "equal": true
+  }
+ },
+ "N4": {
+  "teams": 32,
+  "cells": 96,
+  "wrong": 0,
+  "sog_wrong": 25
+ }
+}

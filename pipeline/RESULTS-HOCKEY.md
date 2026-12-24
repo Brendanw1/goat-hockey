@@ -1504,3 +1504,17 @@ leaders, and a printed data date. Verdict to follow as its own section.
 Five faults, candidates A and B, gates Y1-Y4 in `docs/research/2026-12-xg-refit/REGISTRATION-31.md`.
 The deciding test is 2026-27 through 2026-12-22, which no version of the model has seen.
 Verdict to follow as its own section.
+
+## §30 VERDICT (2026-12-24): N1-N6 PASS, published
+Standings, team stats, leaders and periods now come from league files: 600 games through
+2026-12-22. N1 and N2 0 of 288 cells wrong, N3 0 of 32 teams, N4 0 of 96 (shots differ in 25
+cells, reported only), N5 equal, N6 judged by reading the pages. Goals by period come from
+per-game stats, not goal events. Details in `docs/research/2026-12-current-season/RESULTS.md`.
+
+## §31 VERDICT (2026-12-24): Y1 PASS, Y2 FAIL, Y3 PASS, Y4 PASS; live xG stays, rates change
+On 2026-27 (600 games, 25,679 shots) the live model has AUC 0.7485 and the repaired one
+0.7467; difference -0.0031 to -0.0004 (needed above -0.003), log loss up to +0.0017 worse
+(needed below +0.0010). Y3 failed first at 95.3% (another game's rows in 2025020565), then
+passed. xG/60 now uses even-strength regular-season minutes. The old rate also counted
+playoff minutes, which the registration missed. Details in
+`docs/research/2026-12-xg-refit/RESULTS.md`.

@@ -13,6 +13,10 @@ Era scoring rules (NHL history, encoded — see RESULTS-HOCKEY.md §1):
 - loss beyond regulation: 1 pt (OTL) for seasons >= 2005 (shootout era)
   and 1999-2004 (OTL point era). Seasons <= 1998: OT loss = 0 pts.
 - tie (period > 3, equal score): 1 pt each — only possible <= 2004.
+
+Finished seasons come from the BDL spine (frozen 2026-11-15). Any later season,
+and the one in progress, comes from the league's box scores (§30): same columns,
+league game ids, BDL team ids matched on the club's three letters.
 """
 
 import json
@@ -26,7 +30,58 @@ from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
 
 MART = Path(__file__).resolve().parent.parent / "hockey_mart" / "data"
 RAW = MART / "raw"
+RAW_NHL = MART / "raw_nhl"
 OUT = MART / "mart"
+LEAGUE_FROM = 2026   # first season read from the league's box scores
+
+
+def league_games(season: int) -> pd.DataFrame:
+    """One season of finished games from the league box scores, in spine form."""
+    ids = {t["tricode"]: t["id"] for t in
+           (json.loads(x) for x in raw_lines(RAW / "teams.pages.jsonl"))}
+    # Utah has two ids under one code; the standings pull names the current one
+    ids |= {t["team"]["tricode"]: t["team"]["id"] for t in
+            (json.loads(x) for x in raw_lines(RAW / "standings_2026.pages.jsonl"))}
+    rows = []
+    for line in raw_lines(RAW_NHL / f"boxscores_{season}.pages.jsonl"):
+        g = json.loads(line)
+        if g.get("gameType") not in (2, 3):
+            continue
+        last = g["periodDescriptor"]
+        home, away = g["homeTeam"], g["awayTeam"]
+        rows.append({
+            "id": int(g.get("nhl_id") or g["id"]), "season": season,
+            "game_date": g["gameDate"], "start_time_utc": g["startTimeUTC"],
+            "home_team": ids[home["abbrev"]], "away_team": ids[away["abbrev"]],
+            "home_sog": home["sog"], "away_sog": away["sog"],
+            "home_score": home["score"], "away_score": away["score"],
+            # spine convention: 5 marks a regular-season shootout
+            "period": float(5 if last["periodType"] == "SO" else last["number"]),
+            "postseason": g["gameType"] == 3, "status_state": "final",
+        })
+    return pd.DataFrame(rows).drop_duplicates("id")
+
+
+def league_periods(season: int) -> pd.DataFrame:
+    """Goals and shots by regulation period, one row per team, game and period,
+    from the league's per-game stats (hockey_mart/pull_game_stats.py)."""
+    games = league_games(season)
+    games = games[~games["postseason"]].set_index("id")
+    rows = []
+    for line in raw_lines(RAW_NHL / f"game_stats_{season}.pages.jsonl"):
+        r = json.loads(line)
+        if r["nhl_id"] not in games.index:
+            continue
+        g = games.loc[r["nhl_id"]]
+        shots = {p[0]: p[2:] for p in r["shots"]}
+        for number, _, home, away in r["goals"]:
+            if number <= 3:
+                sh = shots.get(number, [None, None])
+                rows += [{"game_id": r["nhl_id"], "season": season, "period": number,
+                          "team_id": int(t), "goals": n, "sog": s}
+                         for t, n, s in ((g["home_team"], home, sh[0]),
+                                         (g["away_team"], away, sh[1]))]
+    return pd.DataFrame(rows)
 
 
 def load_games() -> pd.DataFrame:
@@ -39,7 +94,11 @@ def load_games() -> pd.DataFrame:
     # BDL nests team objects; keep the id (+tricode) only
     df["home_team"] = df["home_team"].map(lambda t: t["id"] if isinstance(t, dict) else t)
     df["away_team"] = df["away_team"].map(lambda t: t["id"] if isinstance(t, dict) else t)
-    df["game_date"] = pd.to_datetime(df["game_date"])
+    league = [league_games(int(f.name.split("_")[1].split(".")[0]))
+              for f in raw_each(RAW_NHL, "boxscores_*.pages.jsonl")
+              if int(f.name.split("_")[1].split(".")[0]) >= LEAGUE_FROM]
+    df = pd.concat([df[df["season"] < LEAGUE_FROM], *league], ignore_index=True)
+    df["game_date"] = pd.to_datetime(df["game_date"].astype(str).str[:10])
     df["start_time_utc"] = pd.to_datetime(df["start_time_utc"], errors="coerce", utc=True)
     fin = df[df["status_state"] == "final"].copy()
     fin["total_goals"] = fin["home_score"] + fin["away_score"]

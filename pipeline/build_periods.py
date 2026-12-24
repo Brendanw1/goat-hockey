@@ -16,6 +16,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import lines as raw_lines  # noqa: E402
+from build_games_mart import LEAGUE_FROM, league_periods  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw"
@@ -50,11 +51,19 @@ def load() -> pd.DataFrame:
                 "goals": r["goals"], "sog": r["shots_on_goal"],
                 "missed": r["missed_shots"], "blocked_att": r["blocked_shot_attempts"],
             })
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    # the season in progress: league game stats, not the pull that stopped on 11-14
+    names = df.drop_duplicates("team_id", keep="last").set_index("team_id")["team"]
+    live = league_periods(LEAGUE_FROM)
+    live["team"] = live["team_id"].map(names)
+    df = pd.concat([df[df["season"] < LEAGUE_FROM], live], ignore_index=True)
+    # Utah changed id with its 2025 name (58 -> 114); one club, one row
+    df["team_id"] = df["team_id"].replace(58, 114)
+    return df
 
 
 def main() -> int:
-    seasons = receipt_ok_seasons()
+    seasons = sorted({*receipt_ok_seasons(), LEAGUE_FROM})
     df = load()
     n_games = df["game_id"].nunique()
 

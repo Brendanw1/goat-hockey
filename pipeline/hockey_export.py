@@ -84,7 +84,9 @@ def bake() -> dict:
     for l in zst_lines(RAW / "standings_2026.pages.jsonl"):
         s = json.loads(l)
         standings[s["team"]["id"]] = {"conf": s["conference_name"], "div": s["division_name"]}
-    sched = tg[(tg["season"] == season) & (~tg["postseason"])].sort_values("game_date")
+    sched = tg[(tg["season"] == season) & (~tg["postseason"])].sort_values("game_date").copy()
+    # an opener's "rest" is the summer: leave it out of the averages
+    sched["rest_days"] = sched["rest_days"].where(sched.groupby("team_id").cumcount() > 0)
     agg = sched.groupby("team_id").agg(
         b2b_count=("is_b2b", "sum"), avg_rest=("rest_days", "mean"),
         rest_last10=("rest_days", lambda s: s.tail(10).mean()))
@@ -101,8 +103,8 @@ def bake() -> dict:
             "avg_rest": round(float(agg["avg_rest"].get(tid, 0)), 1),
             "rest_last10": round(float(agg["rest_last10"].get(tid, 0)), 1),
         })
-    team_rows.sort(key=lambda x: (-x["pts"], x["abbr"]))
-    teams_doc = {"season": season, "rows": team_rows}
+    team_rows.sort(key=lambda x: (-x["pts"], x["gp"], -x["rw"], x["abbr"]))   # the league's order for ties
+    teams_doc = {"season": season, "through": str(sched["game_date"].max())[:10], "rows": team_rows}
 
     # ---- games.json: the season's finals, most recent first
     g26 = tg[(tg["season"] == season) & (~tg["postseason"]) & tg["is_home"]].copy()
@@ -151,15 +153,17 @@ def bake() -> dict:
     meta = {
         "asof": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "season": season,
+        "through": str(sched["game_date"].max())[:10],
         "seasons": sorted(int(s) for s in ts["season"].unique()),
         "validation": {
             "gate": "§1 standings reconstruction: PASS — all 32 teams exact on "
-                    "GP/W/L/OTL/Pts/GF/GA/GD/RW/ROW vs the API standings pull (2026-11-15)",
+                    "GP/W/L/OTL/Pts/GF/GA/GD/RW/ROW vs the API standings pull (2026-11-15); "
+                    "§30 repeats it vs the league's own table (2026-12-24)",
             "schedule": "§3(a) B2B gate: PASS — B2B-team win% 0.430 in 3,700 asymmetric games",
             "home_ice": "§3(d) pooled home points share: 0.5502 ± 0.0024 (PASS)",
         },
         "note": "Descriptive only. Every value is a raw mart value or a plain "
-                "rate from the BDL games spine 1988-2026; see pipeline/"
+                "rate from game results 1988-2026 (league files from 2026-27 on); see pipeline/"
                 "RESULTS-HOCKEY.md for the pre-registered reads.",
     }
     return {"meta.json": meta, "era.json": era_doc, "teams.json": teams_doc,
