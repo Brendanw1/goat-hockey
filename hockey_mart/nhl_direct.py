@@ -5,6 +5,11 @@
     python nhl_direct.py --shifts 2025          # SHIFTCHARTS per game (the RAPM unlock)
     python nhl_direct.py --club-schedule 2026  # in-progress season: games WITH scores (32 requests)
     python nhl_direct.py --boxscores 2026      # gamecenter boxscore per finished game
+    python nhl_direct.py --edge                 # NHL EDGE: every tier not yet receipted (§18-§23 data)
+    python nhl_direct.py --edge-tier 1          # one tier: 1 skater-detail, 2 goalie-detail, 3 team,
+                                                # 4-7 skater speed / shot-speed / distance / shot-location
+    python nhl_direct.py --edge-dry-run         # the plan and its request counts, no requests
+    python nhl_direct.py --edge-refresh 2026    # re-pull the season in progress from scratch
     python nhl_direct.py --pilot                # schedule 2025 + plays/shifts for 5 games (§7 gate)
 
 Sources (provenance in KB + RESULTS-HOCKEY §7):
@@ -206,41 +211,182 @@ def club_schedule(con, season: int) -> None:
           f"through {finished[-1]['date']}", flush=True)
 
 
-def pull_edge(con, seasons: list):
-    """EDGE skater-detail per skater per season (api-web, open). Speeds,
-    bursts, distance with league percentiles. Skater ids from the shifts
-    mart (NHL id space). ~900 skaters × seasons at 1.2s pacing."""
-    ids_path = RAW / "edge_skater_ids.json"
-    if ids_path.exists():
-        pids = json.loads(ids_path.read_text())
-    else:
-        # derive from the shifts mart (NHL id space)
-        import pandas as pd
-        mart = MART_ROOT.parent / "hockey_mart" / "data" / "mart" / "shifts.parquet"
-        pids = sorted(int(v) for v in pd.read_parquet(mart)["pid"].dropna().unique())
-        ids_path.write_text(json.dumps(pids))
-    path = RAW / f"edge_skater_detail.pages.jsonl"
-    done = 0
-    for season in seasons:
-        for pid in pids:
-            key = f"{season}_{pid}"
-            if already(con, "nhl_edge", key):
-                continue
-            try:
-                j = get(f"{API_WEB}/edge/skater-detail/{pid}/{season}/2")
-            except urllib.error.HTTPError as e:
-                if e.code in (400, 404):    # skaters with no EDGE report
-                    mark(con, "nhl_edge", key, "empty")
-                    continue
+# ---- NHL EDGE (api-web, open) -------------------------------------------------
+# EDGE reports exist from 2021-22 on (seasonsWithEdgeStats), one per league id
+# per season per game type (2 regular season, 3 playoffs). The universe is the
+# box mart: one request per (NHL id, season, game type) pair that has a
+# box-score row, so none is spent on a pair that cannot exist. Tiers are
+# ordered so an endpoint completes for every season before the next starts:
+# the reads registered in RESULTS-HOCKEY §18-§22 run on tiers 1-3.
+EDGE_SEASON_FLOOR = 2021
+EDGE_GAME_TYPES = (2, 3)
+EDGE_TIERS = {                                     # tier: (file name, endpoint, universe)
+    1: ("skater_detail", "skater-detail", "skater"),
+    2: ("goalie_detail", "goalie-detail", "goalie"),
+    3: ("team", None, "team"),
+    4: ("skater_speed", "skater-skating-speed-detail", "skater"),
+    5: ("skater_shotspeed", "skater-shot-speed-detail", "skater"),
+    6: ("skater_distance", "skater-skating-distance-detail", "skater"),
+    7: ("skater_shotloc", "skater-shot-location-detail", "skater"),
+}
+EDGE_TEAM_ENDPOINTS = {                            # short name -> endpoint (one tier-3 file)
+    "speed": "team-skating-speed-detail",
+    "distance": "team-skating-distance-detail",
+    "shotspeed": "team-shot-speed-detail",
+    "shotloc": "team-shot-location-detail",
+    "zonetime": "team-zone-time-details",
+}
+EDGE_TEAM_IDS = range(1, 35)                       # league ids 1-32 + expansion headroom; unknown ids receipt empty
+
+
+def receipted(con, step, key) -> bool:
+    """True for a pair that has a final receipt — ok, or empty (no report)."""
+    r = con.execute("SELECT status FROM receipts WHERE step=? AND key=?",
+                    (step, str(key))).fetchone()
+    return bool(r and r[0] in ("ok", "empty"))
+
+
+def edge_universe() -> dict:
+    """{(season, game type): {"skater": ids, "goalie": ids}} — every pair with a
+    box-score row from 2021-22 on. Read once per run. The nightly refresh
+    rewrites the box mart, so a torn read is retried before it is raised."""
+    import pandas as pd
+    path = MART_ROOT / "data" / "mart" / "box_player_game.parquet"
+    for attempt in range(3):
+        try:
+            df = pd.read_parquet(path, columns=["nhl_pid", "season", "game_id", "is_goalie"])
+            break
+        except Exception:  # noqa: BLE001 — the parquet is mid-rewrite
+            if attempt == 2:
                 raise
-            with open(path, "a") as f:
-                f.write(json.dumps({"nhl_pid": pid, "season": season, **j},
-                                   separators=(",", ":")) + "\n")
-            mark(con, "nhl_edge", key, "ok" if j else "empty")
-            done += 1
-            if done % 50 == 0:
-                print(f"edge: {done} pulled...", flush=True)
-    print(f"edge: {done} skater-seasons pulled")
+            time.sleep(5)
+    df = df[df["season"] >= EDGE_SEASON_FLOOR]
+    df = df.assign(game_type=(df["game_id"] // 10000) % 100)   # 2025020001 -> 2 regular, 3 playoffs
+    out = {}
+    for (season, gt), rows in df.groupby(["season", "game_type"]):
+        goalie = rows["is_goalie"].astype(bool).to_numpy()
+        out[(int(season), int(gt))] = {
+            "skater": sorted(int(v) for v in rows.loc[~goalie, "nhl_pid"].unique()),
+            "goalie": sorted(int(v) for v in rows.loc[goalie, "nhl_pid"].unique()),
+        }
+    return out
+
+
+def edge_groups(tier: int, universe: dict) -> list:
+    """[(season, season id, game type, [(id, [(endpoint, url)])])] in pull order:
+    the season in progress first (most perishable, and what the site shows),
+    then newest completed to oldest; regular season before playoffs."""
+    _, endpoint, kind = EDGE_TIERS[tier]
+    cur = current_season()
+    seasons = (range(EDGE_SEASON_FLOOR, cur + 1) if kind == "team"
+               else (s for s, _ in universe))
+    seasons = sorted(set(seasons), key=lambda s: (s != cur, -s))
+    groups = []
+    for season in seasons:
+        sid = f"{season}{season + 1}"
+        for gt in EDGE_GAME_TYPES:
+            if (season, gt) not in universe:
+                continue                      # no box-score rows: no playoff round yet
+            ids = EDGE_TEAM_IDS if kind == "team" else universe[(season, gt)][kind]
+            items = []
+            for pid in ids:
+                eps = (EDGE_TEAM_ENDPOINTS.items() if kind == "team" else ((endpoint, endpoint),))
+                items.append((pid, [(short, f"{API_WEB}/edge/{e}/{pid}/{sid}/{gt}") for short, e in eps]))
+            if items:
+                groups.append((season, sid, gt, items))
+    return groups
+
+
+def edge_key(sid: str, gt: int, pid: int, endpoint: str | None = None) -> str:
+    return f"{sid}_{gt}_{pid}" + (f"_{endpoint}" if endpoint else "")
+
+
+def edge_file(name: str, sid: str, gt: int) -> Path:
+    return RAW / f"edge_{name}_{sid}_{gt}.pages.jsonl"
+
+
+def edge_refresh(con, season: int) -> None:
+    """Drop the season in progress's EDGE receipts and files so it is pulled
+    anew. A finished season is refused: it is static, its archive is never
+    rewritten, and a second file for it would strand the first."""
+    if season != current_season():
+        raise SystemExit(f"--edge-refresh: {season} is not the season in progress ({current_season()})")
+    sid = f"{season}{season + 1}"
+    dropped = 0
+    for name, _, _ in EDGE_TIERS.values():
+        dropped += con.execute("DELETE FROM receipts WHERE step=? AND substr(key,1,8)=?",
+                               (f"nhl_edge_{name}", sid)).rowcount
+    con.commit()
+    files = list(RAW.glob(f"edge_*_{sid}_*.pages.jsonl*"))
+    for p in files:
+        p.unlink()
+    print(f"edge refresh {sid}: {dropped} receipts and {len(files)} file(s) dropped", flush=True)
+
+
+def pull_edge(con, tiers: list, dry: bool = False, limit: int | None = None) -> bool:
+    """Pull the given EDGE tiers in order. True once every pair has a receipt.
+
+    One file per endpoint, season and game type (edge_<tier>_<season><season+1>_<gt>
+    .pages.jsonl; rows = the response under nhl_pid|team_id, season, game_type).
+    A finished season is archived — verify-then-delete — when every pair in its
+    file is receipted; the season in progress keeps its raw file because its
+    universe grows. dry prints the plan only. limit stops after that many
+    requests (a test run: nothing fails, the next run continues from receipts).
+    """
+    universe = edge_universe()
+    made = 0
+    complete = True
+    for tier in tiers:
+        name, _, kind = EDGE_TIERS[tier]
+        step = f"nhl_edge_{name}"
+        groups = edge_groups(tier, universe)
+        pulled = 0
+        for season, sid, gt, items in groups:
+            path = edge_file(name, sid, gt)
+            todo = [(pid, short, url) for pid, urls in items for short, url in urls
+                    if not receipted(con, step, edge_key(sid, gt, pid, short if kind == "team" else None))]
+            if dry:
+                if todo:
+                    print(f"  {sid} gt{gt}: {len(todo)} to pull, {len(items)} pairs", flush=True)
+                continue
+            for pid, short, url in todo:
+                if limit is not None and made >= limit:
+                    print(f"edge: --edge-limit {limit} reached ({made} requests)", flush=True)
+                    return False
+                key = edge_key(sid, gt, pid, short if kind == "team" else None)
+                try:
+                    j = get(url)
+                except urllib.error.HTTPError as e:
+                    if e.code in (400, 404):        # no EDGE report for this pair
+                        mark(con, step, key, "empty")
+                        made += 1
+                        continue
+                    raise
+                row = dict(j, **({"team_id": pid, "endpoint": EDGE_TEAM_ENDPOINTS[short]}
+                                  if kind == "team" else {"nhl_pid": pid}),
+                           season=sid, game_type=gt)
+                append_rows(path, [row])
+                mark(con, step, key, "ok" if j else "empty")
+                made += 1
+                pulled += 1
+                if pulled % 200 == 0:
+                    print(f"edge tier {tier} {name} {sid} gt{gt}: {pulled} pulled...", flush=True)
+            # A finished season's file is complete: archive it. The season in
+            # progress is appended to on later runs and an archive is never
+            # rewritten, so archiving it would strand every later row.
+            if (season < current_season() and items and all(
+                    receipted(con, step, edge_key(sid, gt, pid, short if kind == "team" else None))
+                    for pid, urls in items for short, _ in urls)):
+                archive(path)
+        left = sum(1 for season, sid, gt, items in groups for pid, urls in items for short, _ in urls
+                   if not receipted(con, step, edge_key(sid, gt, pid, short if kind == "team" else None)))
+        complete &= left == 0
+        total = sum(len(items) * len(items[0][1]) for _, _, _, items in groups)
+        print(f"edge tier {tier} {name}: {pulled} pulled, {total - left} of {total} requests receipted, "
+              f"{left} left", flush=True)
+        if dry and left:
+            print(f"  {left} requests, about {left * PAUSE_S / 3600:.1f} h at {PAUSE_S}s pacing", flush=True)
+    return complete
 
 
 def main():
@@ -254,8 +400,17 @@ def main():
     ap.add_argument("--club-schedule", type=int, metavar="SEASON",
                     help="season in progress: game list with scores in one request per club")
     ap.add_argument("--pilot", action="store_true", help="schedule 2025 + 5 games of plays+shifts (§7)")
-    ap.add_argument("--edge", nargs=1, metavar="SEASONPAIR",
-                    help="EDGE skater-detail pull, e.g. --edge 20242025")
+    ap.add_argument("--edge", action="store_true",
+                    help="pull every NHL EDGE tier that is not yet receipted (tiers 1-7, in order)")
+    ap.add_argument("--edge-tier", type=int, metavar="N",
+                    help="one EDGE tier only: 1 skater-detail, 2 goalie-detail, 3 team, "
+                         "4 skating-speed, 5 shot-speed, 6 skating-distance, 7 shot-location detail")
+    ap.add_argument("--edge-dry-run", action="store_true",
+                    help="print the EDGE plan and its request counts; make no requests")
+    ap.add_argument("--edge-refresh", type=int, metavar="SEASON",
+                    help="drop the season in progress's EDGE receipts and files so it is pulled again")
+    ap.add_argument("--edge-limit", type=int, metavar="N",
+                    help="stop after N requests (test runs); nothing fails, the next run continues")
     args = ap.parse_args()
     RAW.mkdir(parents=True, exist_ok=True)
     con = state()
@@ -277,8 +432,13 @@ def main():
                 print(f"schedule {season}: {len(games)} game ids")
         if args.club_schedule:
             club_schedule(con, season)
-        if args.edge:
-            pull_edge(con, args.edge)
+        if args.edge or args.edge_tier or args.edge_dry_run or args.edge_refresh:
+            if args.edge_refresh:
+                edge_refresh(con, args.edge_refresh)
+            tiers = [args.edge_tier] if args.edge_tier else list(EDGE_TIERS)
+            done = pull_edge(con, tiers, dry=args.edge_dry_run, limit=args.edge_limit)
+            if not done and not (args.edge_dry_run or args.edge_limit):
+                raise SystemExit("EDGE pull incomplete — receipts hold, re-run to continue")
         if args.plays or args.pilot:
             gids = games_for_season(con, season)
             sample = gids[:5] if args.pilot else gids

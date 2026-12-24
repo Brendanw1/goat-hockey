@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rawio import lines as zst_lines  # noqa: E402
+from rawio import each_file as raw_each, lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
@@ -218,39 +218,67 @@ def main() -> None:
     for nhl_pid, nm in nhl_name_by_id.items():
         impact_by_norm[norm_name(nm)] = nhl_pid
 
-    # EDGE skating data (league api-web edge/skater-detail, pulled per NHL pid
-    # per season). Rows: {nhl_pid, season: "20242025", skatingSpeed: {...},
-    # burstsOver20, totalDistanceSkated, topShotSpeed}. Keyed for the player
-    # page by norm name (same join pattern as impact).
+    # EDGE skating data (league api-web edge/skater-detail, pulled per NHL id,
+    # season and game type into edge_skater_detail_<season><season+1>_<gt>;
+    # 22+ mph bursts from edge_skater_speed_*). Regular season only — the page
+    # shows season totals — keyed by the player's norm name (the impact join)
+    # and by start year, which is what the page labels. Read through rawio: a
+    # finished season exists only as .zst, and a tier being pulled is appended
+    # to while this runs, so a torn last line is skipped and counted.
     edge_by_norm = defaultdict(dict)
-    edge_path = RAW / "edge_skater_detail.pages.jsonl"
-    if edge_path.exists():
-        for line in open(edge_path):
-            r = json.loads(line)
-            nm = nhl_name_by_id.get(r.get("nhl_pid"))
-            if not nm:
-                continue
-            key = norm_name(nm)
-            ss = r.get("skatingSpeed") or {}
-            sm = ss.get("speedMax") or {}
-            bo = (ss.get("burstsOver20") or {})
-            td = r.get("totalDistanceSkated") or {}
-            ts = r.get("topShotSpeed") or {}
-            ov = sm.get("overlay") or {}
-            edge_by_norm[key][r.get("season")] = {
-                "speed_max_mph": sm.get("imperial"),
-                "speed_pct": sm.get("percentile"),
-                "speed_game": (f"{(ov.get('awayTeam') or {}).get('abbrev')} @ "
-                               f"{(ov.get('homeTeam') or {}).get('abbrev')} "
-                               f"{ov.get('gameDate', '')[:10]}" if ov else None),
-                "bursts_20plus": bo.get("value"),
-                "bursts_pct": bo.get("percentile"),
-                "distance_mi": td.get("imperial"),
-                "distance_pct": td.get("percentile"),
-                "top_shot_mph": ts.get("imperial"),
-            }
+    bad_lines = 0
+
+    def edge_rows(pattern: str):
+        nonlocal bad_lines
+        for f in raw_each(RAW, pattern):
+            for line in zst_lines(f):
+                try:
+                    r = json.loads(line)
+                except json.JSONDecodeError:
+                    bad_lines += 1
+                    continue
+                if r.get("game_type", 2) == 2 and r.get("nhl_pid") in nhl_name_by_id:
+                    yield norm_name(nhl_name_by_id[r["nhl_pid"]]), str(r.get("season"))[:4], r
+
+    for key, season, r in edge_rows("edge_skater_detail_*.pages.jsonl"):
+        ss = r.get("skatingSpeed") or {}
+        sm = ss.get("speedMax") or {}
+        bo = ss.get("burstsOver20") or {}
+        td = r.get("totalDistanceSkated") or {}
+        ts = r.get("topShotSpeed") or {}
+        ov = sm.get("overlay") or {}
+        zt = r.get("zoneTimeDetails") or {}
+        edge_by_norm[key][season] = {
+            "gp": (r.get("player") or {}).get("gamesPlayed"),
+            "speed_max_mph": sm.get("imperial"),
+            "speed_pct": sm.get("percentile"),
+            "speed_game": (f"{(ov.get('awayTeam') or {}).get('abbrev')} @ "
+                           f"{(ov.get('homeTeam') or {}).get('abbrev')} "
+                           f"{ov.get('gameDate', '')[:10]}" if ov else None),
+            "bursts_20plus": bo.get("value"),
+            "bursts_pct": bo.get("percentile"),
+            "distance_mi": td.get("imperial"),
+            "distance_pct": td.get("percentile"),
+            "top_shot_mph": ts.get("imperial"),
+            "top_shot_pct": ts.get("percentile"),
+            "oz_ev_pct": zt.get("offensiveZoneEvPercentile"),
+        }
+    for key, season, r in edge_rows("edge_skater_speed_*.pages.jsonl"):
+        if season in edge_by_norm[key]:
+            b22 = (r.get("skatingSpeedDetails") or {}).get("burstsOver22") or {}
+            edge_by_norm[key][season]["bursts_22"] = b22.get("value")
+    if bad_lines:
+        print(f"EDGE: {bad_lines} unreadable line(s) skipped — a tier mid-pull?")
+    print(f"EDGE: {sum(len(v) for v in edge_by_norm.values())} skater-seasons for "
+          f"{len(edge_by_norm)} players, seasons {sorted({s for v in edge_by_norm.values() for s in v})}")
     for p in players:
-        nhl_pid = impact_by_norm.get(norm_name(p["name"] or ""))
+        pkey = norm_name(p["name"] or "")
+        # EDGE attaches by the player's own name, independent of the impact
+        # floor below. Until 2026-12-23 this read edge_by_norm[key] with the
+        # parse loop's leftover key: every player got the last row's EDGE.
+        if pkey in edge_by_norm:
+            p["edge"] = edge_by_norm[pkey]
+        nhl_pid = impact_by_norm.get(pkey)
         if nhl_pid is None or nhl_pid not in counts.index:
             continue
         toi = nhl_toi.get(nhl_pid, 0)
@@ -271,8 +299,6 @@ def main() -> None:
             "xg_share": round(100 * x_f / (x_f + x_a), 1) if x_f + x_a else None,
             "on_toi_min": round(toi / 60),
         }
-        if key in edge_by_norm:
-            p["edge"] = edge_by_norm[key]
 
     doc = {
         "season": 2025,

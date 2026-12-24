@@ -131,7 +131,9 @@ export type PlayerRow = {
              ixg_attempts?: number };
   edge?: Record<string, { speed_max_mph: number | null; speed_pct: number | null;
              speed_game: string | null; bursts_20plus: number | null; bursts_pct: number | null;
-             distance_mi: number | null; distance_pct: number | null; top_shot_mph: number | null }>;
+             distance_mi: number | null; distance_pct: number | null; top_shot_mph: number | null;
+             gp?: number | null; top_shot_pct?: number | null; oz_ev_pct?: number | null;
+             bursts_22?: number | null }>;
 };
 export type PlayersDoc = {
   season: number; coverage: { games_pulled: number; note: string };

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.goat-hockey.edge-pull</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/zsh</string>
+    <string>/Users/brendanwaterval/Projects/goat-hockey/hockey_mart/edge_pull.sh</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/brendanwaterval/Projects/goat-hockey/hockey_mart</string>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>60</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>/tmp/goat_edge_pull_launchd.log</string>
+  <key>StandardErrorPath</key><string>/tmp/goat_edge_pull_launchd.log</string>
+</dict></plist>

@@ -1318,3 +1318,126 @@ and 2016-17 appeared in the season list. That the site updates from R2
 without a redeploy was checked directly: production deployment created
 20:40:27 UTC; meta.json re-baked and uploaded 20:41:56 UTC; the live hub
 then rendered the 20:41 bake stamp with no deployment in between.
+
+---
+
+## §18–§23 — PRE-REGISTERED (2026-12-24, before any run): what NHL EDGE is worth
+
+Owner direction (2026-12-23): "make sure we have the NHL Edge data … build
+some more models and quantify stuff." Before this section nothing
+statistical had been computed on EDGE data; the 2024-25 skater rows on disk
+since 2026-11-16 were used only to confirm the API's response shape.
+
+**Data.** The complete EDGE pull — `hockey_mart/nhl_direct.py --edge`
+(tiers 1–7, `EDGE_TIERS`; 39,032 requests at about 36 a minute):
+skater-detail, goalie-detail, team detail (five endpoints) and the four
+skater detail endpoints, for every league id with a box-score row (the box
+mart is the universe), 2021-22 → 2026-27, regular season and playoffs.
+Live probes 2026-12-23: skater-detail identical in shape to the 2026-11-16
+pull; the goalie and team endpoints answer (team zone time included — the
+dictionary's hazard 9 is out of date). Mart: `pipeline/build_edge_mart.py`
+→ `edge_skater_season`, `edge_goalie_season`, `edge_team_season` (plus long
+17-area tables). Reports: `hockey_mart/models/edge_reads/`.
+
+**Rules common to every read** unless it says otherwise. Regular season
+only. Completed seasons 2021-22 … 2025-26; 2026-27 is in progress and is
+descriptive only, never in a gated read. Games floor: EDGE
+`player.gamesPlayed` ≥ 20 in every season a row contributes to. Rank
+statistic: Spearman. Interval: 95% percentile bootstrap over players,
+2,000 resamples. A pooled adjacent-season correlation is the mean Fisher z
+over the five pairs, back-transformed. The API's own percentiles are never
+an input — they rank the same raw value — reads use raw values, per game
+where a count.
+
+**Data checks (reported, not verdicts).** V1 completeness: ok + empty
+receipts equal the universe per tier (7,252 / 902 / 1,870). V2 identity in
+the mart: the 17 shot areas sum to the location totals within 1% for ≥ 99%
+of rows; EDGE games played equals box-mart games played for ≥ 99% of
+matched skater-seasons. V3: five random stored rows re-requested equal
+what was stored.
+
+**§18 Reliability — which EDGE metrics are traits.** Adjacent-season pairs
+(2021-22→22-23 … 2024-25→25-26), skaters above the floor in both seasons.
+Metrics: top shot speed; max skating speed; 20+ mph bursts per game (22+
+mph once tier 4 lands); distance per game (per 60 once tier 6 lands);
+average shot speed (tier 5); even-strength offensive-zone share; high-slot
+share of shots on goal (`high` / `all`, ≥ 30 SOG). GATE per metric: ρ ≥
+0.60 TRAIT (usable in a projection as is) · 0.30–0.59 MIXED (needs
+multi-year pooling) · < 0.30 SITUATIONAL (context, not skill).
+
+**§19 Skating aging.** Delta method. For each pair and skater above the
+floor: Δ = value(t+1) − value(t); mean Δ by age at the pair's midpoint (1
+January of the year after the later season starts); cumulative curve
+anchored at age 23, in % of that level. Metrics: top speed, bursts per
+game, distance per game. Age bins with n ≥ 50 are reported. GATE: the
+slope of mean Δ for ages ≥ 29 is below zero with the interval excluding
+zero (top speed) → DECLINE MEASURED, % per year reported for each metric;
+otherwise NO DECLINE RESOLVED. Peak age is reported, not gated.
+
+**§20 Does skating add to a production projection?** Target: points per 60
+minutes in season t+1 (box mart). Rows: skaters above the floor in t and
+t+1. Folds, strictly forward: train on every pair whose target season
+precedes the test season; test seasons 2023-24, 2024-25, 2025-26.
+Baseline features (season t): points/60, goals/60, shots/60, TOI per game,
+age, position. EDGE block: max speed, bursts per game, distance per game,
+even-strength offensive-zone share. Ridge, features standardized on the
+training rows, alpha by inner leave-one-season-out. GATE: pooled
+out-of-sample MAE improves by ≥ 2% over the baseline AND test-set Spearman
+does not fall by more than 0.005 → PASS, skating carries projection
+signal. Otherwise FAIL. Coefficient signs are reported. Observational:
+linemates and role are not controlled.
+
+**§21 Goalie danger split.** Adjacent-season pairs, goalies above the floor
+in both. From `shotLocationSummary`: save% on all, high, mid and long
+shots. EDGE goals-saved-above-expected: the league's conversion rate per
+shot area (goals against / shots against over all goalies, weighted),
+summed over the goalie's shots against by area, minus actual goals
+against, per 60 minutes (box-mart TOI). GATE: at least one of high / mid /
+long save% repeats more than all-situation save% AND the area-based GSAX
+repeats at least 0.05 above it → PASS, the danger split carries
+information raw save% lacks. Otherwise FAIL: raw save% already carries the
+signal.
+
+**§22 Zone time against possession.** Team-seasons, 32 × 5 = 160. Even
+strength and all-situation offensive-zone share from the team feed against
+our own Corsi-for %, goals-for % and points % (Spearman); then
+leave-one-season-out predictions of goals-for % from CF% alone versus CF%
+plus zone share. GATE: mean held-out R² gain ≥ +0.03 → COMPLEMENTARY;
+below → REDUNDANT WITH CORSI. Player level, descriptive and not gated:
+skaters' even-strength offensive-zone share against their on-ice CF%
+(2025-26).
+
+**§23 Shot speed and finishing.** Rows: skaters ≥ 20 games and ≥ 30 shots
+on goal. Target: shooting % (goals / SOG). Location first: high-slot share
+of SOG. Then shot speed: average, top, and the share of tracked attempts
+at ≥ 80 mph. Ridge, standardized, trained on 2021-22 … 2024-25, tested on
+2025-26. GATE: on the test season the partial Spearman between predicted
+and actual shooting % — both residualized on high-slot share — is ≥ 0.10
+with the interval excluding zero → PASS, shot speed carries finishing
+information beyond location. Otherwise FAIL. Declared sensitivity: mid and
+long shares added to the location block.
+
+Run order once the data lands: mart → V2 → §18, §19, §21 → §22 (team half
+after tier 3) → §20 → §23 (after tier 5). Verdicts are new sections below;
+nothing above is edited after a run.
+
+## §18 OPS NOTE (2026-12-24, before the reads): the site's EDGE block was one skater's
+
+Found while fixing the read path, before any §18–§23 work.
+`build_players.py` attached the EDGE block with `edge_by_norm[key]`, where
+`key` was the parsing loop's leftover variable, not the player's. Every
+player who passed the impact floor got the last row parsed from the file:
+869 players, one identical block (21.467 mph, 8 bursts, 2.73 mi), McDavid
+included. The 2026-11-16 verification passed because the last row at that
+moment happened to be Pettersson's; the file kept growing after it.
+
+Also: the block read the plain `edge_skater_detail.pages.jsonl`, archived
+to `.zst` on 2026-11-20 — the next rebuild would have dropped EDGE
+silently (the rawio failure, again).
+
+Fixed: the block joins on the player's own normalized name, attaches
+independently of the impact floor, reads through `rawio`, and is keyed by
+season start year (the page label had been rendering `20242025-42026`).
+A test rebuild on 2026-12-24 gave 84 players with EDGE and 84 distinct
+blocks. The export is rebuilt and published only after the pull lands.
+Hazard 14 in the data dictionary.
