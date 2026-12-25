@@ -1,0 +1,41 @@
+        what  season        game      pid             name  play_by_play  box_table  league_log
+0    assists    2026  2026020103  8480797       J. Farabee             1          0           0
+1    assists    2026  2026020103  8483495         S. Nemec             1          2           2
+2    assists    2026  2026020131  8482482        A. Wilsby             2          3           3
+3    assists    2026  2026020134  8482758      V. Koivunen             1          0           0
+4    assists    2026  2026020143  8482516        M. Kessel             1          0           0
+5    assists    2026  2026020150  8475848     B. Gallagher             1          0           0
+6    assists    2026  2026020235  8480748      K. Sherwood             1          0           0
+7    assists    2026  2026020372  8482858         R. Evans             1          0           0
+8    assists    2026  2026020134  8471724        K. Letang             0          1           1
+9    assists    2026  2026020143  8475170        B. Schenn             0          1           1
+10   assists    2026  2026020150  8484136        M. Sasson             0          1           1
+11   assists    2026  2026020235  8485402          M. Misa             0          1           1
+12   assists    2026  2026020249  8474563       D. Doughty             0          1           1
+13   assists    2026  2026020308  8475151      K. Palmieri             0          1           1
+14   assists    2026  2026020372  8484800        B. Catton             0          1           1
+15   assists    2026  2026020594  8478460      Z. Werenski             0          1           1
+16  pp goals    2025  2025020458  8476881         T. Hertl             1          0           0
+17  pp goals    2025  2025020734  8475184       C. Kreider             1          0           0
+18  pp goals    2025  2025020834  8477409     C. Verhaeghe             1          0           0
+19  pp goals    2026  2026020348  8482142      J. Drysdale             1          0           0
+20  pp goals    2026  2026020372  8481554         K. Kakko             1          0           0
+21  pp goals    2026  2026020408  8478038         D. Toews             1          0           0
+22  pp goals    2025  2025020739  8477956      D. Pastrnak             0          1           1
+23  pp goals    2025  2025020958  8480039         M. Necas             0          1           1
+24  pp goals    2025  2025020972  8477940        N. Ehlers             0          1           1
+25  pp goals    2025  2025021079  8484873        C. Hutson             0          1           1
+26  pp goals    2025  2025021107  8479385         J. Kyrou             0          1           1
+27  pp goals    2025  2025021120  8482720         M. Knies             0          1           1
+28  pp goals    2025  2025021127  8479542         B. Hagel             0          1           1
+29  pp goals    2025  2025021291  8482155    A. Laferriere             0          1           1
+30  pp goals    2026  2026020046  8479337     A. DeBrincat             0          1           1
+31  pp goals    2026  2026020131  8476539  J. Marchessault             0          1           1
+32  pp goals    2026  2026020372  8482858         R. Evans             0          1           1
+33  pp goals    2026  2026020547  8477989        C. Dvorak             0          1           1
+                pbp_right      box_right     
+                      sum size       sum size
+what     season                              
+assists  2026           0   16        16   16
+pp goals 2025           0   11        11   11
+         2026           0    7         7    7

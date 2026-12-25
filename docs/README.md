@@ -21,6 +21,7 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - **[Report: before and after the December 2026 repair](research/2026-12-before-after/report.md)** ([Word](research/2026-12-before-after/goat-hockey-before-and-after.docx))
 - [Current standings and team stats, §30: results](research/2026-12-current-season/RESULTS.md) and its [pre-registration](research/2026-12-current-season/REGISTRATION-30.md)
 - [Expected goals repair, §31: results](research/2026-12-xg-refit/RESULTS.md) and its [pre-registration](research/2026-12-xg-refit/REGISTRATION-31.md)
+- [Passing and the power play in the rankings, §32-§35: results](research/2026-12-passing/RESULTS.md), the [full table](research/2026-12-passing/rankings-to-check.csv) and pre-registrations [§32-§33](research/2026-12-passing/REGISTRATION-32-33.md), [§34](research/2026-12-passing/REGISTRATION-34.md), [§35](research/2026-12-passing/REGISTRATION-35.md)
 - [Player pages, name matching and links](research/2026-12-player-pages/README.md)
 
 ## Kept elsewhere on purpose

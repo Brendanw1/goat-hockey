@@ -1,0 +1,13 @@
+        games  rows     pp
+season                    
+2025       30  1080  79690
+2026       30  1080  84221
+count    60.0
+mean     36.0
+std       0.0
+min      36.0
+25%      36.0
+50%      36.0
+75%      36.0
+max      36.0
+dtype: float64

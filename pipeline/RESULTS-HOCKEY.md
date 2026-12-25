@@ -1539,3 +1539,11 @@ First run: P1, P2, V3, M1 and M4 FAIL, the rest pass, nothing ships. P1 and V3 w
 checks (goalie assists are 0 in the box table; shootouts counted), P2 is 392 shots with an empty on-ice
 list, M1 is a real calibration fault. Repairs and unchanged marks in
 `docs/research/2026-12-passing/REGISTRATION-35.md`. No third run.
+
+## §32-§35 VERDICT (2026-12-24, second run): passing ranks better; P1 and V3 FAIL, so nothing ships
+PASS: P2, P3, P4, P5 (better), M1, M2, V1, V2, V4, V5. FAIL: P1 (99.1%, needed 99.5%), V3 (98.98%, needed
+99%), M4, M5. Own xG plus expected first assists predicts next on-minus-off team goals at r 0.469
+against 0.350 for own xG (gain 0.085 to 0.153). P1: 9 goals of 2026-27 had assists changed by the league after
+the pull; the box scores are right. The passer model fails M4 and M5, so the flat share is used in both
+states. Publishing despite P1 and V3 is Brendan's ruling, not taken here. Details in
+`docs/research/2026-12-passing/RESULTS.md`.

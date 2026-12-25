@@ -1,0 +1,86 @@
+{
+ "ev": {
+  "recalibration": {
+   "slope": 1.532,
+   "C": 0.283,
+   "L": 0.283,
+   "R": 0.291,
+   "D": 1.025
+  },
+  "training_goals": 65896,
+  "gain": {
+   "cpos": 0.261,
+   "prev_cand": 0.205,
+   "gap": 0.19,
+   "shot_type": 0.087,
+   "c_ud": 0.054,
+   "pe": 0.049,
+   "dist": 0.039,
+   "prev_shooter": 0.027,
+   "c_spg": 0.022,
+   "flurry_pos": 0.015,
+   "puck_travel_ft": 0.012,
+   "side_gap": 0.009,
+   "spos": 0.007,
+   "c_uy": 0.005,
+   "angle": 0.004,
+   "ny": 0.004,
+   "time_into_shift_s": 0.002,
+   "s_ud": 0.002,
+   "s_uy": 0.002,
+   "s_spg": 0.002,
+   "rebound": 0.001,
+   "rush_v2": 0.001,
+   "prev_own": 0.001,
+   "man": 0.0
+  },
+  "flat": {
+   "C": 0.3314,
+   "D": 0.1281,
+   "L": 0.3227,
+   "R": 0.3329
+  }
+ },
+ "pp": {
+  "recalibration": {
+   "slope": 1.765,
+   "C": 0.869,
+   "L": 1.04,
+   "R": 0.878,
+   "D": 0.658
+  },
+  "training_goals": 19560,
+  "gain": {
+   "gap": 0.349,
+   "prev_cand": 0.165,
+   "c_ud": 0.135,
+   "dist": 0.117,
+   "shot_type": 0.083,
+   "prev_shooter": 0.043,
+   "cpos": 0.032,
+   "c_spg": 0.018,
+   "flurry_pos": 0.008,
+   "c_uy": 0.008,
+   "ny": 0.007,
+   "pe": 0.007,
+   "angle": 0.006,
+   "side_gap": 0.005,
+   "man": 0.005,
+   "puck_travel_ft": 0.004,
+   "s_ud": 0.004,
+   "s_uy": 0.002,
+   "s_spg": 0.002,
+   "spos": 0.001,
+   "rebound": 0.0,
+   "rush_v2": 0.0,
+   "time_into_shift_s": 0.0,
+   "prev_own": 0.0
+  },
+  "flat": {
+   "C": 0.2466,
+   "D": 0.2538,
+   "L": 0.2306,
+   "R": 0.2501
+  }
+ }
+}
