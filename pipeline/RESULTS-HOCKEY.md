@@ -1533,3 +1533,9 @@ For each teammate's shot, the chance each skater made the last pass if it scores
 goals, times xG. Must beat the flat share of §32. Gates M1-M4 in
 `docs/research/2026-12-passing/REGISTRATION-34.md`. Games without shift charts are dropped from
 both sides of every rate, in §32 and §33 too. Verdict to follow as its own section.
+
+## §35 — PRE-REGISTERED (2026-12-24, after the first run of §32-§34): repairs, then one second run
+First run: P1, P2, V3, M1 and M4 FAIL, the rest pass, nothing ships. P1 and V3 were faults in the
+checks (goalie assists are 0 in the box table; shootouts counted), P2 is 392 shots with an empty on-ice
+list, M1 is a real calibration fault. Repairs and unchanged marks in
+`docs/research/2026-12-passing/REGISTRATION-35.md`. No third run.
