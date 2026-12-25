@@ -1527,3 +1527,9 @@ to 2026-27. P5 judges on team goals, not on assists. Verdict to follow as its ow
 ## §33 — PRE-REGISTERED (2026-12-24, before any fit): the power play in the rankings
 Own shot model, own minutes, then a total against position average in each state. Gates V1-V5
 in the same file. Verdict to follow as its own section.
+
+## §34 — PRE-REGISTERED (2026-12-24, before any passing number): a passer model
+For each teammate's shot, the chance each skater made the last pass if it scores, learned from
+goals, times xG. Must beat the flat share of §32. Gates M1-M4 in
+`docs/research/2026-12-passing/REGISTRATION-34.md`. Games without shift charts are dropped from
+both sides of every rate, in §32 and §33 too. Verdict to follow as its own section.
