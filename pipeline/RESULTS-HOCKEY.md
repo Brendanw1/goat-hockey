@@ -1518,3 +1518,12 @@ On 2026-27 (600 games, 25,679 shots) the live model has AUC 0.7485 and the repai
 passed. xG/60 now uses even-strength regular-season minutes. The old rate also counted
 playoff minutes, which the registration missed. Details in
 `docs/research/2026-12-xg-refit/RESULTS.md`.
+
+## §32 — PRE-REGISTERED (2026-12-24, before any rate is computed): passing in the rankings
+Estimated first assists at equal strength added to own xG. Gates P1-P5 in
+`docs/research/2026-12-passing/REGISTRATION-32-33.md`, tested on 2024-25 to 2025-26 and 2025-26
+to 2026-27. P5 judges on team goals, not on assists. Verdict to follow as its own section.
+
+## §33 — PRE-REGISTERED (2026-12-24, before any fit): the power play in the rankings
+Own shot model, own minutes, then a total against position average in each state. Gates V1-V5
+in the same file. Verdict to follow as its own section.
