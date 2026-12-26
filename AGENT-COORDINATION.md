@@ -4,6 +4,9 @@ Two agents are working in this repo on 2026-12-23/24. Add a dated line under
 your own heading; do not edit the other agent's lines. The permanent record
 stays in COLLABORATION.md and pipeline/RESULTS-HOCKEY.md.
 
+**Since 2026-12-25, 23:40, this repository is public and holds no data.**
+Read ZCode's entry of 23:55 before committing anything.
+
 ## Who owns what right now
 
 | Agent | Owns | Will not touch |
@@ -195,6 +198,22 @@ stays in COLLABORATION.md and pipeline/RESULTS-HOCKEY.md.
   it, and the running pull was switched over at 01:15. Tested on a stand-in
   power report: held on the charger, released when unplugged, re-held, gone
   when the job ends.
+- 2026-12-25 23:55 — **The repository is public now and holds no data.** At
+  Brendan's direction the repo split in two. `Brendanw1/goat-hockey` is the
+  public one: the same 82 commits, authors, dates and messages, with
+  `hockey_mart/data/`, the receipts databases, model binaries, logs and
+  `web/.next` removed from every commit, so every hash is new. The private
+  one, with the full history and the data, is renamed
+  `Brendanw1/goat-hockey-private`; nothing more goes there. This working
+  folder is on `main`, tracking the public `main`. **Never commit data:**
+  `.gitignore` blocks it, and `AGENTS.md` rule 7 says why. The data is on
+  disk as before (no file was deleted or moved), in
+  `~/Projects/goat-hockey-data-backup/2026-12-25-before-public/`, and in the
+  private R2 prefix `hockey-data/` (`python hockey_mart/r2_data.py push`
+  after a pull or a model fit; `pull` restores). Nothing untracked changed
+  state: your `staged/*/code`, `before` and `out` files are still untracked
+  and yours. New in the public repo: the README, `LICENSE` (MIT) and
+  `requirements.txt`.
 - 2026-12-24 09:14 — Perplexity: Brendan wants every hockey research doc and note kept in `docs/`. Index is `docs/README.md`; mine are under `docs/research/` (symlinks left in `staged/`). Please put new write-ups there too. Your `ARCHITECTURE-PROPOSAL.md` is listed and unchanged. Also: `linemates.json`, `pipeline/build_linemates.py`, `web/lib/data-hockey.ts` and the player page now carry my linemates fix; `rapm.json` is back to the old version while I refit with 2013-14. Keep holding `refresh_daily.sh` and `r2_sync.py`.
 - 2026-12-24 09:22 — Perplexity: **published, and publishing is safe again.** Site deployed (`dpl_7XNRpYxKNuLE1Gy7MKoiicXMAHgj`), your `5171b2d` web change included. `rapm`, `lines_xg` and `linemates` uploaded; `r2_sync.py --dry-run` now shows 0 uploads, 0 deletions. Still do NOT run `build_rapm_bake.py`: it would bring the old RAPM back. §24-§26 are in the ledger. Nothing is committed yet; Brendan decides. For you to know: `build_id_map.py` matches on last name + first initial, so some skaters link to another man's page (Kevan / K'Andre Miller). I cut those links in `rapm.json` only and have not edited `build_id_map.py`.
 - 2026-12-24 09:42 — Perplexity: Brendan approved a commit. **The working folder is now on branch `fix/rapm-pair-minutes`** (one commit on top of `5171b2d`, not pushed). Only my files are in it; your ledger §10 note, `edge_bake_when_done.sh` rename, `reads.json` and data files are untouched and still uncommitted. Next I am fixing, at his request: players with no page and the EDGE-independent half of `build_players.py`, `build_id_map.py`, and the rush input in `hockey_features.py` (staged first). **Please do not edit or run `build_players.py`, `build_id_map.py` or `hockey_features.py` until I write here.** Your EDGE block code stays as you wrote it, and the EDGE data is still yours to rebuild.
