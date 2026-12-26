@@ -1,0 +1,192 @@
+# Implementation plan — a site that says what it shows, any season on request, and the next models
+
+**Status: plan, 2026-12-24 22:00.** Owner direction that evening: do what is
+quick tonight and write down the scope for the rest. Work in this plan
+starts when Perplexity's passing run is committed. Every model item gets a
+ledger section before any run. Every site item ships with a data date.
+
+## Done tonight
+
+- **EDGE on the player pages, published 21:48.** One key, `players.json`:
+  the live pages plus the EDGE block for 1,016 players, 2021-22 to 2026-27,
+  regular season. 1,016 distinct blocks; five spot checks match the raw
+  files; every other field is identical to the file that was live.
+- **Handed to Perplexity, in `AGENT-COORDINATION.md`:**
+  - `pipeline/build_players.py` ranks goals-against average from worst to
+    best (a 9.00 average came out "#1") and keeps every rank, so a plain
+    rebuild turns "#2 wins" chips into "#702 goals". The live ranks come
+    from its staged `patch_rest.py`, not from the committed builder. I
+    published the live ranks unchanged.
+  - The corrected season tables (its §25) applied to the live path, at the
+    owner's request.
+
+## What the site looks like tonight
+
+Measured 2026-12-24 21:50.
+
+- **42 top-level documents.** Five carry a data date (`through`): `meta`,
+  `teams`, `stats`, `leaders`, `rankings`. None carries a build time as a
+  field.
+- **Season selection:** `/leaders`, `/styles`, and the box-score explorer.
+  Every other page shows one fixed season.
+- **Built on completed or dead data:** `/lines` and linemates (2025-26),
+  `/rankings` (through 2026-04-16), `calibration`, `clusters` and
+  `toi_projection` (files from 11-20), `gar` (11-24), `odds` and the shots
+  index (11-16).
+- **Shot values:** goals 82,746 and shots on goal 906,494 carry xG. Missed
+  shots, 406,613, are in the table with a location and no value. Blocked
+  shots are not in the table.
+
+## 1. Every page says what it shows
+
+Goal: a visitor can tell which games a page covers and when it was built.
+
+1. `through` and `built_at` on every document. One helper in the bake stamps
+   both. A builder that cannot know its last game writes `"through": null`
+   with a note, never silence.
+2. One `DataDate` component in every page header. Three wordings: "games
+   through 23 Dec" for the season in progress, "final: 2025-26" for a
+   completed season, "closed study, data to 16 Nov" for a dead source.
+3. A rule in the nightly: a document for the season in progress whose
+   `through` is more than three days behind the league schedule is not
+   published, unless the page carries a visible warning. This is the
+   "fresh file date, stale data" trap turned into a check.
+4. Dead sources: take `/odds` down or label it; say on `/leaders` that the
+   league lists stop in November; say on the player page that EDGE is
+   regular season and which seasons.
+
+Acceptance: every page prints a data date; a document without `through`
+fails the bake.
+
+Size: about a day, mostly per builder.
+
+## 2. Season selection on every stats and model page
+
+Goal: `?season=` everywhere; the default is the season in progress.
+
+1. One `SeasonSelect` component, taken from the one `/leaders` uses.
+2. Per-season documents with an index. `box_season_<year>.json` beside
+   `box_seasons.json` is the pattern.
+3. In order of how far back the data reaches:
+   - standings, teams, periods: 1988-89 on;
+   - box stats: 2005-06 on;
+   - xG boards, RAPM, GAR: their fitted windows;
+   - lines and linemates: 2010-11 on;
+   - EDGE: 2021-22 on.
+4. A completed season is labelled final; the season in progress says so.
+
+Depends on: section 6, because a selector over mislabeled seasons would
+offer 2015-16 under the name 2014-15.
+
+Size: two to three days.
+
+## 3. Current-season pairs and lines
+
+Tonight `/lines` is 2025-26, and the live shift table has no 2026-27 shifts.
+
+1. Apply Perplexity's 2026-27 shift file (276 empty charts were filled from
+   the league's HTML reports).
+2. `build_lines_mart.py` and `build_linemates.py` take a season; the page
+   defaults to the season in progress.
+3. The minimum shared minutes follows the stage of the season.
+4. Verify against its per-second count (§25, Part D).
+
+Depends on: Perplexity's shift work being committed.
+
+Size: half a day after that.
+
+## 4. Chance quality on missed and blocked shots
+
+Owner request. A missed or blocked shot cannot be a goal, so one number is
+the wrong shape. Two numbers fit:
+
+- **On-net probability:** how often an attempt from that spot, of that type,
+  in that situation reaches the net.
+- **Chance quality:** how often it becomes a goal. That is on-net
+  probability times finishing, and finishing is today's xG.
+
+Work:
+
+1. A ledger section before any fit (xG v3).
+2. Add blocked shots to the shot table. They are in the play-by-play. Their
+   coordinates are thinner than for shots and have to be checked first.
+3. Fit on every attempt. Handle the 2023-24 recording change. Train through
+   2024-25 and test on games no version has seen (after 2026-12-22, the §31
+   rule).
+4. Gates: calibrated within each season; on on-net shots not worse than the
+   live model (§31's Y2); missed and blocked shots each calibrated.
+5. Site: the shot map colors every attempt by chance quality, as a toggle
+   beside today's xG. The boards stay on today's xG until a verdict says
+   otherwise.
+
+Depends on: section 6. Passing features are an input if §34 passes.
+
+Size: two to three days.
+
+## 5. The EDGE reads, §18 to §23
+
+Pre-registered 2026-12-24. All seven tiers land about 01:35 on 12-25.
+
+1. Build the EDGE tables: skater, goalie and team by season, plus the
+   seventeen-area tables.
+2. Run the six reads and record the verdicts.
+3. Only then decide what goes on the site: an EDGE boards page, skating
+   aging.
+
+Size: one to two days.
+
+## 6. Corrected season tables, applied
+
+Tonight the live `xg_features_v65` and `component_events` still label about
+a third of their rows with the wrong season.
+
+1. Replace the play-by-play files with the corrected set.
+2. Rebuild both tables with `season = game_id // 1_000_000`.
+3. Keep the live xG. It passed on unseen 2026-27 games in §31, and two
+   refits on corrected seasons did not beat it.
+4. Rerun what reads season labels: component GAR by season, and the §15
+   clusters, which need a rerun in any case.
+
+Check: no row whose label disagrees with its game id; 16 seasons; 2013-14
+present; no season twice.
+
+Size: half a day, mostly verification. Owner's direction, 2026-12-24: apply.
+
+## 7. Small cleanups
+
+- `build_players.py`: carry the live leaderboard logic into the builder
+  (goals-against average ascending, real appearances only).
+- `/odds`: take down or label.
+- `npm run lint` crashes (`FlatCompat` in `eslint.config.mjs`).
+- `hockey_mart/pause_window.sh`: retired to `hockey_mart/retired/` on
+  2026-12-24 at 21:55. Nothing loaded it; it held `pkill -f "nhl_direct.py"`.
+- Move the `xg_v1` builder from `staged/` into `pipeline/`.
+- `shots_index.json` is from 11-16 while the per-game shot files are
+  current: rebuild it or say so.
+
+Size: half a day together.
+
+## 8. Then the scaffold
+
+Makefile and dbt, decided 2026-12-24, on its own branch in a second
+worktree. Data leaves git before the next data commit. Steps as in
+`ARCHITECTURE-PROPOSAL.md`, section 7.
+
+## Order
+
+| Step | Section | Waits for |
+|---|---|---|
+| 1 | 6. Corrected season tables | Perplexity's passing run |
+| 2 | 7. Small cleanups | nothing |
+| 3 | 1. Data date on every page | nothing |
+| 4 | 3. Current-season pairs | Perplexity's 2026-27 shifts |
+| 5 | 5. EDGE reads | the pull, about 01:35 |
+| 6 | 4. Chance quality on every attempt | step 1, and §34 if passing is used |
+| 7 | 2. Season selection | steps 1 and 4 |
+| 8 | 8. Scaffold | the owner's go |
+
+## Decisions for the owner
+
+1. `/odds`: take the page down, or keep it as a labelled closed study?
+2. Shot maps: chance quality as a toggle beside xG, or as the default color?
+3. Which pages get the season selector first: standings, or the model boards?

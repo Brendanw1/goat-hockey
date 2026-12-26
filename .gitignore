@@ -4,12 +4,25 @@ __pycache__/
 *.pyc
 .DS_Store
 node_modules/
-.vercel
+.vercel/
 
-# raw page files are rebuildable from BDL + receipts and blow past GitHub's
-# 100MB limit once plays land; only the zstd archives stay in git
-hockey_mart/data/raw/*.pages.jsonl
-hockey_mart/data/raw_nhl/*.pages.jsonl
+# No data in git. The repository is public. Pulled and derived data lives on
+# disk and in the private R2 backup: hockey_mart/r2_data.py push / pull.
+hockey_mart/data/
+hockey_mart/nhl_state.db
+hockey_mart/nhl_state.db-*
+hockey_mart/models/**/*.txt
+hockey_mart/*.log
+hockey_mart/catboost_info/
+staged/**/data/
+staged/**/models/
+staged/**/backup_*/
+*.parquet
+*.zst
+*.cursor
+*.joblib
+*.pkl
 
 # Next.js build output
 .next/
+*.tsbuildinfo

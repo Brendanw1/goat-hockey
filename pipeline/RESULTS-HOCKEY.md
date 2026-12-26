@@ -1442,6 +1442,36 @@ A test rebuild on 2026-12-24 gave 84 players with EDGE and 84 distinct
 blocks. The export is rebuilt and published only after the pull lands.
 Hazard 14 in the data dictionary.
 
+## §10 RECORD NOTE (2026-12-24, before any re-run): the xG v1 split ran on end-year season tags
+
+`build_xg_model.py` names each fastRhockey file by its own number
+(`SEASONS = [(f"{y}", f"play_by_play_{y}.parquet") ...]`, then
+`d["season"] = int(tag)`) and splits on those tags: train ≤ 2023,
+validation 2024, test 2025. The file number is the season's END year:
+`play_by_play_2025.parquet` holds game ids 2025xxxxxx and `season`
+20242025, which is 2024-25 (checked against the file on 2026-12-24). So
+the run behind the §10 verdict was: train through 2022-23, validation
+2023-24, **test 2024-25**. The §10 registration and verdict above say
+validation 2024-25 and test 2025-26. The reported v1 test figures (AUC
+0.7423, slope 0.993, league −3.0%) describe 2024-25.
+
+Corroboration, with its limit: `xg_v1/report.json` records 5,829 test
+goals; that season's file holds 5,836 even-strength goals (2023-24 has
+5,938, 2025-26 has 5,410). The current code drops rows without a
+coordinate, which would leave about 2,900, so the exact figure was not
+reproduced. The code path is the evidence.
+
+Not affected: XG-G (xG v2) comes from `hockey_features.py`, which labels
+by start year; its validation 2024-25 and test 2025-26 are as registered.
+The mislabeled source files reach both models; the season correction is
+registered as §25 (draft, `staged/2026-12-season-fix/`).
+
+Consequence: xG v1 is the response of the live RAPM and the comparator in
+§24 and §25. Nothing here changes a model. It corrects which season the v1
+test numbers describe, and it means v1 has no recorded test on 2025-26.
+`build_xg_model.py` is left as it ran: it is the record of §10. Hazards 15
+and 16 in the data dictionary.
+
 ## §24 — Stint RAPM, blue-line crossings, pair minutes (2026-12-24)
 Registered before the fits in `docs/research/2026-12-stint-rapm/REGISTRATION.md`
 (kept there while §18-§23 were being written here). RAPM S0-S5 PASS, first without

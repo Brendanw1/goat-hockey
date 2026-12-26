@@ -138,15 +138,23 @@ slope 0.993, league −3.0%.
 2. `x_fixed` not attack-normalized; frame is period-rotated (§0 coords).
 3. `homeTeamDefendingSide` not period-aware — banned.
 4. BDL leaders `name` = stat name; entity nested.
-5. fastRhockey filename = end-year season.
+5. fastRhockey filename = end-year season — except files 2014 to 2018 (see 16).
 6. `strength_code` sparse/absent — derive from skater counts.
 7. Two id spaces; join by norm-name only.
 8. BDL `seasons[]=` array syntax; `postseason=true` lowercase.
-9. NHL EDGE zone-time-detail discontinued (404); draft/picks live.
+9. NHL EDGE `team-zone-time-detail` (singular) is 404; `team-zone-time-details` answers (re-probed 2026-12-23). draft/picks live.
 10. pandas `merge_asof` needs globally-sorted on-key and matching dtypes.
 11. Never mask pipeline exits through `head` (two crashes hidden this way).
 12. `qcut` bins drift between frames (M3 failure) — store train edges.
 13. json.dumps writes literal NaN — sanitize every nullable field.
+14. A leftover loop variable can stand in for a row's own key: 869 player pages showed one skater's EDGE (ledger, §18 ops note). Compute the key from the row, and verify a join on a second row, never one.
+15. Two season conventions for one source: `build_xg_model.py` labels by END year, `hockey_features.py` by start year, so the same split literals mean different seasons (ledger, §10 record note). State the convention next to every split.
+16. Until the source files are replaced (§25): `play_by_play_2014..2018.parquet` hold the season after their name, 2018-19 is on disk twice, and 2013-14 was absent. Never take a season from a file name: `season = game_id // 1_000_000`.
+17. `xg_features_v65.xg_v1` is read by four scripts and written by none that is committed. The scorer is committed (`build_rapm_diag.response_v1`: train through 2023-24, isotonic on 2024-25, seasons by start year), but only Perplexity's staged `run_features.py` calls it to write the column (2026-12-24). A rebuilt mart loses the column unless that builder moves into `pipeline/`. It is the v1 spec refit on a later split than the §10 report, which tested on 2024-25.
+18. A first initial and a surname are not a name. Until 2026-12-24 `build_id_map.py` fell back to them, and 29 league ids linked to another man's page (Todd Bertuzzi to Tyler Bertuzzi, Michael Stone to Mark Stone, five of them a brother). The registry holds recent players, so a retired player's name was missing and the current player with the same initial was taken. Now matched on surname and birth date from the EDGE records; goalies, who have no birth date there, still fall back to full name, then initial and surname, and every fallback is printed.
+19. Shift files are not one game each: game 2025020565 also contains a VGK-SJS game, and about 60 games list every shift twice (Perplexity, 2026-12-24). Count games and stints from ids, never from raw rows.
+20. A fresh file date is not fresh data. `build_games_mart.py` reads the BDL games spine, last pulled 2026-11-15, so `team_game.parquet` and `team_season.parquet` end at 2026-11-14 (325 games of 2026-27). The nightly rebuilds `teams.json`, `games.json`, `periods.json` and `era.json` from that input, and `meta.json` records the build time, so `asof` advances while the data does not (found 2026-12-24). `stats.json`, `leaders.json` and `odds.json` are older still: `build_stats.py` is in no schedule. Only box-score-backed documents follow the season. Check the last game date inside a document, never its `mtime` or `asof`.
+21. The league boxscore carries a final score and no goals by period (2026-12-24). Period splits need the linescore endpoint.
 
 ## 9. Environment hazard (ops, 2026-11-20)
 
@@ -158,3 +166,17 @@ numpy, sklearn imports failed). Rule: NO compiled pip installs into this
 venv - use sklearn-native implementations (sklearn 1.9 ships HDBSCAN) or
 ask the owner for a dedicated env. Recovered by uninstalling the shadow;
 verified back on numpy 1.26.4 / sklearn 1.9.1.
+
+**Sleep (2026-12-24).** A sleeping Mac runs nothing: cron skips the run and
+launchd waits for wake. The EDGE pull stood still for eight hours on 12-24,
+from `Clamshell Sleep` at 00:39 (lid shut, on battery). `edge_pull.sh`,
+`league_pull.sh` and `refresh_daily.sh` now hold the Mac awake while they
+run through `hold_wake.sh <pid>`, which releases the hold the moment the
+charger is off. The first version looked for the charger only when the job
+started. On 12-25 the charger came off in the evening, the hold kept the Mac
+awake on battery, and it shut down at 01:01 at 1%, mid-pull; launchd
+restarted the pull at 01:08 from its receipts. Never hold a Mac awake
+without watching the charger. A closed lid still needs a scheduled wake
+(`sudo pmset repeat wakeorpoweron <days> <time>`), which takes the owner's
+password. Check with `pmset -g log | grep "Entering Sleep"`, and remember
+that a pull only advances while the machine is awake.

@@ -6,7 +6,8 @@ All hockey research, plans and notes live in this folder. New ones go here too.
 - [DATA-DICTIONARY.md](DATA-DICTIONARY.md): every table and column
 - [MODELS-NHL.md](MODELS-NHL.md): model inventory
 - [PLAN-12.md](PLAN-12.md): plan behind the §12 xG suite
-- [ARCHITECTURE-PROPOSAL.md](ARCHITECTURE-PROPOSAL.md): ZCode's proposed repo layout (not approved)
+- [ARCHITECTURE-PROPOSAL.md](ARCHITECTURE-PROPOSAL.md): ZCode's proposed repo layout (Makefile and dbt chosen 2026-12-24)
+- [PLAN-SITE-AND-MODELS.md](PLAN-SITE-AND-MODELS.md): plan for a data date on every page, season selection, current-season pairs, chance quality on every shot attempt, and the EDGE reads
 
 ## Research
 - **[Report: Players, teams and coaches in public NHL data](research/2026-12-report/report.md)** ([Word](research/2026-12-report/public-nhl-data-report.docx)) and [how it was checked](research/2026-12-report/VALIDATION.md)

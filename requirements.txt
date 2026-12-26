@@ -1,0 +1,12 @@
+# The versions the pipeline runs on (Python 3.12). Models saved on disk were
+# fitted with these; keep them when loading those models.
+boto3==1.43.41
+joblib==1.4.2
+lightgbm==4.7.0
+matplotlib==3.10.8
+numpy==1.26.4
+pandas==3.0.1
+pyarrow==23.0.1
+scipy==1.13.1
+scikit-learn==1.9.1
+zstandard==0.22.0

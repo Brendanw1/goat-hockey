@@ -8,9 +8,12 @@ where hockey differs or must exist from day one).
    pre-registered read in `pipeline/RESULTS-HOCKEY.md` (§1, §2, …) BEFORE
    running: hypothesis, gate, data window. Judged against the gate, recorded
    PASS/FAIL, never edited after the fact. Corrections are new sections.
-2. **The mart is derived, receipts are truth.** Everything under
-   `hockey_mart/data/` is rebuildable from BDL + `hockey_mart/nhl_state.db`
-   receipts. Never hand-edit pulled files; re-run the puller instead.
+2. **The mart is derived, receipts are truth.** Tables under
+   `hockey_mart/data/` are rebuilt by the pullers and builders, and the
+   receipts in `hockey_mart/nhl_state.db` say what was pulled. Never
+   hand-edit pulled files; re-run the puller instead. The BDL pulls cannot
+   be fetched again (the trial ended 2026-11-21): they exist on disk and in
+   the R2 backup only.
 3. **One puller process at a time.** BDL's cap is shared account-wide;
    `harvest_nhl_trial.sh` and `nhl_pull.py` must never overlap (the chain
    script's pgrep guard does this — don't bypass it).
@@ -21,3 +24,16 @@ where hockey differs or must exist from day one).
    each pause point (`library/notes/`, `sport: hockey`).
 6. **Pacing rule.** `BDL_PAUSE_S=13` (5 req/min) unless the owner changes
    it; the 2026-10-29 owner rule stands for trial windows.
+7. **No data in git.** The repository is public. Never commit anything
+   under `hockey_mart/data/`, a receipts database, a model binary, a
+   build folder or a log; `.gitignore` blocks them and a commit cannot be
+   undone by a later commit once it is pushed. Keep the data safe with
+   `python hockey_mart/r2_data.py push`. Licensed data is never published.
+8. **No credentials in git.** Keys live in the ignored `.env` files and are
+   never printed, logged or written into a document.
+9. **Keep the Mac awake on charger power only.** Long jobs call
+   `./hold_wake.sh $$` instead of a plain `caffeinate`; the plain hold ran
+   the battery out on 2026-12-25 (section 9 of `docs/DATA-DICTIONARY.md`).
+
+## Data on the external SSD
+Some `vt_baseball` data this project may read (trackman_data raw/compat, stuff-model, pitcher-forecast, umpires cache, _archive) lives on `/Volumes/Brendan_SSD_1TB` behind symlinks at the old paths. The SSD must be plugged in. Details: `/Users/brendanwaterval/Projects/DATA_LOCATIONS.md`
