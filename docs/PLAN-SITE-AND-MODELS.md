@@ -152,6 +152,12 @@ present; no season twice.
 
 Size: half a day, mostly verification. Owner's direction, 2026-12-24: apply.
 
+**Done 2026-12-29** (ledger, §25 application). Both live tables are rebuilt
+from the corrected files and pass the check. The clusters were rerun under
+§36 and failed for publication, so `clusters.json` is as it was. `gar.json`
+was not rerun: no page reads it, and it has its own recorded defect (the
+§14 correction).
+
 ## 7. Small cleanups
 
 - `build_players.py`: carry the live leaderboard logic into the builder
@@ -160,9 +166,12 @@ Size: half a day, mostly verification. Owner's direction, 2026-12-24: apply.
 - `npm run lint` crashes (`FlatCompat` in `eslint.config.mjs`).
 - `hockey_mart/pause_window.sh`: retired to `hockey_mart/retired/` on
   2026-12-24 at 21:55. Nothing loaded it; it held `pkill -f "nhl_direct.py"`.
-- Move the `xg_v1` builder from `staged/` into `pipeline/`.
+- ~~Move the `xg_v1` builder from `staged/` into `pipeline/`.~~ Done
+  2026-12-29: `hockey_features.py` writes the column when run as the builder.
 - `shots_index.json` is from 11-16 while the per-game shot files are
-  current: rebuild it or say so.
+  current: rebuild it or say so. Since 2026-12-29 it is known that the
+  per-game files stop at game 1,260 of 1,394 for 2025-26, because
+  `build_shots_full.py` still reads the old play-by-play folder.
 
 Size: half a day together.
 
@@ -185,8 +194,15 @@ worktree. Data leaves git before the next data commit. Steps as in
 | 7 | 2. Season selection | steps 1 and 4 |
 | 8 | 8. Scaffold | the owner's go |
 
+Step 1 was done on 2026-12-29. Step 2 is next.
+
 ## Decisions for the owner
 
+0. Player pages: each one names the player's "closest style group" from
+   `clusters.json`. The §36 rerun (2026-12-29) found that the defense groups
+   do not survive a data refresh (fewer than half of the defensemen keep
+   their group). Keep the label with its caveat, or take it off until a
+   design passes?
 1. `/odds`: take the page down, or keep it as a labelled closed study?
 2. Shot maps: chance quality as a toggle beside xG, or as the default color?
 3. Which pages get the season selector first: standings, or the model boards?
