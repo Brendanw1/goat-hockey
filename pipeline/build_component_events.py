@@ -16,10 +16,14 @@ Rows:
 from pathlib import Path
 
 import pandas as pd
-import pyarrow.parquet as pq
+
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hockey_features import load_season  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl"
+# Corrected play-by-play, season labels checked against the game ids (ledger §25).
+EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl-v2"
 MART = ROOT / "hockey_mart" / "data" / "mart"
 
 ON = [f"{s}_on_{i}_id" for s in ("home", "away") for i in range(1, 8)]
@@ -43,9 +47,7 @@ def strength_of(r):
 def main() -> int:
     frames = []
     for y in range(2010, 2026):
-        d = pq.read_table(EXT / f"play_by_play_{y + 1}.parquet").to_pandas()
-        d = d[[c for c in KEEP if c in d.columns]]
-        d["season"] = y
+        d = load_season(y, KEEP)
         att = d[d["event"].isin(("Shot", "Goal", "Missed Shot", "Blocked Shot"))
                 & (d["period_type"] != "SO")].copy()
         att["kind"] = "att"
@@ -62,7 +64,11 @@ def main() -> int:
     for c in ("event_player_1_id", "event_player_2_id", *ON):
         if c in ev.columns:
             ev[c] = pd.to_numeric(ev[c], errors="coerce").astype("Int64")
-    ev.to_parquet(MART / "component_events.parquet", index=False)
+    # Written beside the live table and renamed into place, so an interrupted build
+    # cannot leave a half-written table where the live one was.
+    tmp = MART / "component_events.parquet.tmp"
+    ev.to_parquet(tmp, index=False)
+    tmp.replace(MART / "component_events.parquet")
     print(f"component_events.parquet: {len(ev):,} rows | "
           f"strength: {ev['strength'].value_counts().to_dict()} | "
           f"att: {(ev['kind'] == 'att').sum():,} fc {(ev['kind'] == 'fc').sum():,} "

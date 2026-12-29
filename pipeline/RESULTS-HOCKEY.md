@@ -1577,3 +1577,39 @@ against 0.350 for own xG (gain 0.085 to 0.153). P1: 9 goals of 2026-27 had assis
 the pull; the box scores are right. The passer model fails M4 and M5, so the flat share is used in both
 states. Publishing despite P1 and V3 is Brendan's ruling, not taken here. Details in
 `docs/research/2026-12-passing/RESULTS.md`.
+
+## §25 APPLICATION (2026-12-29): the corrected season tables are the live ones
+
+Owner's direction, 2026-12-24: apply. Done by ZCode, 2026-12-29 12:40. Not a new
+read: §25 and §31 stand as recorded.
+
+- `pipeline/hockey_features.py` and `pipeline/build_component_events.py` read
+  `hockey_mart/data/external/fastRhockey-nhl-v2` (downloaded 2026-12-24, checksums
+  beside it). The loader takes the season from the season being loaded and stops if
+  the game ids inside a file disagree, so a file name can no longer set a label.
+  Both builders now write beside the live table and rename it into place.
+- `xg_features_v65.parquet`: 1,398,168 rows, 989,825 on-net, 58 columns. It equals
+  the §25 table in `staged/2026-12-season-fix/data/` in every cell. The `xg_v1`
+  column now has a committed producer, so a rebuild no longer loses it.
+- `component_events.parquet`: 3,742,649 rows (attempts 2,374,380, faceoffs
+  1,205,936, penalties 162,333).
+- Check, on both live tables: every season label equals its game id's season; 16
+  seasons; 2013-14 present (87,942 and 241,888 rows); no season twice.
+- What the old tables held, measured on them before the swap: the rows labelled
+  2013-14 were 2014-15 (63,483 on-net rows, the count the new table has under
+  2014-15), and so on through 2017-18, which were 2018-19. A second copy of 2018-19
+  sat under its own name, and 2013-14 itself was absent. 2025-26 was short as well:
+  55,111 on-net rows against 60,788 in the complete file.
+- Seasons outside 2013-14 to 2018-19 keep their row counts, except 2010-11 (three
+  rows fewer in the feature table).
+- **The live xG is untouched.** Two refits on corrected seasons did not beat it
+  (§25 X2, §31 Y2). It was fitted on the old table, so re-running
+  `build_xg_suite.py` or `build_xg_v65.py` now trains on corrected seasons and will
+  not reproduce it. That is a registered read, not a rebuild.
+- Scripts left on the old folder on purpose, as the record of finished reads:
+  `build_xg_model.py` (§10), `build_rapm.py` and `build_rapm_v5.py` (§9),
+  `judge_s10d_moneypuck.py` (§10d), `probe_f4_shiftclock.py`.
+- The old tables are kept in
+  `~/Projects/goat-hockey-data-backup/2026-12-29-before-season-fix/`.
+- Not yet rerun, each to be registered first: component GAR (§14, §16) and the §15
+  clusters.

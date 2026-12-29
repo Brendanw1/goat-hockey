@@ -30,7 +30,11 @@ import pyarrow.parquet as pq
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl"
+# The corrected play-by-play (2026-12-24): every file named by the season END year,
+# as the game ids inside confirm. The older folder beside it had 2014-2018 each
+# holding the season after the one they were named for (ledger §25, dictionary
+# hazard 16) and a different external xg column. Never mix the two.
+EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl-v2"
 MART = ROOT / "hockey_mart" / "data" / "mart"
 SEASON_FILES = [(y, f"play_by_play_{y + 1}.parquet") for y in range(2010, 2026)]  # end-year names (hazard #5)
 REBOUND_S = 3
@@ -38,6 +42,21 @@ RUSH_S = 4.0
 RUSH_NX_MAX = 25.0  # attack-relative: own blue line at -25, offensive blue at +25
 
 ERA = lambda y: "post-lockout" if y <= 2016 else "modern"
+
+
+def load_season(y, columns):
+    """One season's events. The file name is not trusted: 2014-2018 once held
+    the season after the one they were named for (ledger §25). Line-change rows
+    are dropped; the older files had no game id on them, so nothing used them."""
+    f = EXT / f"play_by_play_{y + 1}.parquet"
+    have = set(pq.ParquetFile(f).schema.names)
+    d = pq.read_table(f, columns=[c for c in dict.fromkeys([*columns, "event", "game_id"]) if c in have]).to_pandas()
+    d = d[d["event"] != "Change"].reset_index(drop=True)
+    inside = set((d["game_id"].astype("int64") // 1_000_000).unique())
+    if inside != {y}:
+        raise SystemExit(f"{f.name}: expected season {y}, found {sorted(inside)}")
+    d["season"] = y
+    return d
 
 
 def build_all(verbose=True):
@@ -50,9 +69,7 @@ def build_all(verbose=True):
             "event_player_1_name", *[f"{s}_on_{i}_id" for s in ("home", "away") for i in range(1, 8)]]
     frames = []
     for y, fname in SEASON_FILES:
-        d = pq.read_table(EXT / fname).to_pandas()
-        d = d[[c for c in keep if c in d.columns]]
-        d["season"] = y
+        d = load_season(y, keep)
         frames.append(d)
         if verbose:
             print(f"  loaded {fname} ({y}-{y + 1}): {len(d):,} events", flush=True)
@@ -232,7 +249,16 @@ def reproduction_checks(base, season=2025):
 if __name__ == "__main__":
     base = build_all()
     reproduction_checks(base)
+    # The v1 scorer as a column (dictionary hazard 17): four scripts read it, and a
+    # rebuilt mart used to lose it. The scorer is `build_rapm_diag.response_v1`.
+    from build_rapm_diag import response_v1  # noqa: E402
+    base["xg_v1"] = response_v1(base)
     MART.mkdir(parents=True, exist_ok=True)
-    base.to_parquet(MART / "xg_features_v65.parquet", index=False)
+    # Written beside the live table and renamed into place, so an interrupted build
+    # cannot leave a half-written table where the live one was.
+    tmp = MART / "xg_features_v65.parquet.tmp"
+    base.to_parquet(tmp, index=False)
+    tmp.replace(MART / "xg_features_v65.parquet")
     onnet = base["event"].isin(("Shot", "Goal"))
-    print(f"saved mart: {len(base):,} rows ({int(onnet.sum()):,} on-net train rows)")
+    print(f"saved mart: {len(base):,} rows ({int(onnet.sum()):,} on-net train rows), "
+          f"{len(base.columns)} columns")
