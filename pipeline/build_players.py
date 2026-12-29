@@ -10,9 +10,11 @@ build_id_map.py and build_xg_surface.py after this one.
 
 Usage comes from the NHL-direct shiftcharts (games pulled so far — an
 in-progress season; coverage stated honestly in the doc). Duration strings
-"mm:ss" per shift; TOI summed per player per game. Leaderboard ranks come
-from the leaders raw rows (regular season only). Shot counts from the
-pilot shots doc (5 games — grows with the plays backfill).
+"mm:ss" per shift; TOI summed per player per game. Leaderboard places come
+from the league boards in `leaders.json`, the same ones the nightly puts on
+these pages (`build_stats.py`: each category's own direction and floor, top
+50). Shot counts from the pilot shots doc (5 games — grows with the plays
+backfill).
 """
 
 import json
@@ -28,7 +30,6 @@ from rawio import each_file as raw_each, lines as zst_lines  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
-BDL_RAW = ROOT / "hockey_mart" / "data" / "raw"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web"
 MART = ROOT / "hockey_mart" / "data" / "mart"
 
@@ -74,17 +75,21 @@ def main() -> None:
         shifts[nhl] += 1
     games_pulled = len(games)
 
-    # leaderboard appearances (regular season)
-    appear = defaultdict(dict)  # pid -> {f"{season}_{type}": {rank, value}}
-    by_cat = defaultdict(list)
-    for r in (json.loads(l) for l in zst_lines(BDL_RAW / "leaders.pages.jsonl")):
-        if r.get("postseason") or r.get("scope") != "player":
-            continue
-        by_cat[f"{r['season']}_{r['type']}"].append((r["player"]["id"], r["value"]))
-    for cat, entries in by_cat.items():
-        entries.sort(key=lambda t: -t[1])
-        for i, (pid, val) in enumerate(entries, 1):
-            appear[pid][cat] = {"rank": i, "value": val}
+    # leaderboard places: the same ones the nightly writes onto these pages
+    # (build_stats.py builds leaders.json and refreshes the chips each morning).
+    # Until 2026-12-29 this read the balldontlie leaders file instead, which
+    # ranked every category from high to low (the worst goals-against average came
+    # first), kept every rank (a fourth-liner came out 702nd in goals), and had
+    # stopped at the end of the trial.
+    appear = defaultdict(dict)  # pid -> {f"{season}_{cat}": {rank, value}}
+    leaders_path = next((p for p in (OUT / "leaders.json", ROOT / "hockey_mart" / "data" / "export" / "web" / "leaders.json")
+                         if p.exists()), None)
+    if leaders_path is None:
+        raise SystemExit("leaders.json not found: run pipeline/build_stats.py first")
+    for cat, rows in json.loads(leaders_path.read_text())["player"].items():
+        for i, r in enumerate(rows, 1):
+            if r.get("pid"):
+                appear[r["pid"]][cat] = {"rank": i, "value": r["value"]}
 
     # pilot shot counts (the shots doc carries league ids)
     shot_n = Counter(s["pid"] for s in json.loads((OUT / "shots.json").read_text())["shots"] if s.get("pid"))

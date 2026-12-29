@@ -160,20 +160,46 @@ was not rerun: no page reads it, and it has its own recorded defect (the
 
 ## 7. Small cleanups
 
-- `build_players.py`: carry the live leaderboard logic into the builder
-  (goals-against average ascending, real appearances only).
-- `/odds`: take down or label.
-- `npm run lint` crashes (`FlatCompat` in `eslint.config.mjs`).
+**Done 2026-12-29.** Each item says what it turned out to be.
+
+- `build_players.py`: the leaderboard chips come from `leaders.json`, the
+  same boards the nightly writes onto the player pages (each category's own
+  direction and floor, top 50). A staged run matched the live chips on all
+  1,122 shared players over 20 boards, so there was nothing new to publish.
+- `/odds`: kept and labelled as a closed study; deployed. The notice gives
+  the feed's end date, the build date, the coverage, and that the test
+  failed on coverage, not calibration.
+- `npm run lint`: exits 0. The `FlatCompat` crash went with the Next.js
+  16.4.5 update (`6d6922c`); nothing was left to fix.
 - `hockey_mart/pause_window.sh`: retired to `hockey_mart/retired/` on
   2026-12-24 at 21:55. Nothing loaded it; it held `pkill -f "nhl_direct.py"`.
 - ~~Move the `xg_v1` builder from `staged/` into `pipeline/`.~~ Done
   2026-12-29: `hockey_features.py` writes the column when run as the builder.
-- `shots_index.json` is from 11-16 while the per-game shot files are
-  current: rebuild it or say so. Since 2026-12-29 it is known that the
-  per-game files stop at game 1,260 of 1,394 for 2025-26, because
-  `build_shots_full.py` still reads the old play-by-play folder.
+- `shots_index.json` and the per-game maps: rebuilt from the corrected
+  play-by-play and published (ledger, §2 follow-through). The file dates
+  looked current because the nightly's tooltip fill rewrites them; the
+  content was the 11-16 build. It held the first 1,260 of 1,312
+  regular-season games, not 1,394, which counted 82 playoff games; 511
+  shootout attempts, because the filter tested a period type that never
+  occurs; and no empty-net goals to speak of, because the 105-foot cap
+  dropped them. Now 1,312 games, 152,832 attempts, 8,086 goals that equal
+  the box score team by team; a blocked shot is credited to the team the
+  shooter dressed for and carries his own strength; and no scraped xG is
+  shown under our model's name.
 
-Size: half a day together.
+Found in this step, not done:
+
+- Strength is blank on 57% of attempts, because the scraped code is sparse.
+  The league play-by-play carries `situationCode` on every play.
+- The on-ice impact counts in `build_players.py` still read the older folder,
+  so they cover 1,260 games.
+- The shot-map legend still says "xG lands with the model", and its comments
+  name a builder that no longer exists under that name.
+- 42% of attempts show no xG, because the model scores equal-strength
+  attempts only. An external value would need its own field and label.
+
+Was estimated at half a day together; took most of a day, nearly all of it
+on the shot maps.
 
 ## 8. Then the scaffold
 
@@ -194,7 +220,7 @@ worktree. Data leaves git before the next data commit. Steps as in
 | 7 | 2. Season selection | steps 1 and 4 |
 | 8 | 8. Scaffold | the owner's go |
 
-Step 1 was done on 2026-12-29. Step 2 is next.
+Steps 1 and 2 were done on 2026-12-29. Step 3 is next.
 
 ## Decisions for the owner
 
@@ -203,6 +229,13 @@ Step 1 was done on 2026-12-29. Step 2 is next.
    do not survive a data refresh (fewer than half of the defensemen keep
    their group). Keep the label with its caveat, or take it off until a
    design passes?
-1. `/odds`: take the page down, or keep it as a labelled closed study?
+1. ~~`/odds`: take the page down, or keep it as a labelled closed study?~~
+   Kept and labelled, 2026-12-29. Say if you would rather it came down.
 2. Shot maps: chance quality as a toggle beside xG, or as the default color?
 3. Which pages get the season selector first: standings, or the model boards?
+4. Shot tooltips: 42% of attempts show no xG, because the model scores
+   equal-strength attempts only. Show the scraped external model's value on
+   the rest under its own label, or leave them empty as now?
+5. The Vercel production alias is `www.hockey-goatpro.dev`, which has no DNS
+   records and loads nowhere. The repo and README use the `vercel.app`
+   address, which works. Set the domain up, or drop the alias?

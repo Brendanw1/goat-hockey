@@ -127,6 +127,10 @@ def main() -> int:
         doc = json.loads(f.read_text())
         ch = False
         for s in doc["shots"]:
+            # The model scores no blocked shot. Until 2026-12-29 one that shared a
+            # clock reading with the shooter's own shot or miss took its value.
+            if s["ty"] == "block":
+                continue
             k = (int(s["g"]), int(s["p"]), str(s["tm"]), str(s["s"]))
             vals = lut.get(k)
             if vals:

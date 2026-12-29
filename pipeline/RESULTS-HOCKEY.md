@@ -1685,3 +1685,85 @@ player's closest style group from a file whose defense groups are now known not 
 survive a data refresh, under its standing caveat (descriptive only, not well
 separable). Whether it should keep that label is the owner's ruling. Details in
 `staged/2026-12-clusters-rerun/` (A.json, B.json, judge.py, the two run logs).
+
+## §2 FOLLOW-THROUGH (2026-12-29): the shot maps cover the whole regular season
+
+Plan step 2 (`docs/PLAN-SITE-AND-MODELS.md`, section 7). Done by ZCode,
+2026-12-29, about 13:40. Not a model read: nothing was fitted, and
+`build_xg_surface.py` ran as the nightly runs it. This corrects three things
+in the §2 verdict line, which stands as recorded.
+
+**What §2 said, and what the live maps held on 2026-12-29:**
+
+- "Full-season shot maps are live": the first 1,260 of 1,312 regular-season
+  games. The older play-by-play folder stopped there. The 1,394 games in the
+  corrected folder are 1,312 regular-season games and 82 playoff games.
+- "SO rounds excluded": the builder tested `period_type == "SO"`. The feed
+  spells it `SHOOTOUT`, so nothing was excluded. The live maps held 511
+  shootout attempts in period 5, 250 of them shootout goals.
+- "2,093 events (>105 ft) dropped as feed perspective quirks": real attempts.
+  The league files 1,923 of the 1,950 that the corrected folder holds beyond
+  105 ft in the shooter's own or the neutral zone: 136 empty-net goals, and
+  shots on goal from the own end that a goalie stopped. Nearly every
+  empty-net goal of the season was off the maps.
+
+**Three more defects found while checking the rebuild:**
+
+- A blocked shot's strength label followed the event team, which is the
+  blocking team on most blocks. A power-play shot that was blocked showed as
+  shorthanded: 1,747 on the shared games, against 90 the other way round.
+- The page labels every hover value "GOAT xG v2". The nightly fills only the
+  attempts its shot table holds, 89,004 of 152,832, so on every other attempt
+  the scraped model's value stayed in the file under our model's name.
+- A blocked shot's event team is not a fixed convention. The older download
+  labelled every block with the blocking team. The corrected one labels
+  3,836 of 43,664 with the shooting team: the ones where the named blocker is
+  the shooter's own teammate, a pairing the league's own record carries. The
+  older rule, invert the label, would have lost or misplaced about 3,470
+  blocks on the shared games.
+
+**How the maps are built now** (`pipeline/build_shots_full.py`):
+
+- Regular season by game id, no shootout attempts: 1,312 games.
+- The shooting team on a block is the team the named shooter dressed for in
+  that game, from `box_player_game.parquet`. It agrees with the scraped
+  on-ice lists on all 43,498 blocks where he sits on exactly one list, and it
+  covers the 166 blocks with no list, a goaltender clearing the puck
+  included. A player the box score does not list falls back to the team
+  attacking the nearer net.
+- The strength code follows the label, so it is turned round when the label
+  is the other team. Checked against the skater counts on every attempt that
+  carries a code: 9,505 blocks in the older download, 17,534 in the corrected
+  one, 44,328 shots on goal, goals and misses. No disagreement. The code is
+  blank on 57% of attempts; that is the feed, not a loss.
+- A team with no shot on goal in a period takes the opposite of its
+  opponent's reading. Without that, 46 blocks and 62 misses were dropped for
+  want of one.
+- No distance cap on goals, shots on goal or misses. A block beyond 105 ft is
+  dropped (125): there the named shooter is the less reliable reading. The
+  attack readings agree with the league's own `homeTeamDefendingSide` frame
+  on 8,421 of 8,428 team-periods.
+- `xg` is written empty and the nightly fills it. The fill no longer writes
+  onto a block (26 had taken the value of the shooter's own same-second
+  attempt).
+
+**Checks before publishing:**
+
+- 8,086 goals in the maps, the season's total outside shootout winners.
+  Every team's goals in every one of the 1,312 games equal the box score:
+  2,624 team-games, none differ.
+- On the 1,260 shared games, 144,941 of 144,942 live entries are identical in
+  place, team, player and time (shootout attempts set aside, one player's two
+  spellings united). The other is a goal the corrected file places two feet
+  away.
+- Added there: 1,971 attempts from beyond 105 ft (134 goals), 53 blocks and
+  62 misses recovered. 52 games added, 11 to 16 April 2026, 304 goals. The
+  strength filled in on 23,026 attempts (6,293 of them blocks) and turned
+  round on 1,839 blocks.
+- Published about 13:40: 1,314 files, no deletions, mirror verified. The
+  previous maps are in
+  `~/Projects/goat-hockey-data-backup/2026-12-29-before-shots-rebuild/`.
+
+Not done: the on-ice impact counts in `build_players.py` (CF, CA, GF, GA,
+external xG share) still read the older folder. No model reads the per-game
+shot files.

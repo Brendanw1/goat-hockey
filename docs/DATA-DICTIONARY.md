@@ -40,7 +40,7 @@ Game End, Delayed Penalty, SHOOTOUT_COMPLETE`. Shot attempts = first four.
 | `season` / `season_type` | str | "20252026" / "R" (regular) |
 | `event`, `event_type` | str | Event vocabulary (above) / secondary code |
 | `event_idx` | int | Stable sort key within game (unlike raw feed `order`) |
-| `period`, `period_type` | int/str | 1-3 REG, 4+ OT, SO rounds = period 5 |
+| `period`, `period_type` | int/str | 1-3 REG, 4+ OT, SO rounds = period 5. `period_type` is spelled `REGULAR`, `OVERTIME`, `SHOOTOUT` (hazard 22) |
 | `period_time`, `period_seconds` | str/int | Elapsed in period (see conventions) |
 | `game_seconds` | int | Elapsed since game start (across periods) |
 | `x`, `y` | int | Rink-frame feet from center (see conventions; §8-normalize before use) |
@@ -116,7 +116,7 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 | `stats.json` | teams[{record, pts_pct, splits home/away/b2b/rested/last10, streak, periods}] | build_stats |
 | `leaders.json` | player/team {season_type: [{name (entity), pid, pos, team, value}]} | build_stats |
 | `odds.json` | coverage, favorite_overall, by_season, calibration[{bucket,n,fav_win_pct,small_n}] | build_stats (§5 verdict in-doc) |
-| `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,pid,ty,st,x,y (§8-normalized),d,a,tm,xg?,str?,en?}] | build_shots_full |
+| `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,ty,st,x,y (§8-normalized),d,a,tm,xg?,str?,en?}] — 1,312 regular-season games since 2026-12-29; `xg` is GOAT xG v2 only, absent where that model does not score the attempt (hazard 26) | build_shots_full |
 | `players.json` | bio + usage{games,toi_min,toi_pg,shifts,...} + impact{cf,ca,cf_pct,gf,ga,xg_share} (corrected block attr.) + edge{speed_max_mph,...} + leaders + game_toi | build_players |
 | `linemates.json` | teams[{a,b,toi_min}], players[{pid,toi_by_period,linemates}] | build_linemates |
 | `rapm.json` | players[{nhl_pid,season,off/def coef}] + gates | build_rapm (§9 verdict stamped; currently UNWIRED) |
@@ -136,7 +136,7 @@ slope 0.993, league −3.0%.
 
 1. Block ownership inverts between raw feed and fastRhockey (§0).
 2. `x_fixed` not attack-normalized; frame is period-rotated (§0 coords).
-3. `homeTeamDefendingSide` not period-aware — banned.
+3. `homeTeamDefendingSide` not period-aware — banned. (Measured again 2026-12-29 on the full 2025-26 play-by-play pull, where every play carries it: one value in each of the 4,534 game-periods, and the frame it gives agrees with the shot-sign votes on 8,421 of 8,428 team-periods. It can orient coordinates; `build_shots_full.py` still reads the votes.)
 4. BDL leaders `name` = stat name; entity nested.
 5. fastRhockey filename = end-year season — except files 2014 to 2018 (see 16).
 6. `strength_code` sparse/absent — derive from skater counts.
@@ -155,6 +155,11 @@ slope 0.993, league −3.0%.
 19. Shift files are not one game each: game 2025020565 also contains a VGK-SJS game, and about 60 games list every shift twice (Perplexity, 2026-12-24). Count games and stints from ids, never from raw rows.
 20. A fresh file date is not fresh data. `build_games_mart.py` reads the BDL games spine, last pulled 2026-11-15, so `team_game.parquet` and `team_season.parquet` end at 2026-11-14 (325 games of 2026-27). The nightly rebuilds `teams.json`, `games.json`, `periods.json` and `era.json` from that input, and `meta.json` records the build time, so `asof` advances while the data does not (found 2026-12-24). `stats.json`, `leaders.json` and `odds.json` are older still: `build_stats.py` is in no schedule. Only box-score-backed documents follow the season. Check the last game date inside a document, never its `mtime` or `asof`.
 21. The league boxscore carries a final score and no goals by period (2026-12-24). Period splits need the linescore endpoint.
+22. The shootout filter was `period_type != "SO"`, and the feed spells it `SHOOTOUT`. So `build_shots_full.py` excluded nothing from 2026-11-16 to 2026-12-29: 511 shootout attempts, 250 of them goals, were on the shot maps (ledger, §2 follow-through). The corrected folder also holds the playoffs under `season_type` "P"; take the regular season from the game id.
+23. "1,394 games" in the 2025-26 files is 1,312 regular-season games and 82 playoff games. The box-score table, the league play-by-play pull and the corrected folder all file both under season 2025, because `season = game_id // 1_000_000` ignores the game type. Count games by game id.
+24. A distance cap is not a sanity check. 1,950 goals, shots on goal and misses of 2025-26 come from beyond 105 ft, and the league files 1,923 of them in the shooter's own or the neutral zone: 136 empty-net goals, the rest mostly dump-ins a goalie stopped. The cap kept nearly every empty-net goal off the maps. It applies to blocked shots only now.
+25. A blocked shot's `event_team_abbr` is not a fixed convention. The older download labelled every block with the blocking team; the corrected one labels 3,836 of 43,664 with the shooting team, the ones where the named blocker is the shooter's own teammate. `strength_code` follows that label. Take the shooting team from `box_player_game.parquet` (which team `event_player_1_id` dressed for; it matches the on-ice lists wherever they are usable and covers goalies, who are never in the slots), and turn the code round when the label is the other team.
+26. The shot-map tooltip labels every value in a shot's `xg` "GOAT xG v2", but `build_xg_surface.py` fills only the attempts its shot table holds (89,004 of 152,832: equal-strength, not at an empty net). Until 2026-12-29 the scraped model's value stayed on every other attempt under that label. `build_shots_full.py` now writes `xg` empty and the fill skips blocks. An external value needs its own field and its own label.
 
 ## 9. Environment hazard (ops, 2026-11-20)
 
