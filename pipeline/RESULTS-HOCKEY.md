@@ -1648,3 +1648,40 @@ player page should keep showing it is then the owner's ruling.
 
 Output: `staged/2026-12-clusters-rerun/out/A.json` and `B.json`; the verdict as
 its own section.
+
+## §36 VERDICT (2026-12-29): FAIL for publication in both variants; the live file stays
+
+Run on 685 players with 300+ even-strength minutes (the live file has 592), on
+the complete 2025-26 documents.
+
+| | Live (11-20) | A, with rush/60 | B, without rush/60 |
+|---|---|---|---|
+| Forwards | k 4, sil 0.140, ARI 0.654 | k 4, sil 0.136, ARI 0.53 | k 4, sil 0.153, ARI 0.56 |
+| Defensemen | k 10, sil 0.128, ARI 0.426 | k 6, sil 0.143, ARI 0.51 | k 5, sil 0.154, ARI 0.60 |
+
+Gates. G1, not less stable than live: forwards FAIL in both variants; defensemen
+PASS in both. G2, interpretability: PASS in both, for both groups: they read as
+low-event liners, volume drivers, net-front rebounders and low-chance forwards,
+and as low-usage, top-pair offence, rebound and volume defensemen. G3, agreement
+with the live labels (ARI at least 0.6): forwards PASS (A 0.63, B 0.64; 84% and
+85% of the players keep their group); defensemen FAIL (A 0.31, B 0.28; 48% and
+44% keep it).
+
+What it means:
+- The four forward groups keep their meaning across the data refresh, but on the
+  fuller sample they are less stable than the live file was (0.53 and 0.56 against
+  0.654).
+- The ten live defense groups do not survive it: fewer than half of the
+  defensemen keep their group. The new partitions, at k 6 and k 5, are more stable
+  than the live one and read as roles, but they are different groups.
+- HDBSCAN finds nothing with rush/60 (100% noise) and two clusters with 87-88%
+  noise without it. The space is continuous, as §15 found.
+- Leaving out rush/60 is better on every measure for both groups. With it, one
+  defense group (12 players) is defined by rush/60 at +2.7 standard deviations: a
+  group that exists because of the flag §27 rejected.
+
+Not published. `clusters.json` is as it was. The player page still labels each
+player's closest style group from a file whose defense groups are now known not to
+survive a data refresh, under its standing caveat (descriptive only, not well
+separable). Whether it should keep that label is the owner's ruling. Details in
+`staged/2026-12-clusters-rerun/` (A.json, B.json, judge.py, the two run logs).

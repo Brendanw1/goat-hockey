@@ -49,6 +49,17 @@ HIGHER["avg_dist_ft"] = False
 
 
 def main() -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--no-rush", action="store_true",
+                    help="drop rush/60 from the feature list (ledger §36, variant B)")
+    ap.add_argument("--out", default="",
+                    help="write here instead of the live clusters.json (to look before publishing)")
+    args = ap.parse_args()
+    # §36: variant B leaves out rush/60, which rests on the flag §27 found unreliable.
+    features = [f for f in FEATURES if f != "rush60"] if args.no_rush else list(FEATURES)
+    rerun = args.no_rush or bool(args.out)
+
     xg = json.loads((WEB / "xg.json").read_text())
     players_doc = json.loads((WEB / "players.json").read_text())
     rows = players_doc["players"] if isinstance(players_doc["players"], list) \
@@ -63,15 +74,16 @@ def main() -> int:
         lambda p: (pmeta.get(p, {}).get("usage") or {}).get("toi_pg"))
     stats["shift_pg"] = stats["pid"].map(
         lambda p: (pmeta.get(p, {}).get("usage") or {}).get("shift_pg"))
-    stats = stats.dropna(subset=[c for c in FEATURES if c not in ("cf_pct",)])
+    stats = stats.dropna(subset=[c for c in features if c not in ("cf_pct",)])
     stats["cf_pct"] = stats["cf_pct"].fillna(stats["cf_pct"].median())
-    print(f"players clustered: {len(stats)} (>=300 min)", flush=True)
+    print(f"players clustered: {len(stats)} (>=300 min), {len(features)} features "
+          f"({'without' if args.no_rush else 'with'} rush/60)", flush=True)
 
     fw = stats[stats["pos"] != "D"].reset_index(drop=True)      # forwards model
     dd = stats[stats["pos"] == "D"].reset_index(drop=True)      # defensemen model
     out = {}
     for tag, frame in (("forwards", fw), ("defensemen", dd)):
-        Xs = StandardScaler().fit_transform(frame[FEATURES].to_numpy())
+        Xs = StandardScaler().fit_transform(frame[features].to_numpy())
 
         # KMeans: k by silhouette
         best_k, best_s = None, -2
@@ -132,7 +144,7 @@ def main() -> int:
         db_km = davies_bouldin_score(Xs, km.labels_)
 
         # interpretability: per-cluster top-3 z-deviations (must read as roles)
-        zdf = pd.DataFrame(Xs, columns=FEATURES)
+        zdf = pd.DataFrame(Xs, columns=features)
         profiles = {}
         for c in sorted(set(km.labels_)):
             m = km.labels_ == c
@@ -172,10 +184,14 @@ def main() -> int:
                 for i, r in enumerate(frame.itertuples(index=False))],
         }
 
-    doc = {"season": "2025-26", "features": [LABELS[f] for f in FEATURES],
-           "registered": "RESULTS-HOCKEY §15", **out}
-    (WEB / "clusters.json").write_text(json.dumps(doc, separators=(",", ":")))
-    print("clusters.json written", flush=True)
+    doc = {"season": "2025-26", "features": [LABELS[f] for f in features],
+           "registered": "RESULTS-HOCKEY §36 (rerun of §15)" if rerun else "RESULTS-HOCKEY §15",
+           "variant": ("B, without rush/60" if args.no_rush else "A, with rush/60") if rerun else "§15",
+           **out}
+    target = Path(args.out) if args.out else WEB / "clusters.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"{target.name} written", flush=True)
     return 0
 
 

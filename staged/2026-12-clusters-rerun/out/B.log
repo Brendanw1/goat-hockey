@@ -1,0 +1,14 @@
+players clustered: 685 (>=300 min), 12 features (without rush/60)
+[forwards] kmeans k=4 sil 0.153 db 1.80 ARI 0.56 | gmm k=3 | hdbscan clusters 2 noise 87% ARI 0.00
+   cluster 0 (n=89): early/60 low (-0.9), early-shift % low (-0.7), reb/60 low (-0.5)
+   cluster 1 (n=126): attempts high (+1.1), early/60 high (+0.9), CF% high (+0.8)
+   cluster 2 (n=121): reb/60 high (+1.0), reb ixG% high (+0.9), xG/att high (+0.7)
+   cluster 3 (n=109): ixG/60 low (-0.9), CF% low (-0.8), attempts low (-0.8)
+[defensemen] kmeans k=5 sil 0.154 db 1.80 ARI 0.60 | gmm k=2 | hdbscan clusters 2 noise 88% ARI 0.00
+   cluster 0 (n=72): shifts/gp high (+0.5), CF% low (-0.5), TOI/gp high (+0.4)
+   cluster 1 (n=31): ixG/60 high (+1.6), xG/att high (+1.2), shot dist low (-1.2)
+   cluster 2 (n=40): reb ixG% high (+1.4), reb/60 high (+0.8), xG/att high (+0.8)
+   cluster 3 (n=64): shifts/gp low (-1.0), TOI/gp low (-1.0), attempts low (-0.9)
+   cluster 4 (n=33): attempts high (+1.4), early/60 high (+1.3), G−ixG high (+1.0)
+B.json written
+$PY -W ignore pipeline/build_archetypes.py --no-rush --out $O/B.json  105.61s user 51.24s system 810% cpu 19.344 total
