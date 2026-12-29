@@ -171,12 +171,25 @@ verified back on numpy 1.26.4 / sklearn 1.9.1.
 launchd waits for wake. The EDGE pull stood still for eight hours on 12-24,
 from `Clamshell Sleep` at 00:39 (lid shut, on battery). `edge_pull.sh`,
 `league_pull.sh` and `refresh_daily.sh` now hold the Mac awake while they
-run through `hold_wake.sh <pid>`, which releases the hold the moment the
-charger is off. The first version looked for the charger only when the job
-started. On 12-25 the charger came off in the evening, the hold kept the Mac
+run through `hold_wake.sh <pid>`, which releases a long pull's hold the
+moment the charger is off. The first version looked for the charger only
+when the job started. On 12-25 the charger came off in the evening, the
+hold kept the Mac
 awake on battery, and it shut down at 01:01 at 1%, mid-pull; launchd
 restarted the pull at 01:08 from its receipts. Never hold a Mac awake
-without watching the charger. A closed lid still needs a scheduled wake
-(`sudo pmset repeat wakeorpoweron <days> <time>`), which takes the owner's
-password. Check with `pmset -g log | grep "Entering Sleep"`, and remember
-that a pull only advances while the machine is awake.
+without watching the charger.
+
+**Sleep, second lesson (2026-12-29).** With the lid shut a sleeping Mac
+stirs for a few seconds every quarter hour, and launchd starts a due job
+inside one of those wakes. On 12-27 and 12-29 the nightly ran on battery in
+those slices: 06:35 to 08:39, and 06:33 to 08:04, for a job that takes a
+minute awake. On 12-28, on the charger, the hold kept the wake open and it
+finished in 86 seconds. Since 12-29 `refresh_daily.sh` passes a cap of
+1,200 seconds: on battery the hold is taken only above 40% charge and for
+at most twenty minutes, and the long pulls pass no cap and stay
+charger-only. Not yet observed: a hold keeping a battery wake open with the
+lid shut. `hockey_mart/hold_wake.log` and the start and end times in
+`refresh.log` will show it on the first unplugged night. A scheduled wake
+(`sudo pmset repeat wakeorpoweron <days> <time>`) remains the owner's
+option; it takes a password. Check with `pmset -g log | grep "Entering
+Sleep"`, and remember that a job only advances while the machine is awake.

@@ -25,10 +25,12 @@ cd "$(dirname "$0")" || exit 1
 PY="$HOME/Projects/LLM_knowledgeBase/.venv/bin/python"
 LOG=refresh.log
 
-# Hold the Mac awake while the refresh runs, on charger power only, and let go the
-# moment the charger is off. A sleeping Mac runs nothing, and an awake one on
-# battery ran the owner's battery to 1% on 2026-12-25. See hold_wake.sh.
-./hold_wake.sh $$ >/dev/null 2>&1 &
+# Hold the Mac awake while the refresh runs. On the charger always; on battery
+# for at most twenty minutes and only above 40% charge. With the lid shut a
+# sleeping Mac stirs for a few seconds every quarter hour, and on 12-27 and
+# 12-29 a one-minute refresh took two hours in those slices. The long pulls
+# pass no second argument and are held on the charger only. See hold_wake.sh.
+./hold_wake.sh $$ 1200 >/dev/null 2>&1 &
 
 
 # the season in progress is named by its start year: 2026 runs Oct 2026 - Jun 2027

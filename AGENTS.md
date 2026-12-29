@@ -31,9 +31,11 @@ where hockey differs or must exist from day one).
    `python hockey_mart/r2_data.py push`. Licensed data is never published.
 8. **No credentials in git.** Keys live in the ignored `.env` files and are
    never printed, logged or written into a document.
-9. **Keep the Mac awake on charger power only.** Long jobs call
-   `./hold_wake.sh $$` instead of a plain `caffeinate`; the plain hold ran
-   the battery out on 2026-12-25 (section 9 of `docs/DATA-DICTIONARY.md`).
+9. **Keep the Mac awake within limits.** Jobs call `./hold_wake.sh $$`
+   instead of a plain `caffeinate`: held on the charger always; on battery
+   only for a short job that passes a cap in seconds, above 40% charge. A
+   plain hold ran the battery out on 2026-12-25 (section 9 of
+   `docs/DATA-DICTIONARY.md`).
 
 ## Data on the external SSD
 Some `vt_baseball` data this project may read (trackman_data raw/compat, stuff-model, pitcher-forecast, umpires cache, _archive) lives on `/Volumes/Brendan_SSD_1TB` behind symlinks at the old paths. The SSD must be plugged in. Details: `/Users/brendanwaterval/Projects/DATA_LOCATIONS.md`
