@@ -1613,3 +1613,38 @@ read: §25 and §31 stand as recorded.
   `~/Projects/goat-hockey-data-backup/2026-12-29-before-season-fix/`.
 - Not yet rerun, each to be registered first: component GAR (§14, §16) and the §15
   clusters.
+
+## §36 — PRE-REGISTERED (2026-12-29, before any run): the §15 clusters on the complete season, with and without rush
+
+Why: the live `clusters.json` is from 2026-11-20, built on a 2025-26 shot table
+that was missing 138 games (§25 application). It carries `rush/60`, computed from
+the `rush_v2` flag, which §27 found to locate 1.1% of the league's rush goals. The
+player page gives each player a "closest style group" from this file.
+
+What is run: `pipeline/build_archetypes.py`, unchanged except for the feature list
+and where it writes, twice, on the documents as baked on 2026-12-29 (`xg.json` and
+`players.json`, 2025-26 complete):
+- A. The §15 feature list as registered, thirteen features, with rush/60.
+- B. The same without rush/60, twelve features.
+Separate models for forwards and defensemen, at least 300 even-strength minutes,
+the same seeds, k search and method comparison as §15.
+
+Gates, for each of forwards and defensemen:
+- G1, not less stable than what is live: KMeans bootstrap ARI at least the live
+  file's value (forwards 0.654, defensemen 0.426), reported against the §15 target
+  of 0.7.
+- G2, interpretability (the honest gate of §15): each KMeans cluster's three
+  largest z-deviations read as hockey roles, judged by reading them.
+- G3, agreement with the live labels: ARI between the new and the live KMeans
+  labels on the players both files cluster, at least 0.6.
+- Reported, not gates: HDBSCAN clusters and noise share; GMM k; silhouette;
+  Davies-Bouldin; how many players change group.
+
+Decision rule, written before the run: B is published only if G1, G2 and G3 pass
+for both groups. If B fails and A passes all three, A is published. If neither
+does, the live file stays as it is and the failure is recorded. A failure of G3
+means the style-group label does not survive a data refresh, and whether the
+player page should keep showing it is then the owner's ruling.
+
+Output: `staged/2026-12-clusters-rerun/out/A.json` and `B.json`; the verdict as
+its own section.
