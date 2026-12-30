@@ -1861,3 +1861,57 @@ file on the site changed, and no verdict moves.
 - Where a visitor sees it: on 2,462 of the 8,086 goal rings (30%) and on every
   blocked mark. Shots on goal and misses are hex-binned and their card shows no
   xG, so the 83,380 of them that carry one do not show it.
+
+## §17 NOTE (2026-12-30): season totals count the regular season, on the owner's ruling
+
+- Until today the per-season box documents (`box_season_<year>.json`: the BOX
+  STATS boards on /leaders and the points board on the hub) counted the
+  playoffs as well and said so in a caveat, while the league's lists beside them
+  never did. They count regular-season games only now, and the caveat is gone.
+  The table behind them, `box_player_game.parquet`, is unchanged and keeps
+  every game on disk.
+- 2025-26: 1,312 games through 16 Apr 2026, where it was 1,394 through 14 Jun.
+  Points: McDavid 138 in 82 games (144 in 88), Kucherov 130 in 77 (136 in 84),
+  MacKinnon 127 in 80 (142 in 93). 2024-25: Kucherov 121 in 78 leads; Draisaitl
+  106 in 71, where 139 in 93 led with the playoffs.
+- The completeness gate for a past season counts regular-season games on the
+  league's schedule, to match. All 17 seasons stay listed; 2019-20 keeps its
+  1,082 games and 2020-21 goes from 1,082 to 868.
+
+## §2 FOLLOW-THROUGH, FOURTH NOTE (2026-12-30): a sixth attacker has a label of its own, on the owner's ruling
+
+Written after the questions of the evening round were put to the owner. Three
+things on the site changed; no verdict moves.
+
+- Ruling. An attempt with an extra attacker on the ice and no penalty between
+  the teams is labelled by its skater counts, 6v5 or 5v6: not even strength,
+  and not a power play. Where there is a penalty as well, 6 on 4 say, the
+  penalty decides. The rule reads the league's situation code, as before.
+- Counted on the 2025-26 maps: 4,594 attempts, 653 goals. By the team with six
+  skaters against a goalie, 3,430: 1,276 on goal, 881 missed, 184 goals, 1,089
+  blocked. By the team with five skaters into its empty net, 1,164: 469 goals,
+  443 missed, 252 blocked. The third note counted 2,341 of these, every attempt
+  by the team with six skaters that is not a block, and it put the 912 by the
+  team with five that are not blocks under "at an empty net". None of the
+  4,594 is in the model's shot table, which holds five against five, four
+  against four and three against three only, and none carries a value. The
+  totals of the third note stand: 63,828 attempts with no value, 89,004 with
+  one.
+- Where a sixth attacker comes from. 4,048 come in the last ten minutes of the
+  third period with no delayed penalty since the last whistle, a goalie off for
+  an extra attacker (598 goals). 528 follow a delayed penalty: the team about
+  to get the power play sends a sixth skater and takes its goalie off until
+  the whistle (55 goals), and 440 of those come earlier than the last ten
+  minutes. 18 earlier in a game have no delayed penalty on record.
+- The third note's other 1,041, counted again: 1,075 even-strength attempts
+  with a goalie in, not blocks, are on the maps and not in the model's shot
+  table (988 on goal, 81 missed, 6 goals). For 1,074 of them the table holds
+  no play at all at that game, period and clock, so the attempt is absent from
+  it, not filed under another shooter. They sit in 719 games, one or two each,
+  so these are not whole games left out. The cause is still not found.
+- A player's page carries his own map now, every attempt of the season filed
+  under his league id (949 files, 152,832 attempts, the same 89,004 values as
+  the game files), in place of the two-game pilot: the owner's ruling.
+- Published 2026-12-30: 2,290 files to the bucket and one deploy. The maps and
+  documents from the morning are kept in
+  `~/Projects/goat-hockey-data-backup/2026-12-30-before-sixth-attacker-label/`.

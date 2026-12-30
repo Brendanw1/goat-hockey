@@ -109,14 +109,6 @@ export type OddsDoc = Stamp & {
 };
 export const getOdds = cache(async () => (await readDoc("odds.json")) as OddsDoc);
 
-export type ShotsDoc = Stamp & {
-  games: Array<{ id: number; date: string; home: string; away: string; label: string; pct_flipped?: number }>;
-  shots: ShotRow[];
-  anomalies: Array<{ g: number; p: number; ty: string; raw_x: number; d: number }>;
-  validation: Record<string, string>;
-};
-export const getShots = cache(async () => (await readDoc("shots.json")) as ShotsDoc);
-
 export type PlayerRow = {
   pid: number; nhl_pid: number | null; name: string; team: string | null;
   pos: string | null; shoots: string | null; h: number | null; w: number | null;
@@ -157,6 +149,13 @@ export const getGameShots = cache(async (gid: string) => {
   const doc = await readDoc(`shots/game_${gid}.json`) as { shots: ShotRow[] };
   return doc.shots;
 });
+
+/** One player's attempts across the season's maps (pipeline/build_shots_full.py
+ *  writes one file per league player id), with the map's own data date. Null
+ *  when the player has no file: no attempt in the season's maps, so no map. */
+export type PlayerShotsDoc = Stamp & { nhl_pid: number; name: string; shots: ShotRow[] };
+export const getPlayerShots = cache(async (nhlPid: number) =>
+  (await fetchGzippedJson<PlayerShotsDoc>(`shots_player/${nhlPid}.json.gz`)));
 
 
 export type LinePair = { a: string; b: string; toi_min: number };

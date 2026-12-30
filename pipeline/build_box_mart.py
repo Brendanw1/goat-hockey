@@ -11,7 +11,8 @@ leaderboards read. Season <year> = <year>-<year+1>, so 2026 is 2026-27.
 A skater row carries goals, assists, points, plus_minus, pim, hits, shots,
 blocks, shifts, takeaways, giveaways, pp_goals and toi; a goalie row saves,
 shots_against, ga and the decision. Totals are counted stats, not adjusted:
-a season in progress has fewer games than a finished one.
+a season in progress has fewer games than a finished one. The season docs
+count the regular season only; the table keeps every game that is on disk.
 """
 
 import json
@@ -116,11 +117,14 @@ def season_date(cur: pd.DataFrame, season: int) -> str | None:
     """The last game date among a season's box scores, read from the league's schedule.
     A season whose schedule file is not on disk takes its last game from the games spine."""
     last, _, _ = last_date(cur["game_id"], season)
-    return last or season_end(season, postseason=True) or season_end(season)
+    return last or season_end(season)
 
 
 def season_doc(df: pd.DataFrame, season: int, in_progress: bool, idmap: dict) -> dict:
-    cur = df[df["season"] == season]
+    # Regular season only (the owner's ruling of 2026-12-30). Until then the totals
+    # counted the playoffs as well, while the league lists beside them on /leaders
+    # never did: two "season totals" on one page with different meanings.
+    cur = df[(df["season"] == season) & (df["game_id"].astype("int64") // 10_000 % 100 == 2)]
     sk = cur[~cur["is_goalie"]]
     skaters = sk.groupby("nhl_pid").agg(
         name=("name", "first"), team=("team", "last"), pos=("pos", "first"),
@@ -148,11 +152,8 @@ def season_doc(df: pd.DataFrame, season: int, in_progress: bool, idmap: dict) ->
         "n_games": int(cur["game_id"].nunique()), "n_player_games": int(len(cur)),
         "min_gp": MIN_GP,
     }
-    # the data date: the last game these totals count. The box scores on disk hold the
-    # playoffs as well, so a finished season says so.
-    playoffs = bool(((cur["game_id"] // 10_000 % 100) != 2).any())
-    head = {**head, **stamp(season_date(cur, season), "live" if in_progress else "final", season,
-                            None if in_progress else ("Including the playoffs." if playoffs else None))}
+    # the data date: the last game these totals count, the season's last regular-season game
+    head = {**head, **stamp(season_date(cur, season), "live" if in_progress else "final", season)}
     # to_json turns NaN and None into null: no bare NaN can reach the page.
     # pid = the player page's (BDL) id, or null when the player has no page.
     skater_rows = json.loads(skaters.to_json(orient="records"))
@@ -179,9 +180,12 @@ def season_games(season: int) -> dict:
 
 
 def scheduled_games(season: int) -> int | None:
-    """Games on the season's schedule, or None if the season was never swept."""
+    """Regular-season games on the season's schedule, or None if the season was never swept.
+    The season docs count the regular season only, so the completeness gate below does too."""
     path = raw_resolve(RAW / f"schedule_{season}.pages.jsonl")
-    return sum(1 for _ in raw_lines(path)) if path else None
+    if not path:
+        return None
+    return sum(1 for line in raw_lines(path) if json.loads(line)["nhl_id"] // 10_000 % 100 == 2)
 
 
 def main() -> int:

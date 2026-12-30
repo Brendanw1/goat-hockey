@@ -148,7 +148,7 @@ export default async function HubPage() {
         <DataDate doc={xg} lead="Model boards and best duos · " className="mt-0.5" />
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {([
-            { title: "Points", sub: "counted from box scores", rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
+            { title: "Points", sub: "regular season, counted from box scores", rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
             { title: "ixG / 60", sub: "GOAT xG v2 · min 300 EV min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
             { title: "Finishing (G − ixG)", sub: "goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
             { title: "Best duos", sub: "together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },

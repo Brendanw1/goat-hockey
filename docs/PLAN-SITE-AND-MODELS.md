@@ -85,8 +85,10 @@ Size: about a day, mostly per builder.
      exactly (dictionary hazard 31). The study's last game is 12 Nov 2026.
   2. Box-score season totals include the playoffs. The league lists beside
      them on `/leaders` are regular season only. Both now say so.
+     Ruled 30 Dec (7, B): regular season only. Done.
   3. The player page's shot map covers two pilot games of October 2025,
      although the per-game maps of the whole season exist.
+     Ruled 30 Dec (8, A): the whole season. Done.
   4. The style pages wrote a season as "2025–26" and every other page as
      "2025-26". One label now.
 - Item 4's "say on `/leaders` that the league lists stop in November" no
@@ -263,39 +265,59 @@ worktree. Data leaves git before the next data commit. Steps as in
 | 1 | 6. Corrected season tables | Perplexity's passing run |
 | 2 | 7. Small cleanups | nothing |
 | 3 | 1. Data date on every page | nothing |
-| 4 | 3. Current-season pairs | Perplexity's 2026-27 shifts |
-| 5 | 5. EDGE reads | the pull, about 01:35 |
+| 4 | 3. Current-season pairs | a 2026-27 shift pull of our own; nobody else is building it |
+| 5 | 5. EDGE reads | nothing: the pull landed on 25 Dec |
 | 6 | 4. Chance quality on every attempt | step 1, and §34 if passing is used |
 | 7 | 2. Season selection | steps 1 and 4 |
 | 8 | 8. Scaffold | the owner's go |
+| after 4 and 5 | The §33 power-play rankings, again | a re-pull of the play-by-play and a fresh registration (ruling 4, C) |
 
-Steps 1 to 3 were done on 2026-12-29 and 2026-12-30. Step 5, the EDGE reads,
-is next: its pull has landed. Step 4 waits for Perplexity's 2026-27 shifts.
+Steps 1 to 3 were done on 2026-12-29 and 2026-12-30. Steps 4 and 5 are next,
+in one plan.
 
 ## Decisions for the owner
+
+Ruled on 2026-12-30 unless a line says so. A closed question is struck
+through, and its ruling follows it.
 
 0. Player pages: each one names the player's "closest style group" from
    `clusters.json`. The §36 rerun (2026-12-29) found that the defense groups
    do not survive a data refresh (fewer than half of the defensemen keep
-   their group). Keep the label with its caveat, or take it off until a
-   design passes?
+   their group). ~~Keep the label with its caveat, or take it off until a
+   design passes?~~ Kept, with its caveat (ruling 2, A).
 1. ~~`/odds`: take the page down, or keep it as a labelled closed study?~~
    Kept and labelled, 2026-12-29. Say if you would rather it came down.
 2. Shot maps: chance quality as a toggle beside xG, or as the default color?
+   Ruled (3): all three as options, once chance quality exists. A toggle
+   with xG the default, a chance-quality colour, and both numbers on the
+   card. Nothing to build before step 6.
 3. Which pages get the season selector first: standings, or the model boards?
+   Not asked yet. It is step 7.
 4. Shot tooltips: 42% of attempts show no xG, because the model scores
-   equal-strength attempts only. Show the scraped external model's value on
-   the rest under its own label, or leave them empty as now?
+   equal-strength attempts only. ~~Show the scraped external model's value on
+   the rest under its own label, or leave them empty as now?~~ Ruled (1, C):
+   leave them empty, and wait for the chance-quality model of step 6, which
+   is to score those attempts.
 5. The Vercel production alias is `www.hockey-goatpro.dev`, which has no DNS
    records and loads nowhere. The repo and README use the `vercel.app`
-   address, which works. Set the domain up, or drop the alias?
+   address, which works. ~~Set the domain up, or drop the alias?~~ Ruled (5,
+   B): dropped on 2026-12-30. The site stays on the `vercel.app` address.
+   The attachment came off Vercel; the registration, wherever the domain was
+   bought, was not touched.
 6. A sixth attacker on the ice with the shooter's own goalie off: the shot maps
    call it even strength (the rule of 29 December: only a penalty makes a power
-   play), and every board's even strength leaves it out. Give it its own label
-   on the maps (2,341 attempts), or keep one word for both?
+   play), and every board's even strength leaves it out. ~~Give it its own label
+   on the maps (2,341 attempts), or keep one word for both?~~ Ruled (6, A) and
+   done 2026-12-30: its own label, `6v5` or `5v6`. The whole of it is 4,594
+   attempts of 2025-26, not 2,341 (ledger §2 fourth note).
 7. Box-score season totals on `/leaders` include the playoffs; the league lists
-   beside them are regular season only. Both say so since 30 December. Keep
-   both as they are, or count the box totals over the regular season only?
+   beside them are regular season only. Both say so since 30 December. ~~Keep
+   both as they are, or count the box totals over the regular season only?~~
+   Ruled (7, B) and done 2026-12-30: regular season only (ledger §17 note).
 8. The player page's shot map covers two pilot games of October 2025. The
-   per-game maps of the whole 2025-26 season exist. Put them on the player
-   page?
+   per-game maps of the whole 2025-26 season exist. ~~Put them on the player
+   page?~~ Ruled (8, A) and done 2026-12-30: 949 per-player files, one
+   player's whole season.
+9. The §33 power-play rankings failed their first test on coverage. Ruled
+   (4, C): pull the play-by-play again, register the test afresh, and publish
+   only if it passes. Queued after steps 4 and 5.

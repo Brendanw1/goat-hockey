@@ -64,6 +64,17 @@ const dangerColor = (medD: number) =>
 
 const fmtFt = (ft: number) => `${Math.round(ft)} ft`;
 
+/** The strength on a hover card. 6 on 5 and 5 on 6 are an extra attacker with no
+ *  penalty between the teams: a situation of its own, not a power play (the
+ *  owner's ruling of 2026-12-30). The old maps labelled these "PP"; the season's
+ *  maps were rebuilt with the label of their own. */
+const strengthWord = (str?: string | null) =>
+  str === "PP" ? "Power play"
+  : str === "SH" ? "Shorthanded"
+  : str === "6v5" ? "6 on 5 · an extra attacker on"
+  : str === "5v6" ? "5 on 6 · against an extra attacker"
+  : "Even strength";
+
 function ShotTooltip({ row }: { row: ShotRow }) {
   const tone =
     row.ty === "goal" ? { c: "var(--color-lamp)", l: "GOAL" }
@@ -95,7 +106,7 @@ function ShotTooltip({ row }: { row: ShotRow }) {
       )}
       {(row.str || row.en) && (
         <div className="text-[10px] text-text-dim mt-1">
-          {row.str === "PP" ? "Power play" : row.str === "SH" ? "Shorthanded" : "Even strength"}
+          {strengthWord(row.str)}
           {row.en ? " · empty net" : ""}
         </div>
       )}
@@ -300,7 +311,7 @@ export function ShotMap({
                 {awayTeam} (away) — ice
               </span>
             )}
-            <span className="uppercase tracking-widest text-text-secondary">hex opacity = volume · hover a goal ring for GOAT xG v2, a hex for its shooters</span>
+            <span className="uppercase tracking-widest text-text-secondary">hex opacity = volume · hover a goal ring for GOAT xG v2, a hex for its shooters · 6 on 5 / 5 on 6 = an extra attacker, no penalty</span>
           </>
         ) : (
           <>
@@ -319,7 +330,7 @@ export function ShotMap({
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-full" style={{ border: "1.5px solid rgba(120,134,160,0.8)" }} /> blocked (at block point)
         </span>
-        <span className="text-flag">hex colour is a distance band, not xG · hover a goal ring for GOAT xG v2 where the model scores it</span>
+        <span className="text-flag">hex colour is a distance band, not xG · hover a goal ring for GOAT xG v2 where the model scores it · 6 on 5 / 5 on 6 = an extra attacker, no penalty</span>
           </>
         )}
       </div>

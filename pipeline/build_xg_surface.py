@@ -4,6 +4,8 @@ shot table.
 
     python pipeline/build_xg_surface.py
     -> shots/game_*.json  xg filled (equal-strength attempts only; others stay null)
+    -> shots_player/<league id>.json  one player's attempts for the map on his page, read
+                          from the game files once they are filled
     -> players.json       impact.ixg / ixg60 / gf_minus_ixg / ixg_attempts
     -> xg.json            2025-26 boards
     -> rankings.json      2025-26 and 2026-27, by position, skaters by chances created
@@ -36,6 +38,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from docstamp import stamp  # noqa: E402
+from build_shots_full import write_player_files  # noqa: E402 — a player's map, from the filled game files
 MART = ROOT / "hockey_mart" / "data" / "mart"
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
 SUITE = ROOT / "hockey_mart" / "models" / "xg_suite"
@@ -177,6 +180,9 @@ def main() -> int:
             f.write_text(json.dumps(doc, separators=(",", ":")))
         n_files += 1
     print(f"[tooltips] {n_filled:,} shots xG-filled across {n_files} game docs")
+    # A player's own map is filed from the game files as they are now, hover value
+    # included, so it shows what the game pages show.
+    print(f"[player maps] {write_player_files():,} player files from the filled game files")
 
     # ---- 2. player impact + leaderboards (current season) ----
     # id-space hazard #7: players.json pid = page id, mart = league id. Page rows

@@ -3,8 +3,16 @@ verified 2026-11-16 — see RESULTS-HOCKEY §2 for the three-source identity
 test and the safety protocol).
 
     python pipeline/build_shots_full.py
-      -> data/export/web/shots_index.json     (every regular-season game + counts)
-      -> data/export/web/shots/game_{gid}.json (per-game normalized shots)
+      -> data/export/web/shots_index.json        (every regular-season game + counts; the data date)
+      -> data/export/web/shots/game_{gid}.json   (per-game normalized shots)
+      -> data/export/web/shots_player/{id}.json  (one player's attempts, by league id, for his page;
+                                                  written last by build_xg_surface.py, see
+                                                  write_player_files)
+
+Run build_xg_surface.py after this one: it fills the xg field on the game files,
+then writes the per-player files from them, so a player's file carries what the
+game files carry. The per-game and per-player files are not stamped one by one;
+the index is their record.
 
 Inputs: the corrected play-by-play folder below; the league schedule sweep
 (data/raw_nhl/schedule_2025.pages.jsonl, for game dates); the box-score table
@@ -33,13 +41,17 @@ player dressed for, in every game):
   unreliable at centre ice.
 - Strength and the empty net come from the league's own play-by-play, which
   carries a situation code on every play. A penalty is what makes a power play
-  or a penalty kill: a sixth attacker is not counted, and a team facing one is
-  not shorthanded. A penalty shot is even strength. The scraped code agrees
-  with the league's skater counts wherever it is present, once turned round on
-  a block labelled with the other team, but it is blank on 60% of attempts, it
-  calls the 3,423 attempts by a team with six attackers a power play and the
-  1,242 by the team facing them shorthanded, and its empty-net flag misses 354
-  attempts shot at an empty net. It is the fallback only.
+  or a penalty kill. A sixth attacker is neither: since 2026-12-30, on the
+  owner's ruling, an attempt with an extra attacker on the ice and no penalty
+  between the teams is labelled by its skater counts, 6v5 or 5v6, because no
+  even-strength board counts it and the model scores none of them (4,594
+  attempts of 2025-26: 3,430 by the team with six skaters, 1,164 by the team
+  with five into its empty net). A penalty shot is even strength. The scraped code
+  agrees with the league's skater counts wherever it is present, once turned
+  round on a block labelled with the other team, but it is blank on 60% of
+  attempts, it calls the 3,423 attempts by a team with six attackers a power
+  play and the 1,242 by the team facing them shorthanded, and its empty-net
+  flag misses 354 attempts shot at an empty net. It is the fallback only.
 - Attack signs: per (game_id, period, shooter-team) modal x-sign of
   Shot/Goal events (self-anchoring: shots happen at the attacked net).
   The feed's x frame is period-rotated (verified: home-shot sign share
@@ -77,6 +89,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # The corrected play-by-play: the complete 2025-26 season, named by the season END year.
 EXT = ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl-v2"
 OUT = ROOT / "hockey_mart" / "data" / "export" / "web" / "shots"
+POUT = OUT.parent / "shots_player"   # one player's attempts, for the shot map on his page
 MART = ROOT / "hockey_mart" / "data" / "mart"
 MAX_SANE_DIST = 105.0
 
@@ -113,16 +126,21 @@ def league_situations():
 
 
 def situation(code, shooter_is_home):
-    """('EV', 'PP' or 'SH', net empty at the shooting end) from the league's
-    situation code. A penalty is what makes a power play or a penalty kill, so
-    a sixth attacker is not counted and the team facing one is not shorthanded;
-    the pulled goalie is reported beside it. The scraped code counts skaters
-    only, which calls a 6-on-5 a power play and the other team shorthanded."""
+    """('EV', 'PP', 'SH', '6v5' or '5v6', net empty at the shooting end) from the league's
+    situation code. A penalty is what makes a power play or a penalty kill. A sixth
+    attacker is neither, and since 2026-12-30 it is a situation of its own, named by its
+    skater counts (the owner's ruling): no even-strength board counts such an attempt and
+    the model scores none of them, so calling it even strength made one word mean two
+    things. With a penalty as well, 6 on 4 say, the penalty decides. The pulled goalie is
+    reported beside it. The scraped code counts skaters only, which calls a 6-on-5 a power
+    play and the other team shorthanded."""
     away_g, away_s, home_s, home_g = (int(c) for c in code)
     own, opp = (home_s, away_s) if shooter_is_home else (away_s, home_s)
     empty = (away_g if shooter_is_home else home_g) == 0
     if opp == 0:   # a penalty shot
         return "EV", empty
+    if max(own, opp) > 5 and min(own, opp) >= 5 and abs(own - opp) <= 1:
+        return f"{own}v{opp}", empty   # an extra attacker on the ice, and no penalty between the teams
     own, opp = min(own, 5), min(opp, 5)
     return ("PP" if own > opp else "SH" if own < opp else "EV"), empty
 
@@ -157,6 +175,7 @@ def main() -> int:
 
     OUT.mkdir(parents=True, exist_ok=True)
     index = []
+    shooters = set()
     anomalies = 0
     n_shots_total = 0
     n_goals_total = 0
@@ -235,6 +254,8 @@ def main() -> int:
             out_shots.append({
                 "g": int(gid), "p": per, "t": shooter,
                 "s": str(r["event_player_1_name"]) if pd.notna(r["event_player_1_name"]) else "", "ty": ty,
+                # the shooter's league id, so his page can find the attempt without a name match
+                "pid": int(r["event_player_1_id"]) if pd.notna(r["event_player_1_id"]) else None,
                 "st": str(r["secondary_type"]) if pd.notna(r["secondary_type"]) else None,
                 "x": round(nx, 1), "y": round(ny, 1),
                 "d": round(dist, 1), "a": round(angle, 1),
@@ -251,22 +272,26 @@ def main() -> int:
         n_shots_total += len(out_shots)
         n_goals_total += sum(1 for s in out_shots if s["ty"] == "goal")
         (OUT / f"game_{gid}.json").write_text(json.dumps({"shots": out_shots}, separators=(",", ":")))
+        shooters.update(s["pid"] for s in out_shots if s["pid"])
         index.append({"id": int(gid), "date": dates.get(int(gid)),
                       "home": home, "away": away, "n": len(out_shots),
                       "goals": sum(1 for s in out_shots if s["ty"] == "goal")})
     index.sort(key=lambda g: (g["date"] or "", g["id"]))
     # The index carries the data date for itself and for every per-game file: it lists
     # each game with its date, so the check does not open 1,312 files to learn it.
+    last_game = index[-1]["date"] if index else None
     (OUT.parent / "shots_index.json").write_text(json.dumps({
         "games": index,
         "season": f"2025-26 (regular season, {len(index):,} games)",
-        **stamp(index[-1]["date"] if index else None, "final", 2025),
+        **stamp(last_game, "final", 2025),
         "source": "fastRhockey-nhl-data parquet (scraped from api-web.nhle.com, the same league feed we pull directly); corrected set downloaded 2026-12-24",
         "validation": {
             "note": "Full-season shot surface. Direction per game-period from "
                     "shot-sign votes (§8 method; feed frame is period-rotated). "
                     "A block is attributed to the team the shooter dressed for, "
-                    "and every attempt carries its shooter's strength. "
+                    "and every attempt carries its shooter's strength: a sixth "
+                    "attacker on the ice is its own situation, 6 on 5 or 5 on 6, "
+                    "not a power play. "
                     "Shootout attempts are left out; a goal is never dropped for "
                     "distance, so empty-net goals appear from the shooter's own end. "
                     "Color bands are DISTANCE proxy; the hover value is GOAT xG v2 "
@@ -274,8 +299,34 @@ def main() -> int:
         },
     }, separators=(",", ":")))
     print(f"index: {len(index)} games | {n_shots_total:,} shots | {n_goals_total:,} goals | {anomalies} anomalies dropped | "
-          f"strength from the league play-by-play on {from_league:,}, from the feed on {from_feed}")
+          f"strength from the league play-by-play on {from_league:,}, from the feed on {from_feed} | "
+          f"{len(shooters):,} players with an attempt")
     return 0
+
+
+def write_player_files() -> int:
+    """shots_player/<league id>.json: one player's attempts, for the shot map on his
+    page, read from the game files as they are on disk. Called by build_xg_surface.py
+    after it has filled the hover value, so a player's file carries what the game files
+    carry. Until 2026-12-30 the map on a player's page was a two-game pilot: the page
+    could not read 1,312 game files for one man. Every file carries the season's data
+    date, the same as the index. Returns the number of files."""
+    index = json.loads((OUT.parent / "shots_index.json").read_text())
+    last_game = index["games"][-1]["date"] if index["games"] else None
+    by_player = defaultdict(list)
+    for f in sorted(OUT.glob("game_*.json")):
+        for s in json.loads(f.read_text())["shots"]:
+            if s.get("pid"):
+                by_player[int(s["pid"])].append(s)
+    POUT.mkdir(parents=True, exist_ok=True)
+    for stale in POUT.glob("*.json"):
+        stale.unlink()
+    st = stamp(last_game, "final", index.get("season_start"))
+    for nhl, rows in sorted(by_player.items()):
+        (POUT / f"{nhl}.json").write_text(json.dumps(
+            {"nhl_pid": nhl, "name": rows[-1]["s"], **st, "shots": rows},
+            separators=(",", ":")))
+    return len(by_player)
 
 
 if __name__ == "__main__":

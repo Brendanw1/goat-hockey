@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DataDate } from "@/components/DataDate";
 import { ShotMap } from "@/components/ShotMap";
 import {
-  clubColor, clubInk, getClusters, getLeaders, getLinemates, getPlayers, getRapm, getShots, signed, seasonLabel,
+  clubColor, clubInk, getClusters, getLeaders, getLinemates, getPlayerShots, getPlayers, getRapm, signed, seasonLabel,
 } from "@/lib/data-hockey";
 
 export const revalidate = 900;
@@ -13,15 +13,19 @@ const IN = (inches: number | null) =>
 
 /** A player's page. Four documents with four dates, each printed where it is used:
  *  the season totals (a finished season), the leaderboard ranks (refreshed nightly),
- *  NHL EDGE (its own seasons), and the two-game shot pilot. */
+ *  NHL EDGE (its own seasons), and the player's own shot map (the season's maps). */
 export default async function PlayerPage({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = await params;
-  const [playersDoc, shotsDoc, linemates, clusters, rapm, leaders] = await Promise.all([
-    getPlayers(), getShots(), getLinemates(), getClusters(), getRapm(), getLeaders(),
-  ]);
+  const playersDoc = await getPlayers();
   const { players } = playersDoc;
-  const { shots } = shotsDoc;
   const pidNum = Number(pid);
+  const p = players.find((x) => String(x.pid) === pid);
+  if (!p) notFound();
+  // the player's map is filed under their league id; null when the season's maps hold none of their attempts
+  const [playerShots, linemates, clusters, rapm, leaders] = await Promise.all([
+    p.nhl_pid ? getPlayerShots(p.nhl_pid) : Promise.resolve(null),
+    getLinemates(), getClusters(), getRapm(), getLeaders(),
+  ]);
   const group = pidNum && clusters
     ? (clusters.defensemen.players.some((c) => c.pid === pidNum)
         ? clusters.defensemen : clusters.forwards)
@@ -30,14 +34,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
   const profile = cp && group ? group.profiles[String(cp.cluster)] : null;
   // model rows carry both ids; the page is keyed by the player-page id
   const rapmP = rapm?.players.find((x) => x.pid === pidNum);
-  const p = players.find((x) => String(x.pid) === pid);
-  if (!p) notFound();
   const normKey = (p.name || "").toLowerCase().replace(/[.\-]/g, " ").replace(/[\u0300-\u036f]/g, "").split(/\s+/).join(" ").trim();
   // by id first: two players can share a name (the two Elias Petterssons)
   const lm = linemates.by_pid ? linemates.by_pid[pid] : linemates.players[normKey];
 
-  // the shots doc carries league ids
-  const myShots = p.nhl_pid ? shots.filter((s) => s.pid === p.nhl_pid) : [];
   const leaderCats = Object.entries(p.leaders ?? {})
     .sort((a, b) => a[1].rank - b[1].rank)
     .slice(0, 6);
@@ -271,15 +271,18 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
         )}
       </div>
 
-      {/* personal shot map */}
-      {myShots.length > 0 && (
+      {/* personal shot map: every attempt of theirs in the season's maps, built on 2026-12-30 in
+          place of a two-game pilot (the owner's ruling) */}
+      {playerShots && playerShots.shots.length > 0 && (
         <section>
-          <h2 className="font-display text-xl mb-1">Shot map — pilot games</h2>
+          <h2 className="font-display text-xl mb-1">Shot map</h2>
           <p className="text-xs text-text-dim mb-1">
-            {myShots.length} shots in the {new Set(myShots.map((s) => s.g)).size} games of the shot-map pilot.
+            {playerShots.shots.length} attempts in {new Set(playerShots.shots.map((s) => s.g)).size} games,{" "}
+            {playerShots.season_start ? `${seasonLabel(playerShots.season_start)} regular season` : "the season on the map"}.
+            {" "}A goal is a gold ring and a blocked shot a hollow mark; hex colour is a distance band, not xG.
           </p>
-          <DataDate doc={shotsDoc} className="mb-2" />
-          <ShotMap shots={myShots} teamFilter={null} typeFilter={null} />
+          <DataDate doc={playerShots} className="mb-2" />
+          <ShotMap shots={playerShots.shots} teamFilter={null} typeFilter={null} />
         </section>
       )}
     </div>

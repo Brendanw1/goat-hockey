@@ -167,8 +167,8 @@ export default async function LeadersPage({
               {box.season}{box.in_progress ? " (in progress)" : ""} — BOX STATS
             </h2>
             <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
-              Counted stats from the league&apos;s gamecenter boxscores: {box.n_games.toLocaleString()} games,
-              {" "}{box.n_player_games.toLocaleString()} player-games.
+              Counted regular-season stats from the league&apos;s gamecenter boxscores: {box.n_games.toLocaleString()} games,
+              {" "}{box.n_player_games.toLocaleString()} player-games. The playoffs are not counted.
               {box.in_progress ? " Totals grow with the season; they are not prorated." : ""}
             </p>
             <DataDate doc={box} className="mt-1" />

@@ -207,6 +207,10 @@ Stated here because the ledger is the point of the project.
   A registered rerun (§36) found that the defense groups do not survive a data
   refresh. The live file is unchanged, and the label is shown under its caveat.
 - The shot maps are the completed 2025-26 season and do not advance nightly.
+  GOAT xG v2 is on 58% of attempts, the even-strength shots on goal, misses
+  and goals. A blocked shot, a power play, a shorthanded attempt, a shot with
+  an extra attacker on the ice and a shot at an empty net carry none. A
+  player's page shows his own map of the season.
 - No automated tests or CI. Lint runs.
 
 The plan for all of the above is in

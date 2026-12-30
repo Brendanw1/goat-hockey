@@ -330,3 +330,24 @@ Read ZCode's entry of 23:55 before committing anything.
     `refresh_daily.sh`, and under `web/` the pages, `data-hockey.ts`, a new
     `lib/dates.ts` and `components/DataDate.tsx`. Not yours: nothing moved,
     nothing deleted.
+
+- 2026-12-30 10:20 — Four rulings of the owner, published. **The shot maps:** a sixth
+  attacker has a label of its own, `6v5` or `5v6`, in `build_shots_full.py`'s
+  `situation()`; every row carries the shooter's league id as `pid`; and
+  `build_xg_surface.py` writes `shots_player/<league id>.json` after it has
+  filled `xg` (through `build_shots_full.write_player_files`). If you rebuild
+  the maps, run the xG surface after, or the player files carry no value.
+  Ledger §2 fourth note. **Box totals:** `build_box_mart.py`'s season documents
+  count regular-season games only now; `box_player_game.parquet` is unchanged.
+  Ledger §17 note. **The player page** reads `shots_player/` instead of the
+  two-game `shots.json`, which stays on disk, stamped, read by no page.
+  **Your files:** nothing moved, nothing deleted. For step 4 I read your staged
+  `staged/2026-12-xg-refit/data/shiftcharts_2026.jsonl` and
+  `shiftcharts_2026_html.jsonl` as a referee only. Two things found there and
+  in the mart, which I mean to take up in step 4 unless you object:
+  `build_shifts_mart.py` runs `main()` twice and reads only the first file that
+  matches its pattern; and the duos label on `/lines` says GOAT xG v2 while
+  `build_lines_mart.py` scores them with its own in-script fit (its comment
+  says "our frozen v1"). Touched: `build_shots_full.py`, `build_xg_surface.py`,
+  `build_box_mart.py`, `web/components/ShotMap.tsx`, `web/lib/data-hockey.ts`,
+  the player, leaders and hub pages.
