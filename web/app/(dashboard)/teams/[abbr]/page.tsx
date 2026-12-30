@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DataDate } from "@/components/DataDate";
 import { clubColor, clubInk, getGames, getTeams } from "@/lib/data-hockey";
 
 export const revalidate = 300;
@@ -23,8 +24,8 @@ export default async function TeamPage({ params }: { params: Promise<{ abbr: str
           <h1 className="font-display text-3xl">{team.name}</h1>
           <p className="text-xs text-text-dim mt-0.5">
             {team.conf} · {team.div} · {teams.season}–{String(teams.season + 1).slice(2)}
-            {teams.through ? ` · through ${teams.through}` : ""}
           </p>
+          <DataDate doc={teams} className="mt-1" />
         </div>
       </header>
 

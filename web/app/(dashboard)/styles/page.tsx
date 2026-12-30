@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import { getStyles } from "@/lib/data-hockey";
 import { Picker, StyleNotes, StyleTable, StyleTabs, TraitStrip, clear, seasonLabel } from "@/components/StyleParts";
 
@@ -26,6 +27,7 @@ export default async function StylesPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-text-secondary max-w-3xl">
           How each team shoots and what it gives up, on the six traits that hold up from one set of games to the next.
         </p>
+        <DataDate doc={doc} lead={`Team seasons ${seasonLabel(doc.seasons[0])} to ${seasonLabel(doc.seasons[doc.seasons.length - 1])} · `} />
         <StyleTabs active="teams" />
       </header>
 

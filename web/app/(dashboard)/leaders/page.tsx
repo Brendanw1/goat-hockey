@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { dayLabel, getBoxSeason, getBoxSeasons, getLeaders, getXg, seasonLabel } from "@/lib/data-hockey";
+import { DataDate } from "@/components/DataDate";
+import { getBoxSeason, getBoxSeasons, getLeaders, getXg, seasonLabel } from "@/lib/data-hockey";
 import BoxBoards from "@/components/BoxBoards";
 import { clubColor, clubInk } from "@/lib/data-hockey";
 import XgBoards from "@/components/XgBoards";
@@ -10,14 +11,16 @@ export const revalidate = 900;
 /** Leaderboards, top to bottom: category tops counted from the league's box
  *  scores (last season and the one in progress); GOAT xG v2 for the
  *  completed 2025-26 season; box-score stats for any season on disk, the
- *  season in progress by default. */
+ *  season in progress by default. Three documents with three dates: each
+ *  section prints its own. */
 export default async function LeadersPage({
   searchParams,
 }: {
   searchParams: Promise<{ season?: string; scope?: string; type?: string; bs?: string }>;
 }) {
   const params = await searchParams;
-  const { player, team, through, gaa_floor } = await getLeaders();
+  const leaders = await getLeaders();
+  const { player, team, gaa_floor } = leaders;
   const xg = await getXg();
   // box-score season: ?bs=<start year>, defaulting to the season in progress.
   // Only a season in the index is accepted, so it cannot name an arbitrary doc.
@@ -58,9 +61,11 @@ export default async function LeadersPage({
         <div>
           <h1 className="font-display text-3xl tracking-wide">LEADERS</h1>
           <p className="text-sm text-text-secondary mt-1">
-            {seasonLabel(season)} regular season{season === 2026 ? `, through ${dayLabel(through)}` : ""}, counted from the league&apos;s
+            {seasonLabel(season)} regular season, counted from the league&apos;s
             box scores. {keys.length} categories.
           </p>
+          {/* the league lists of last season are complete; the document's own date is this season's */}
+          <DataDate doc={season === 2026 ? leaders : { status: "final", season_start: 2025, through: null }} className="mt-1" />
         </div>
         <div className="flex gap-1 text-xs">
           {[2026, 2025].map((s) => (
@@ -143,8 +148,9 @@ export default async function LeadersPage({
           <div>
             <h2 className="font-display text-xl tracking-wide">{xg.model.name.toUpperCase()}</h2>
             <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
-              {xg.model.spec} — {xg.model.coverage}, {xg.season}.
+              {xg.model.spec} — {xg.model.coverage}.
             </p>
+            <DataDate doc={xg} className="mt-1" />
           </div>
           <span className="text-[9px] uppercase tracking-widest text-flag border border-flag rounded px-1.5 py-0.5">
             our model
@@ -165,6 +171,7 @@ export default async function LeadersPage({
               {" "}{box.n_player_games.toLocaleString()} player-games.
               {box.in_progress ? " Totals grow with the season; they are not prorated." : ""}
             </p>
+            <DataDate doc={box} className="mt-1" />
           </div>
           <span className="text-[9px] uppercase tracking-widest text-text-dim border border-border-subtle rounded px-1.5 py-0.5">
             league feed

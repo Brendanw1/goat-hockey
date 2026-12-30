@@ -60,6 +60,40 @@ fails the bake.
 
 Size: about a day, mostly per builder.
 
+**Done 2026-12-30.** What it turned out to be:
+
+- 42 documents at the top of the export folder, and 37 had no date. Each
+  now carries five keys, `through`, `status`, `season_start`, `caveat` and
+  `built_at`, from one helper, `pipeline/docstamp.py`. A builder stamps
+  where it writes. The twelve documents whose builders do not run nightly
+  were stamped once, every date read from the builder's own inputs and
+  printed with its source. The per-game shot maps are covered by their
+  index, which lists every game with its date.
+- One component, `DataDate`, in all 17 routes. A page built from several
+  documents prints each block's own date: standings advance nightly, the
+  model boards and the rankings do not.
+- The check runs twice, as the nightly's last step before the gate and at
+  the top of `r2_sync.py`. Ten copies with one defect each were refused,
+  each naming its document; a clean copy passes. Published: 42 documents
+  to the bucket, the site deployed, 19 of 19 live addresses carry the
+  date.
+- Found on the way:
+  1. `build_odds` matched the licensed feed's game ids against a table
+     whose current-season ids became the league's under §30, so a rerun
+     would have found 53 of the study's 66 games and said nothing. It reads
+     the feed's own schedule now and reproduces the published figures
+     exactly (dictionary hazard 31). The study's last game is 12 Nov 2026.
+  2. Box-score season totals include the playoffs. The league lists beside
+     them on `/leaders` are regular season only. Both now say so.
+  3. The player page's shot map covers two pilot games of October 2025,
+     although the per-game maps of the whole season exist.
+  4. The style pages wrote a season as "2025–26" and every other page as
+     "2025-26". One label now.
+- Item 4's "say on `/leaders` that the league lists stop in November" no
+  longer applied: since §30 they come from the league's files nightly.
+- Not yet observed: the new step in a scheduled 06:30 run. The build list
+  was run by hand on 12-30.
+
 ## 2. Season selection on every stats and model page
 
 Goal: `?season=` everywhere; the default is the season in progress.
@@ -235,7 +269,8 @@ worktree. Data leaves git before the next data commit. Steps as in
 | 7 | 2. Season selection | steps 1 and 4 |
 | 8 | 8. Scaffold | the owner's go |
 
-Steps 1 and 2 were done on 2026-12-29. Step 3 is next.
+Steps 1 to 3 were done on 2026-12-29 and 2026-12-30. Step 5, the EDGE reads,
+is next: its pull has landed. Step 4 waits for Perplexity's 2026-27 shifts.
 
 ## Decisions for the owner
 
@@ -258,3 +293,9 @@ Steps 1 and 2 were done on 2026-12-29. Step 3 is next.
    call it even strength (the rule of 29 December: only a penalty makes a power
    play), and every board's even strength leaves it out. Give it its own label
    on the maps (2,341 attempts), or keep one word for both?
+7. Box-score season totals on `/leaders` include the playoffs; the league lists
+   beside them are regular season only. Both say so since 30 December. Keep
+   both as they are, or count the box totals over the regular season only?
+8. The player page's shot map covers two pilot games of October 2025. The
+   per-game maps of the whole 2025-26 season exist. Put them on the player
+   page?

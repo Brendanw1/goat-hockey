@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import { getLinemates, getLinePairs } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
@@ -15,7 +16,8 @@ export default async function LinesPage({
   searchParams: Promise<{ team?: string }>;
 }) {
   const { team } = await searchParams;
-  const { teams, season, method } = await getLinemates();
+  const linemates = await getLinemates();
+  const { teams, season, method } = linemates;
   const pairsDoc = await getLinePairs();
   const abbrs = Object.keys(teams).sort();
   const active = team && teams[team] ? team : abbrs[0];
@@ -30,6 +32,7 @@ export default async function LinesPage({
           shiftcharts, {season}. Goalies excluded; pairs under 5 shared minutes hidden.
         </p>
         <p className="text-[10px] text-text-dim mt-1">{method}</p>
+        <DataDate doc={linemates} className="mt-1" />
       </header>
 
       <div className="flex flex-wrap gap-1.5">
@@ -68,9 +71,10 @@ export default async function LinesPage({
           <h2 className="font-display text-xl tracking-wide">GOAT xG — qualified duos</h2>
           <p className="text-[11px] text-text-secondary mt-0.5 max-w-2xl">
             Together-xG/60 (EV on-net, GOAT xG v2 per-attempt summed while both on ice),
-            top pairs by shared games, ≥300 shared minutes, 2025-26. Minutes are
+            top pairs by shared games, ≥300 shared minutes. Minutes are
             even-strength shared time in the games that have xG.
           </p>
+          <DataDate doc={pairsDoc} className="mt-1" />
         </header>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
           {pairsDoc.pairs.slice(0, 12).map((p, i) => (

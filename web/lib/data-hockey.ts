@@ -14,6 +14,9 @@ export { clubColor, clubInk } from "./clubs";
 // §17 deployment: docs are mirrored to R2 (hockey/ prefix, .json.gz keys);
 // USE_LOCAL_DATA=true reads the same local dir for dev (r2.ts handles both).
 import { fetchGzippedJson } from "./r2";
+// The data date on every document (pipeline/docstamp.py writes it; dates.ts words it)
+export { seasonLabel, shortDate, type Stamp } from "./dates";
+import type { Stamp } from "./dates";
 const readDoc = (async (name: string): Promise<unknown> => {
   // R2 in prod; the local export dir when USE_LOCAL_DATA=true (r2.ts owns
   // both modes — keys are the .json.gz mirrors from hockey_mart/r2_sync.py)
@@ -22,13 +25,11 @@ const readDoc = (async (name: string): Promise<unknown> => {
   return doc;
 });
 
-/** 2026 -> "2026-27" */
-export const seasonLabel = (start: number) => `${start}-${String(start + 1).slice(2)}`;
 /** "2026-12-22" -> "December 22"; a doc baked before dates were stamped has none. */
 export const dayLabel = (iso: string | undefined) =>
   iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "an unknown date";
 
-export type Meta = {
+export type Meta = Stamp & {
   asof: string; season: number; through?: string; seasons: number[];
   validation: Record<string, string>;
   note: string;
@@ -40,7 +41,7 @@ export type EraRow = {
   home_win_pct: number; home_pts_share: number;
   ot_rate: number; so_rate: number; tie_rate: number;
 };
-export const getEra = cache(async () => (await readDoc("era.json")) as { rows: EraRow[] });
+export const getEra = cache(async () => (await readDoc("era.json")) as Stamp & { rows: EraRow[] });
 
 export type TeamRow = {
   abbr: string; name: string; id: number; conf: string | null; div: string | null;
@@ -48,19 +49,19 @@ export type TeamRow = {
   gf: number; ga: number; gd: number;
   b2b_count: number; avg_rest: number; rest_last10: number;
 };
-export const getTeams = cache(async () => (await readDoc("teams.json")) as { season: number; through?: string; rows: TeamRow[] });
+export const getTeams = cache(async () => (await readDoc("teams.json")) as Stamp & { season: number; through?: string; rows: TeamRow[] });
 
 export type GameRow = {
   id: number; date: string; away: string; home: string;
   as: number; hs: number; ot: boolean; so: boolean;
 };
-export const getGames = cache(async () => (await readDoc("games.json")) as { season: number; games: GameRow[] });
+export const getGames = cache(async () => (await readDoc("games.json")) as Stamp & { season: number; games: GameRow[] });
 
 export type Read = {
   id: string; title: string; verdict: string | null;
   preregistered: boolean; body: string;
 };
-export const getReads = cache(async () => (await readDoc("reads.json")) as { sections: Read[] });
+export const getReads = cache(async () => (await readDoc("reads.json")) as Stamp & { sections: Read[] });
 
 export type PeriodTeam = {
   team: string; id: number;
@@ -68,7 +69,7 @@ export type PeriodTeam = {
   p1_gd_pg: number; p2_gd_pg: number; p3_gd_pg: number;
   p1_g_pg: number; p2_g_pg: number; p3_g_pg: number;
 };
-export type PeriodsDoc = {
+export type PeriodsDoc = Stamp & {
   window: { seasons: string; games: number };
   league: { p1_g: number; p2_g: number; p3_g: number; p1_s: number; p2_s: number; p3_s: number };
   teams: PeriodTeam[];
@@ -88,16 +89,16 @@ export type TeamStatsRow = {
   streak: { type: string; n: number } | null;
   periods: Record<string, number>;
 };
-export const getTeamStats = cache(async () => (await readDoc("stats.json")) as { season: number; through?: string; teams: TeamStatsRow[] });
+export const getTeamStats = cache(async () => (await readDoc("stats.json")) as Stamp & { season: number; through?: string; teams: TeamStatsRow[] });
 
 export type LeaderEntry = { name: string; value: number; pos?: string; pid?: number; team?: string };
-export const getLeaders = cache(async () => (await readDoc("leaders.json")) as {
+export const getLeaders = cache(async () => (await readDoc("leaders.json")) as Stamp & {
   player: Record<string, LeaderEntry[]>;
   team: Record<string, LeaderEntry[]>;
   through?: string; gaa_floor?: number;
 });
 
-export type OddsDoc = {
+export type OddsDoc = Stamp & {
   seasons: string;
   coverage: { games_with_odds: number; games_scored: number; coverage_pct: number;
               vendors: Record<string, number>; avg_total: number | null };
@@ -108,7 +109,7 @@ export type OddsDoc = {
 };
 export const getOdds = cache(async () => (await readDoc("odds.json")) as OddsDoc);
 
-export type ShotsDoc = {
+export type ShotsDoc = Stamp & {
   games: Array<{ id: number; date: string; home: string; away: string; label: string; pct_flipped?: number }>;
   shots: ShotRow[];
   anomalies: Array<{ g: number; p: number; ty: string; raw_x: number; d: number }>;
@@ -136,7 +137,7 @@ export type PlayerRow = {
              gp?: number | null; top_shot_pct?: number | null; oz_ev_pct?: number | null;
              bursts_22?: number | null }>;
 };
-export type PlayersDoc = {
+export type PlayersDoc = Stamp & {
   season: number; coverage: { games_pulled: number; note: string };
   players: PlayerRow[];
 };
@@ -144,7 +145,7 @@ export const getPlayers = cache(async () => (await readDoc("players.json")) as P
 
 
 export type ShotsIndexEntry = { id: number; date: string | null; home: string; away: string; n: number; goals: number };
-export type ShotsIndex = {
+export type ShotsIndex = Stamp & {
   games: ShotsIndexEntry[];
   season: string;
   source: string;
@@ -164,7 +165,7 @@ export type LinematePlayer = {
   toi_by_period: Record<string, number>;
   linemates: Array<{ name: string; toi_min: number }>;
 };
-export type LinematesDoc = {
+export type LinematesDoc = Stamp & {
   season: string; method: string;
   teams: Record<string, LinePair[]>;
   players: Record<string, LinematePlayer>;
@@ -177,7 +178,7 @@ export type RapmPlayer = {
   nhl_pid: number; pid: number | null; name: string; pos: string | null;
   gp_career: number; off82: number; def82: number | null;
 };
-export type RapmDoc = {
+export type RapmDoc = Stamp & {
   season: string; design: string; label: string;
   stability: { off_coef: number; def_coef: number; note: string };
   gates: { stability_off: number; yoy: number; mcdavid_rank: number; elite: string };
@@ -198,8 +199,8 @@ export type XgStatRow = {
   reb_share: number | null; reb60: number | null;
   rush60: number | null; early_share: number; early60: number | null;
 };
-export type XgDoc = {
-  asof: string | null; season: string;
+export type XgDoc = Stamp & {
+  season: string;
   model: { name: string; val_auc: number; spec: string; coverage: string };
   by_ixg: XgBoardRow[]; by_ixg60: XgBoardRow[]; by_finishing: XgBoardRow[];
   players: XgStatRow[];
@@ -221,7 +222,7 @@ export type RankGoalie = {
   pid: number | null; name: string; team: string; age: number | null; gp: number;
   sa: number; ga: number; xga: number; gsax: number; sv: number; rk: number;
 };
-export type RankSeason = {
+export type RankSeason = Stamp & {
   label: string; through: string; games: number; min_floor: number; shot_floor: number;
   rank_by?: string;
   skaters: RankSkater[]; goalies: RankGoalie[];
@@ -232,7 +233,7 @@ export type RankPassing = {
   section: string; method: string; published: string; basis: string;
   gates: Record<string, string>; p1: string;
 };
-export type RankDoc = {
+export type RankDoc = Stamp & {
   generated: string; model: string; passing?: RankPassing;
   seasons: Record<string, RankSeason>;
 };
@@ -257,7 +258,7 @@ export type ClusterPlayer = {
   cluster: number; soft: number[]; hdbscan: number;
   x: number; y: number;
 };
-export type ClustersDoc = {
+export type ClustersDoc = Stamp & {
   season: string; features: string[];
   forwards: { kmeans_k: number; silhouette: number; ari_kmeans: number;
               profiles: Record<string, { n: number; top: Array<{ feature: string; z: number; dir: string }> }>;
@@ -272,7 +273,7 @@ export const getClusters = cache(async () => (await readDoc("clusters.json")) as
 export type XgPair = {
   a: string; b: string; toi_min: number; xg60_together: number;
 };
-export const getLinePairs = cache(async () => (await readDoc("lines_xg.json")) as {
+export const getLinePairs = cache(async () => (await readDoc("lines_xg.json")) as Stamp & {
   season: string; pairs: XgPair[];
 });
 
@@ -290,13 +291,14 @@ export type BoxGoalie = {
   gp: number; wins: number; saves: number; shots_against: number; ga: number;
   toi_min: number; save_pctg: number | null; gaa: number | null;
 };
-export type BoxSeasonDoc = {
+export type BoxSeasonDoc = Stamp & {
   season: string; in_progress: boolean; n_games: number; n_player_games: number; min_gp: number;
   skaters: BoxSkater[]; goalies: BoxGoalie[];
 };
-export type BoxSeasonsDoc = {
+export type BoxSeasonsDoc = Stamp & {
   current: number;
   seasons: { season: number; label: string; in_progress: boolean; n_games: number;
+             through?: string | null; status?: string;
              skaters: number; goalies: number; linked: number }[];
 };
 export const getBoxSeasons = cache(async () => (await readDoc("box_seasons.json")) as BoxSeasonsDoc);
@@ -306,7 +308,7 @@ export const getBoxSeason = cache(async (season: number) =>
 /** Finished games of the season in progress, oldest first (league feed). */
 export type SeasonGame = { id: number; date: string; home: string; away: string;
                            hs: number; as: number; ot: boolean; so: boolean };
-export type SeasonGamesDoc = { season: string; generated: string; games: SeasonGame[] };
+export type SeasonGamesDoc = Stamp & { season: string; generated: string; games: SeasonGame[] };
 export const getSeasonGames = cache(async () => (await readDoc("season_games.json")) as SeasonGamesDoc);
 
 /** +9.07, -2.4, — when null: one format for every signed stat on the site. */
@@ -319,7 +321,7 @@ export type StyleRow = {
   s: number; t: string; gp: number; main: string; bench: [string, number][];
   v: number[]; z: number[]; lo: number[]; hi: number[]; dz: number[] | null;
 };
-export type StyleDoc = {
+export type StyleDoc = Stamp & {
   generated: string; seasons: number[]; names: Record<string, string>; traits: StyleTrait[];
   league: Record<string, { avg: number[]; sd: number[] }>; rows: StyleRow[];
   moves: { coach: string; old: string; new: string; s0: number; s1: number; pct: number }[];

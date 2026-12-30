@@ -1,4 +1,6 @@
+import { DataDate } from "@/components/DataDate";
 import { getOdds } from "@/lib/data-hockey";
+import { shortDate } from "@/lib/dates";
 
 export const metadata = { title: "Odds — a closed study of opening-line calibration" };
 export const revalidate = 3600;
@@ -8,7 +10,8 @@ export const revalidate = 3600;
  * deferred. Small buckets wear the flag color, never judgment colors.
  *
  * A closed study (owner's plan, step 1.4): the odds came from a licensed feed
- * that ended, so this page is labelled and kept for the record, not taken down. */
+ * that ended, so this page is labelled and kept for the record, not taken down.
+ * Its dates are read from the document (pipeline/docstamp.py), not typed here. */
 export default async function OddsPage() {
   const d = await getOdds();
   const pass = d.validation.verdict === "PASS";
@@ -22,14 +25,14 @@ export default async function OddsPage() {
           (vendor-averaged implied probabilities, devigged). §5 pre-registered gates:
           monotonic buckets, ≥5pt spread, n≥30 per bucket.
         </p>
+        <DataDate doc={d} className="mt-1" />
       </header>
 
       <p className="text-xs max-w-2xl rounded border border-border-subtle bg-surface-2 px-3 py-2">
         <span className="font-bold uppercase tracking-widest text-[10px] text-flag">Closed study. </span>
-        The odds came from a licensed feed that ended on 21 Nov 2026. These figures were
-        built on 16 Nov 2026 and cover {d.coverage.games_scored} scored games,
-        {d.coverage.coverage_pct}% of the schedule, so this page does not update. It is
-        kept for the record: the test failed on coverage, not on calibration.
+        These figures were built on {d.built_at ? shortDate(d.built_at.slice(0, 10)) : "an unknown date"} and cover{" "}
+        {d.coverage.games_scored} scored games, {d.coverage.coverage_pct}% of the schedule, so this page
+        does not update. It is kept for the record: the test failed on coverage, not on calibration.
       </p>
 
       <div className="flex items-center gap-3">

@@ -9,7 +9,7 @@ from pipeline/RESULTS-HOCKEY.md) in meta.json. Descriptive only — every
 number is a raw mart value or a plain rate; no model output until a read
 passes its gate.
 
-Docs:
+Docs (each also carries its data date: through, status, season_start, built_at, from docstamp.py):
 - meta.json    {asof, seasons, validation, note}
 - era.json     one row per season: gp, gpg, home_win_pct, home_pts_share,
                ot/so/tie rates, era_label (open/dead-puck/modern tag)
@@ -29,6 +29,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import lines as zst_lines  # noqa: E402
+from docstamp import stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data" / "mart"
@@ -59,6 +60,12 @@ def bake() -> dict:
     era = pd.read_parquet(MART / "era_season.parquet")
     tg = pd.read_parquet(MART / "team_game.parquet")
 
+    # the season in progress and the last game on disk for it: the data date of
+    # four of the five documents below
+    season = int(ts["season"].max())
+    sched = tg[(tg["season"] == season) & (~tg["postseason"])].sort_values("game_date").copy()
+    through = sched["game_date"].max()
+
     # ---- era.json: per-season rates + home points share (the §3d metric)
     reg_home = tg[(~tg["postseason"]) & tg["is_home"]]
     pts_share = reg_home.groupby("season").apply(
@@ -75,16 +82,14 @@ def bake() -> dict:
             "so_rate": round(float(r["so_rate"]), 3),
             "tie_rate": round(float(r["tie_rate"]), 3),
         })
-    era_doc = {"rows": era_rows}
+    era_doc = {"rows": era_rows, **stamp(through, "live")}
 
     # ---- teams.json: current-season standings + schedule aggregates
-    season = int(ts["season"].max())
     cur = ts[ts["season"] == season].set_index("team_id")
     standings = {}
     for l in zst_lines(RAW / "standings_2026.pages.jsonl"):
         s = json.loads(l)
         standings[s["team"]["id"]] = {"conf": s["conference_name"], "div": s["division_name"]}
-    sched = tg[(tg["season"] == season) & (~tg["postseason"])].sort_values("game_date").copy()
     # an opener's "rest" is the summer: leave it out of the averages
     sched["rest_days"] = sched["rest_days"].where(sched.groupby("team_id").cumcount() > 0)
     agg = sched.groupby("team_id").agg(
@@ -104,7 +109,7 @@ def bake() -> dict:
             "rest_last10": round(float(agg["rest_last10"].get(tid, 0)), 1),
         })
     team_rows.sort(key=lambda x: (-x["pts"], x["gp"], -x["rw"], x["abbr"]))   # the league's order for ties
-    teams_doc = {"season": season, "through": str(sched["game_date"].max())[:10], "rows": team_rows}
+    teams_doc = {"season": season, "rows": team_rows, **stamp(through, "live", season)}
 
     # ---- games.json: the season's finals, most recent first
     g26 = tg[(tg["season"] == season) & (~tg["postseason"]) & tg["is_home"]].copy()
@@ -117,7 +122,7 @@ def bake() -> dict:
             "as": int(r["ga"]), "hs": int(r["gf"]),
             "ot": bool(r["is_ot"]), "so": bool(r["is_so"]),
         })
-    games_doc = {"season": season, "games": games_rows}
+    games_doc = {"season": season, "games": games_rows, **stamp(through, "live", season)}
 
     # ---- reads.json: parse the ledger
     ledger = LEDGER.read_text()
@@ -147,13 +152,15 @@ def bake() -> dict:
             "preregistered": bool(sec.get("preregistered")),
             "body": body.strip()[:4000],
         })
-    reads_doc = {"sections": reads}
+    reads_doc = {"sections": reads, **stamp(None, "none", caveat=(
+        "Each section of the ledger carries its own dates. This file is the ledger as committed "
+        "when it was built."))}
 
     finals = len(tg[tg["season"] == season])
+    st = stamp(through, "live", season)
     meta = {
-        "asof": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "asof": st["built_at"],   # the build time, kept under its old name; the stamp has it too
         "season": season,
-        "through": str(sched["game_date"].max())[:10],
         "seasons": sorted(int(s) for s in ts["season"].unique()),
         "validation": {
             "gate": "§1 standings reconstruction: PASS — all 32 teams exact on "
@@ -165,6 +172,7 @@ def bake() -> dict:
         "note": "Descriptive only. Every value is a raw mart value or a plain "
                 "rate from game results 1988-2026 (league files from 2026-27 on); see pipeline/"
                 "RESULTS-HOCKEY.md for the pre-registered reads.",
+        **st,
     }
     return {"meta.json": meta, "era.json": era_doc, "teams.json": teams_doc,
             "games.json": games_doc, "reads.json": reads_doc}

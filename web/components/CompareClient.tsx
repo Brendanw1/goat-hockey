@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { clubColor, clubInk } from "@/lib/clubs";
 
 export type Slim = {
@@ -69,7 +69,7 @@ function Picker({ players, value, onChange, accent }: {
   );
 }
 
-export default function CompareClient({ players }: { players: Slim[] }) {
+export default function CompareClient({ players, date }: { players: Slim[]; date?: ReactNode }) {
   const [a, setA] = useState<number | null>(null);
   const [b, setB] = useState<number | null>(null);
   const pa = players.find((p) => p.pid === a);
@@ -101,8 +101,9 @@ export default function CompareClient({ players }: { players: Slim[] }) {
       <header>
         <h1 className="font-display text-3xl tracking-wide">COMPARE</h1>
         <p className="text-sm text-text-secondary mt-1">
-          Side-by-side from the baked mart — usage, on-ice impact, GOAT xG v2, EDGE skating. 2025-26.
+          Side-by-side from the baked mart — usage, on-ice impact, GOAT xG v2, EDGE skating.
         </p>
+        {date}
       </header>
 
       <div className="flex gap-3 flex-col sm:flex-row">

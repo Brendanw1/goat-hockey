@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { clubInk } from "@/lib/clubs";
+import { shortDate } from "@/lib/dates";
 import type { RankDoc, RankGoalie, RankSkater } from "@/lib/data-hockey";
 
 const GROUPS = [
@@ -91,8 +92,8 @@ export default function RankBoard({ doc }: { doc: RankDoc }) {
           </label>
         )}
         <span>
-          {n} players with {group === "G" ? `${s.shot_floor}+ shots faced` : `${s.min_floor}+ even-strength minutes`}, games
-          through {s.through}. Age on January 31.
+          {n} players with {group === "G" ? `${s.shot_floor}+ shots faced` : `${s.min_floor}+ even-strength minutes`},{" "}
+          games through {shortDate(s.through)}{s.status === "final" ? ` (${s.label}, final)` : ""}. Age on January 31.
         </span>
       </div>
 

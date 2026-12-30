@@ -17,9 +17,14 @@ Inputs in data/mart/: xg_shots_v66.parquet (shots from 2025-26 on) and
 player_minutes.parquet (seconds per player, game and state). Both come from
 staged/2026-12-xg-refit/ and stop at the last game pulled there, so the rankings carry
 their own date and do not advance with the nightly refresh.
+
+Each document carries its data date (pipeline/docstamp.py). The xG boards are a finished
+season. The rankings' current season stops where the model tables stop, and its document
+says so in a caveat, which the check would otherwise refuse as stale.
 """
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,6 +34,8 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from docstamp import stamp  # noqa: E402
 MART = ROOT / "hockey_mart" / "data" / "mart"
 WEB = ROOT / "hockey_mart" / "data" / "export" / "web"
 SUITE = ROOT / "hockey_mart" / "models" / "xg_suite"
@@ -123,6 +130,7 @@ def rankings(ev: pd.DataFrame, mins: pd.DataFrame, people: dict, rapm: dict) -> 
                "gsax": round(r["gsax"], 2), "sv": round(1 - r["ga"] / r["sa"], 4)}
               for i, r in k.sort_values("gsax", ascending=False).iterrows()]
         seasons[str(y)] = {"label": f"{y}-{str(y + 1)[2:]}", "through": str(d["game_date"].max())[:10],
+                           "status": "live" if y == max(FLOORS) else "final",
                            "games": int(d["game_id"].nunique()), "min_floor": min_floor,
                            "shot_floor": shot_floor, "rank_by": "c60", "skaters": sk, "goalies": gl}
     return seasons
@@ -252,8 +260,8 @@ def main() -> int:
             "early60": round(float(r.early_att) / toi * 60, 2) if toi else None,
         })
     q = [b for b in board if b["ev_min"] >= 300]
-    doc = {"asof": players_doc.get("asof") or players_doc.get("meta", {}).get("asof"),
-           "season": f"{SEASON}-{SEASON + 1}",
+    doc = {"season": f"{SEASON}-{SEASON + 1}",
+           **stamp(ev.loc[ev["season"] == SEASON, "game_date"].max(), "final", SEASON),
            "model": {"name": "GOAT xG v2", "val_auc": round(float(val_auc), 4),
                      "spec": "LightGBM on distance, angle, the event before, rebounds, flurries, "
                              "puck travel and time into the shift, with isotonic calibration; "
@@ -270,9 +278,13 @@ def main() -> int:
     # ---- 3. rankings by position, both seasons ----
     rapm = {r["nhl_pid"]: r for r in json.loads((WEB / "rapm.json").read_text())["players"]}
     seasons = rankings(ev, mins, {r["nhl_pid"]: r for r in rows if r["nhl_pid"]}, rapm)
+    cur = seasons[str(max(FLOORS))]
     (WEB / "rankings.json").write_text(json.dumps(
         {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "GOAT xG v2",
-         "passing": PASSING, "seasons": seasons}, separators=(",", ":")))
+         "passing": PASSING, "seasons": seasons,
+         **stamp(cur["through"], "live", max(FLOORS), caveat=(
+             "Not rebuilt nightly: the model tables behind the rankings are refreshed by hand, "
+             "so this date stands still."))}, separators=(",", ":")))
     print("[rankings] " + " | ".join(f"{v['label']}: {len(v['skaters'])} skaters, {len(v['goalies'])} "
                                      f"goalies, through {v['through']}" for v in seasons.values()))
     return 0

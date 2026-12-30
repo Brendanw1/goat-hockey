@@ -71,6 +71,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import lines as raw_lines  # noqa: E402
+from docstamp import stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 # The corrected play-by-play: the complete 2025-26 season, named by the season END year.
@@ -254,9 +255,12 @@ def main() -> int:
                       "home": home, "away": away, "n": len(out_shots),
                       "goals": sum(1 for s in out_shots if s["ty"] == "goal")})
     index.sort(key=lambda g: (g["date"] or "", g["id"]))
+    # The index carries the data date for itself and for every per-game file: it lists
+    # each game with its date, so the check does not open 1,312 files to learn it.
     (OUT.parent / "shots_index.json").write_text(json.dumps({
         "games": index,
         "season": f"2025-26 (regular season, {len(index):,} games)",
+        **stamp(index[-1]["date"] if index else None, "final", 2025),
         "source": "fastRhockey-nhl-data parquet (scraped from api-web.nhle.com, the same league feed we pull directly); corrected set downloaded 2026-12-24",
         "validation": {
             "note": "Full-season shot surface. Direction per game-period from "

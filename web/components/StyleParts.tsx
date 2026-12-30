@@ -6,7 +6,10 @@
 import Link from "next/link";
 import type { StyleDoc, StyleRow, StyleTrait } from "@/lib/data-hockey";
 
-export const seasonLabel = (s: number) => `${s}–${String(s + 1).slice(2)}`;
+// One season label for the whole site ("2025-26", a hyphen). Until 2026-12-30 the style pages
+// printed an en dash here, so the same season read two ways on one site.
+import { seasonLabel } from "@/lib/dates";
+export { seasonLabel };
 export const fmt = (v: number, t: StyleTrait) => (t.unit === "%" ? `${v.toFixed(1)}%` : v.toFixed(1));
 /** The band clears the league average, so the team really does differ. */
 export const clear = (r: StyleRow, i: number) => (r.lo[i] > 0 ? 1 : r.hi[i] < 0 ? -1 : 0);

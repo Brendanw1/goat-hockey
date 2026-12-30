@@ -1,3 +1,4 @@
+import { DataDate } from "@/components/DataDate";
 import { getMeta, getReads } from "@/lib/data-hockey";
 
 export const metadata = { title: "Methods — the pre-registered reads ledger" };
@@ -6,9 +7,10 @@ export const revalidate = 3600;
 /** The evidence ledger, rendered. §-sections with their verdicts; FAILs
  *  stay in history — that is what makes the PASSes believable. */
 export default async function MethodsPage() {
-  const [{ sections }, meta] = await Promise.all([getReads(), getMeta()]);
+  const [reads, meta] = await Promise.all([getReads(), getMeta()]);
+  const { sections } = reads;
   const badge = (v: string | null) =>
-    v === "PASS" ? { color: "var(--color-pos)", label: "PASS" }
+  v === "PASS" ? { color: "var(--color-pos)", label: "PASS" }
     : v === "FAIL" ? { color: "var(--color-neg)", label: "FAIL" }
     : v ? { color: "var(--color-flag)", label: v }
     : { color: "var(--color-text-dim)", label: "OPEN" };
@@ -21,6 +23,7 @@ export default async function MethodsPage() {
           Every model claim is pre-registered — hypothesis, gate, data window — before the run,
           then judged PASS/FAIL and never edited after the fact. {meta.note}
         </p>
+        <DataDate doc={reads} className="mt-1" />
       </header>
 
       <div className="space-y-3">

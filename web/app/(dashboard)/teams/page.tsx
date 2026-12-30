@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { clubColor, dayLabel, getTeams, seasonLabel, type TeamRow } from "@/lib/data-hockey";
+import { DataDate } from "@/components/DataDate";
+import { clubColor, getTeams, seasonLabel, type TeamRow } from "@/lib/data-hockey";
 
 export const metadata = { title: "Teams" };
 export const revalidate = 300;
 
 export default async function TeamsPage() {
-  const { season, through, rows } = await getTeams();
+  const teams = await getTeams();
+  const { season, rows } = teams;
   const byConf = (conf: string) => rows.filter((r) => r.conf === conf);
 
   return (
@@ -13,9 +15,10 @@ export default async function TeamsPage() {
       <header>
         <h1 className="font-display text-3xl tracking-wide">TEAMS</h1>
         <p className="text-sm text-text-secondary mt-1">
-          {seasonLabel(season)} standings through {dayLabel(through)}, rebuilt from the league&apos;s game results and checked
+          {seasonLabel(season)} standings, rebuilt from the league&apos;s game results and checked
           against its own table. Rest is the average number of days between games over the last 10.
         </p>
+        <DataDate doc={teams} className="mt-1" />
       </header>
       <div className="grid xl:grid-cols-2 gap-8">
         <Table title="Eastern" list={byConf("Eastern")} />

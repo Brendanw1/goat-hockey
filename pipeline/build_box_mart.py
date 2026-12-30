@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT / "hockey_mart"))
 from rawio import each_file as raw_each, lines as raw_lines, resolve as raw_resolve  # noqa: E402
 from nhl_direct import current_season  # noqa: E402 — one definition of "the season in progress"
 from build_id_map import build_map, write_map  # noqa: E402
+from docstamp import last_date, season_end, stamp  # noqa: E402 — the data date on each document
 
 MIN_GP = 5  # a player appears on a season board after this many games
 
@@ -111,6 +112,13 @@ def load() -> tuple[pd.DataFrame, int, int]:
     return df.reset_index(drop=True), torn, before - len(df)
 
 
+def season_date(cur: pd.DataFrame, season: int) -> str | None:
+    """The last game date among a season's box scores, read from the league's schedule.
+    A season whose schedule file is not on disk takes its last game from the games spine."""
+    last, _, _ = last_date(cur["game_id"], season)
+    return last or season_end(season, postseason=True) or season_end(season)
+
+
 def season_doc(df: pd.DataFrame, season: int, in_progress: bool, idmap: dict) -> dict:
     cur = df[df["season"] == season]
     sk = cur[~cur["is_goalie"]]
@@ -140,6 +148,11 @@ def season_doc(df: pd.DataFrame, season: int, in_progress: bool, idmap: dict) ->
         "n_games": int(cur["game_id"].nunique()), "n_player_games": int(len(cur)),
         "min_gp": MIN_GP,
     }
+    # the data date: the last game these totals count. The box scores on disk hold the
+    # playoffs as well, so a finished season says so.
+    playoffs = bool(((cur["game_id"] // 10_000 % 100) != 2).any())
+    head = {**head, **stamp(season_date(cur, season), "live" if in_progress else "final", season,
+                            None if in_progress else ("Including the playoffs." if playoffs else None))}
     # to_json turns NaN and None into null: no bare NaN can reach the page.
     # pid = the player page's (BDL) id, or null when the player has no page.
     skater_rows = json.loads(skaters.to_json(orient="records"))
@@ -159,6 +172,7 @@ def season_games(season: int) -> dict:
     period = lambda r: r.get("period") or 3
     return {"season": f"{season}-{str(season + 1)[-2:]}",
             "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            **stamp(rows[-1]["date"] if rows else None, "live", season),
             "games": [{"id": r["nhl_id"], "date": r["date"], "home": r["home"], "away": r["away"],
                        "hs": r["hs"], "as": r["as"], "ot": period(r) > 3, "so": period(r) >= 5}
                       for r in rows]}
@@ -181,7 +195,7 @@ def main() -> int:
     write_map(idmap)
 
     now = current_season()
-    index, listed, left_out = [], [], []
+    index, listed, left_out, current_stamp = [], [], [], None
     for season in sorted(df["season"].unique(), reverse=True):
         season = int(season)
         doc = season_doc(df, season, in_progress=season == now, idmap=idmap)
@@ -195,11 +209,15 @@ def main() -> int:
         (WEB / f"box_season_{season}.json").write_text(json.dumps(doc, separators=(",", ":")))
         listed.append(season)
         index.append({"season": int(season), "label": doc["season"], "in_progress": doc["in_progress"],
+                      "through": doc["through"], "status": doc["status"],
                       "n_games": doc["n_games"], "skaters": len(doc["skaters"]),
                       "goalies": len(doc["goalies"]),
                       "linked": sum(1 for r in doc["skaters"] + doc["goalies"] if r["pid"])})
-    (WEB / "box_seasons.json").write_text(json.dumps({"current": now, "seasons": index},
-                                                     separators=(",", ":")))
+        if season == now:
+            current_stamp = {k: doc[k] for k in ("through", "status", "season_start", "caveat", "built_at")}
+    (WEB / "box_seasons.json").write_text(json.dumps(
+        {"current": now, "seasons": index, **(current_stamp or stamp(None, "live", now))},
+        separators=(",", ":")))
     games = season_games(now)
     if games:
         (WEB / "season_games.json").write_text(json.dumps(games, separators=(",", ":")))

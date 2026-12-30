@@ -1,4 +1,5 @@
 import RankBoard from "@/components/RankBoard";
+import { DataDate } from "@/components/DataDate";
 import { getRankings } from "@/lib/data-hockey";
 
 export const metadata = { title: "Rankings by chances created, position and age" };
@@ -22,6 +23,8 @@ export default async function RankingsPage() {
           ranked inside his position. Regular season. The &ldquo;was&rdquo; column is where he stood
           on his own shots alone, the method until 29 December 2026.
         </p>
+        {/* the season in progress, and why its date stands still: the document's own caveat */}
+        <DataDate doc={doc} className="mt-1" />
       </header>
 
       {p && failed.length > 0 && (

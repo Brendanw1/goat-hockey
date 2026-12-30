@@ -1,3 +1,4 @@
+import { DataDate } from "@/components/DataDate";
 import { getPeriods } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
 
@@ -23,6 +24,7 @@ export default async function PeriodsPage() {
           Goals rise across periods — but shots peak in the <em>second</em>. Third periods are
           decided by conversion and game state, not by firing more.
         </p>
+        <DataDate doc={p} lead="Seasons before the one in progress are complete · " className="mt-1" />
       </header>
 
       {/* league shape */}

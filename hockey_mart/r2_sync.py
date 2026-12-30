@@ -24,6 +24,9 @@ No-loss rules: every put is checked against the md5 R2 returns; deletions run on
 after every upload succeeded, in batches, and a deletion of more than 10% of the
 remote keys stops unless --allow-mass-delete (a half-finished bake must not prune
 the site); the run ends by re-listing and checking every local key's md5.
+Before any of that, pipeline/docstamp.py's data date check must pass, so a document
+that does not say which games it covers, or one for the season in progress that is
+quietly stale, is not published (--skip-date-check is the written override).
 """
 
 import argparse
@@ -73,6 +76,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--path", default="", help="sync only this subtree of data/export/web (e.g. aaa, minors)")
+    ap.add_argument("--skip-date-check", action="store_true",
+                    help="publish without the data date check; the reason goes in AGENT-COORDINATION.md")
     ap.add_argument("--allow-mass-delete", action="store_true",
                     help="permit deleting more than 10%% of the remote keys in scope")
     args = ap.parse_args()
@@ -85,8 +90,24 @@ def main() -> None:
     sub = args.path.strip("/")
     base = LOCAL / sub if sub else LOCAL
     if not base.exists():
-        sys.exit(f"{base} does not exist — run pipeline/web_export.py first")
+        sys.exit(f"{base} does not exist — run pipeline/hockey_export.py first")
     scope = f"{PREFIX}/{sub}/" if sub else f"{PREFIX}/"
+
+    # Nothing is published until every document says which games it covers and nothing for
+    # the season in progress is quietly stale (pipeline/docstamp.py). The whole folder is
+    # checked, whatever subtree this run uploads. The nightly runs the same check as its
+    # last step before the gate; this one is for a sync run by hand.
+    if not args.skip_date_check:
+        sys.path.insert(0, str(ROOT / "pipeline"))
+        from docstamp import check  # noqa: E402
+        fails = check(LOCAL)
+        for x in fails:
+            print("  FAIL", x)
+        if fails:
+            sys.exit(f"{len(fails)} documents do not say what they cover; nothing was uploaded. "
+                     "pipeline/docstamp.py names each one. --skip-date-check overrides this; write "
+                     "the reason in AGENT-COORDINATION.md.")
+        print("data date check: every document says what it covers")
 
     s3 = boto3.client(
         "s3",

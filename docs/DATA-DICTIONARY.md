@@ -109,10 +109,18 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 
 ## 6. Export layer (`data/export/web/*.json` — the app's only data surface)
 
+Every document carries its data date since 2026-12-30: `through` (the last game
+it covers, or null), `status` (`live`, `final`, `closed` or `none`),
+`season_start`, `caveat` and `built_at`, written by `pipeline/docstamp.py` where
+the builder writes. `python pipeline/docstamp.py` checks all of them and names
+any that is silent or, for the season in progress, more than three days behind
+the league without a caveat; the nightly and `r2_sync.py` both refuse to publish
+on a failure (hazard 20). The per-game shot maps are covered by their index.
+
 | Doc | Key fields | Producer |
 |---|---|---|
 | `meta.json` | asof, season, validation stamps | hockey_export.py |
-| `era.json` | per season: gp, gpg, home_win_pct, home_pts_share, ot/so/tie rates, label | build_era_analytics |
+| `era.json` | per season: gp, gpg, home_win_pct, home_pts_share, ot/so/tie rates, label | hockey_export (rows from build_era_analytics) |
 | `periods.json` | window, league{p1-3_g/s}, teams[{p*_gd_pg}], seasons | build_periods (§4 verdicts baked) |
 | `stats.json` | teams[{record, pts_pct, splits home/away/b2b/rested/last10, streak, periods}] | build_stats |
 | `leaders.json` | player/team {season_type: [{name (entity), pid, pos, team, value}]} | build_stats |
@@ -120,7 +128,7 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 | `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,ty,st,x,y (§8-normalized),d,a,tm,str (EV/PP/SH on every attempt, league situation code),en,xg?}] — 1,312 regular-season games since 2026-12-29; `xg` is GOAT xG v2 only, absent where that model does not score the attempt (hazard 26) | build_shots_full |
 | `players.json` | bio + usage{games,toi_min,toi_pg,shifts,...} + impact{cf,ca,cf_pct,gf,ga,gf_pct,xgf,xca,xg_share (the scraped external xG),on_toi_min} + edge{speed_max_mph,...} + leaders + game_toi | build_players |
 | `linemates.json` | teams[{a,b,toi_min}], players[{pid,toi_by_period,linemates}] | build_linemates |
-| `rapm.json` | players[{nhl_pid,season,off/def coef}] + gates | build_rapm (§9 verdict stamped; currently UNWIRED) |
+| `rapm.json` | players[{nhl_pid,season,off/def coef}] + gates | the stint RAPM of §24; the live file was written by `staged/2026-12-season-fix/code/run_career.py`, and five scripts under `pipeline/` can write the same path |
 | `reads.json` | ledger §-sections parsed | hockey_export |
 | `xg.json` | model{name,val_auc,spec,coverage}, by_ixg, by_ixg60, by_finishing, players | build_xg_surface |
 | `rankings.json` | passing{section, gates, p1, basis}; seasons{label, through, rank_by, skaters[{rk (chances created), was (own xG alone), c60, xa60, x60, lo, hi, RAPM off/def}], goalies[{gsax}]} | build_xg_surface (§32, published 2026-12-29 on the owner's ruling) |
@@ -156,7 +164,7 @@ slope 0.993, league −3.0%.
 17. `xg_features_v65.xg_v1` is read by four scripts. The scorer is committed (`build_rapm_diag.response_v1`: train through 2023-24, isotonic on 2024-25, seasons by start year), and since 2026-12-29 `hockey_features.py` writes the column when run as the builder, so a rebuild keeps it (before, only a staged script wrote it). It is the v1 spec refit on a later split than the §10 report, which tested on 2024-25.
 18. A first initial and a surname are not a name. Until 2026-12-24 `build_id_map.py` fell back to them, and 29 league ids linked to another man's page (Todd Bertuzzi to Tyler Bertuzzi, Michael Stone to Mark Stone, five of them a brother). The registry holds recent players, so a retired player's name was missing and the current player with the same initial was taken. Now matched on surname and birth date from the EDGE records; goalies, who have no birth date there, still fall back to full name, then initial and surname, and every fallback is printed.
 19. Shift files are not one game each: game 2025020565 also contains a VGK-SJS game, and about 60 games list every shift twice (Perplexity, 2026-12-24). Count games and stints from ids, never from raw rows.
-20. A fresh file date is not fresh data. `build_games_mart.py` reads the BDL games spine, last pulled 2026-11-15, so `team_game.parquet` and `team_season.parquet` end at 2026-11-14 (325 games of 2026-27). The nightly rebuilds `teams.json`, `games.json`, `periods.json` and `era.json` from that input, and `meta.json` records the build time, so `asof` advances while the data does not (found 2026-12-24). `stats.json`, `leaders.json` and `odds.json` are older still: `build_stats.py` is in no schedule. Only box-score-backed documents follow the season. Check the last game date inside a document, never its `mtime` or `asof`.
+20. A fresh file date is not fresh data. `build_games_mart.py` reads the BDL games spine, last pulled 2026-11-15, so `team_game.parquet` and `team_season.parquet` end at 2026-11-14 (325 games of 2026-27). The nightly rebuilds `teams.json`, `games.json`, `periods.json` and `era.json` from that input, and `meta.json` records the build time, so `asof` advances while the data does not (found 2026-12-24). `stats.json`, `leaders.json` and `odds.json` are older still: `build_stats.py` is in no schedule. Only box-score-backed documents follow the season. Check the last game date inside a document, never its `mtime` or `asof`. **Closed in two parts.** §30 (2026-12-24) moved the season in progress onto the league's own files, and `build_stats.py` runs nightly. From 2026-12-30 every document carries its data date, and `pipeline/docstamp.py` refuses a silent one, or one for the season in progress more than three days behind the league without a printed caveat (section 6): the trap now stops the publish instead of waiting to be noticed.
 21. The league boxscore carries a final score and no goals by period (2026-12-24). Period splits need the linescore endpoint.
 22. The shootout filter was `period_type != "SO"`, and the feed spells it `SHOOTOUT`. So `build_shots_full.py` excluded nothing from 2026-11-16 to 2026-12-29: 511 shootout attempts, 250 of them goals, were on the shot maps (ledger, §2 follow-through). The corrected folder also holds the playoffs under `season_type` "P"; take the regular season from the game id.
 23. "1,394 games" in the 2025-26 files is 1,312 regular-season games and 82 playoff games. The box-score table, the league play-by-play pull and the corrected folder all file both under season 2025, because `season = game_id // 1_000_000` ignores the game type. Count games by game id.
@@ -167,6 +175,8 @@ slope 0.993, league −3.0%.
 28. The box score's blocked shots follow the league's named blocker, and on 3,617 blocked shots of 2025-26 the named blocker is the shooter's teammate. So the box score puts about 2,600 blocks on the shooting team, and beyond that it differs from the play-by-play's named blockers by about 2.5%. It cannot check which team shot. The play-by-play's named shooter can: his team is the one whose net the block does not sit in front of, on all but 10 blocks (hazard 25).
 29. `rates_ev.parquet` and `rank_range_passing.parquet` in the mart are copies, made 2026-12-29, of the §32 study's output in `staged/2026-12-passing/`. The study's code is in that folder and not committed, so the two tables cannot be rebuilt from the repository. `build_xg_surface.py` stops if the first lacks a skater who meets the rankings floor (ledger, §32 application).
 30. "Even strength" is two different sets, counted 2026-12-29. The model's shot table, `xg_shots_v66.parquet`, holds only attempts with the same number of skaters on each side (five, four or three) and a goalie in each net: 134,176 rows over two seasons, no power play, no sixth attacker. The shot maps, by the rule of that day, call a sixth attacker even strength, because only a penalty makes a power play. So 2,341 attempts labelled EV on the maps have no model row: six against five or five against six with the shooter's own goalie off, 2,063 of them in the third period. No even-strength board counts them. The table also lacks 1,041 attempts that the corrected folder holds at five against five or four against four, with a shooter and a location, spread evenly over the periods. Cause not found; the table is built by uncommitted staged code (`staged/2026-12-xg-refit/`). Together: 3,416 attempts labelled EV with a goalie in carry no xG, 190 of them goals. Boards built on that table are short by the same 1,041, about 1.2%, spread across players.
+31. The odds carry the licensed feed's game ids. `build_odds` matched them against `team_game.parquet`, whose 2026-27 rows have carried the league's game ids since §30: a rerun on 2026-12-30 found 53 of the study's 66 games and would have said nothing. It reads the feed's own games spine now (`raw/games_{2025,2026}.pages.jsonl`) and counts the games that had a result before 15 Nov 2026, which reproduces the published document figure for figure. The study's last game is 12 Nov 2026. Join on the id space the file itself carries.
+32. `box_player_game.parquet`, and so every `box_season_<year>.json`, counts playoff games. Of the sixteen finished seasons on the site, fourteen run to June, 2020-21 to 7 July 2021, and 2019-20 to 11 March 2020, the pause; its playoffs are not in the table. The league lists in `leaders.json` beside them are regular season only (`build_leaders` filters on the game id). Two "season totals" on one page with different meanings; each says which since 2026-12-30.
 
 ## 9. Environment hazard (ops, 2026-11-20)
 
@@ -205,3 +215,10 @@ lid shut. `hockey_mart/hold_wake.log` and the start and end times in
 (`sudo pmset repeat wakeorpoweron <days> <time>`) remains the owner's
 option; it takes a password. Check with `pmset -g log | grep "Entering
 Sleep"`, and remember that a job only advances while the machine is awake.
+
+**zsh and `path` (2026-12-30, the second time).** In zsh `path` is an array
+tied to `PATH`. A loop variable or a function parameter named `path` replaces
+the command path, and the next `curl`, `sort` or `sleep` is "command not
+found". It happened on 12-29 and again on 12-30, each time in a check that
+then reported every route as failed. Name a loop variable `route`, `f` or
+`file`, and read a "command not found" streak as this before anything else.

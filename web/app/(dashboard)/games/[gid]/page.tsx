@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { clubColor, clubInk, getGames, getSeasonGames, getTeams } from "@/lib/data-hockey";
+import { DataDate } from "@/components/DataDate";
+import { clubColor, clubInk, getGames, getSeasonGames, getTeams, shortDate } from "@/lib/data-hockey";
 
 export const revalidate = 300;
 
-/** A finished game's final score. An id resolves against the frozen BDL spine
- *  (1988-2026) or, failing that, the season in progress from the league feed. */
+/** A finished game's final score. An id resolves against the season's results
+ *  (games.json, rebuilt nightly from the league's files) or, failing that, the
+ *  league's own list of finished games. */
 export default async function GamePage({ params }: { params: Promise<{ gid: string }> }) {
   const { gid } = await params;
   const id = Number(gid);
@@ -30,17 +32,17 @@ export default async function GamePage({ params }: { params: Promise<{ gid: stri
             <div className="text-[10px] uppercase tracking-widest text-flag mt-1 h-4">
               {game.so ? "SHOOTOUT" : game.ot ? "OVERTIME" : "REG"}
             </div>
-            <div className="text-[10px] text-text-dim tabular mt-1">{game.date}</div>
+            <div className="text-[10px] text-text-dim tabular mt-1">{shortDate(game.date)}</div>
           </div>
           <TeamSide abbr={game.home} name={home?.name ?? game.home} score={game.hs} won={game.hs > game.as} right />
         </div>
       </header>
 
-      <section className="text-xs text-text-dim max-w-2xl">
+      <section className="text-xs text-text-dim max-w-2xl space-y-2">
+        <DataDate doc={live ?? games} lead="Results on this page · " />
         <p>
           This page is the final score. Shot charts with per-shot expected goals are on
-          the {" "}<Link href="/shots" className="text-ice hover:underline">Shots</Link> page for the
-          completed 2025-26 season.
+          the {" "}<Link href="/shots" className="text-ice hover:underline">Shots</Link> page.
         </p>
       </section>
     </div>

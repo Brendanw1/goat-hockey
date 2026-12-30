@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DataDate } from "@/components/DataDate";
 import { ShotMap } from "@/components/ShotMap";
 import {
-  clubColor, clubInk, getClusters, getLinemates, getPlayers, getRapm, getShots, signed, seasonLabel,
+  clubColor, clubInk, getClusters, getLeaders, getLinemates, getPlayers, getRapm, getShots, signed, seasonLabel,
 } from "@/lib/data-hockey";
 
 export const revalidate = 900;
@@ -10,11 +11,16 @@ export const revalidate = 900;
 const IN = (inches: number | null) =>
   inches ? `${Math.floor(inches / 12)}'${inches % 12}"` : "—";
 
+/** A player's page. Four documents with four dates, each printed where it is used:
+ *  the season totals (a finished season), the leaderboard ranks (refreshed nightly),
+ *  NHL EDGE (its own seasons), and the two-game shot pilot. */
 export default async function PlayerPage({ params }: { params: Promise<{ pid: string }> }) {
   const { pid } = await params;
-  const [{ players }, { shots }, linemates, clusters, rapm] = await Promise.all([
-    getPlayers(), getShots(), getLinemates(), getClusters(), getRapm(),
+  const [playersDoc, shotsDoc, linemates, clusters, rapm, leaders] = await Promise.all([
+    getPlayers(), getShots(), getLinemates(), getClusters(), getRapm(), getLeaders(),
   ]);
+  const { players } = playersDoc;
+  const { shots } = shotsDoc;
   const pidNum = Number(pid);
   const group = pidNum && clusters
     ? (clusters.defensemen.players.some((c) => c.pid === pidNum)
@@ -56,6 +62,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
             <span>{IN(p.h)}, {p.w ?? "—"} lbs</span>
             {p.birthplace && <span>{p.birthplace}</span>}
           </p>
+          <DataDate doc={playersDoc} className="mt-1" />
         </div>
         {p.team && (
           <Link href={`/teams/${p.team}`} className="text-xs text-ice hover:underline">team page →</Link>
@@ -92,6 +99,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
               </Link>
             ))}
           </div>
+          <DataDate doc={leaders} lead="Ranks on the league&apos;s boards · " className="mt-2" />
         </section>
       )}
 
@@ -181,7 +189,13 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
       {p.edge && Object.keys(p.edge).length > 0 && (
         <section>
           <h2 className="font-display text-xl mb-1">Skating speed <span className="text-[10px] text-text-dim font-sans uppercase tracking-widest">NHL EDGE</span></h2>
-          <p className="text-xs text-text-dim mb-2">League-tracked skating metrics; percentiles vs all NHL skaters.</p>
+          <p className="text-xs text-text-dim mb-2">
+            League-tracked skating metrics, regular season,{" "}
+            {(() => {
+              const s = Object.keys(p.edge ?? {}).sort();
+              return `${seasonLabel(Number(s[0]))} to ${seasonLabel(Number(s[s.length - 1]))}`;
+            })()}. Percentiles against all NHL skaters.
+          </p>
           {(() => {
             const seasons = Object.keys(p.edge).sort().reverse();
             const season = seasons[0];
@@ -261,10 +275,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
       {myShots.length > 0 && (
         <section>
           <h2 className="font-display text-xl mb-1">Shot map — pilot games</h2>
-          <p className="text-xs text-text-dim mb-2">
-            {myShots.length} shots in the {new Set(myShots.map((s) => s.g)).size} games currently
-            in the shot-map pilot (full-season map lands with the plays backfill).
+          <p className="text-xs text-text-dim mb-1">
+            {myShots.length} shots in the {new Set(myShots.map((s) => s.g)).size} games of the shot-map pilot.
           </p>
+          <DataDate doc={shotsDoc} className="mb-2" />
           <ShotMap shots={myShots} teamFilter={null} typeFilter={null} />
         </section>
       )}

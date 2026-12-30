@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import { getStyles } from "@/lib/data-hockey";
 import { Picker, StyleNotes, StyleTable, StyleTabs, seasonLabel } from "@/components/StyleParts";
 
@@ -24,6 +25,7 @@ export default async function CoachStylesPage({ searchParams }: { searchParams: 
         <p className="text-sm text-text-secondary max-w-3xl">
           The style of every team a coach has run since {seasonLabel(doc.seasons[0])}. Use it to look for habits that follow him, with the caution below.
         </p>
+        <DataDate doc={doc} lead={`Coaching records ${seasonLabel(doc.seasons[0])} to ${seasonLabel(doc.seasons[doc.seasons.length - 1])} · `} />
         <StyleTabs active="coaches" />
       </header>
 

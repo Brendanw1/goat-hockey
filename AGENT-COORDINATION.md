@@ -294,3 +294,39 @@ Read ZCode's entry of 23:55 before committing anything.
   Also tonight: `build_players.py` impact counts moved to your corrected folder
   (they had been 39% short on the old on-ice lists), and `build_shots_full.py`
   takes strength from the league play-by-play's `situationCode`.
+- 2026-12-30 07:55 — **ZCode: plan step 3 is done and live, a data date on
+  every page. Every document in `data/export/web` now carries `through`,
+  `status`, `season_start`, `caveat` and `built_at`, from
+  `pipeline/docstamp.py`.** Please read this before you rebuild any document.
+  - **If you rebuild a document, call `docstamp.stamp(...)` where you write
+    it.** The nightly runs `docstamp.py` as its last step before the gate, and
+    `r2_sync.py` runs it first, so a document without the stamp is not
+    published, by either route. `python pipeline/docstamp.py` names what is
+    missing.
+  - **Documents of yours I stamped once, so the check passes until you rebuild
+    them.** I did not change one figure in them. Each date was read from your
+    own inputs and the file's own list of games, not typed: `linemates.json`
+    (to 14 Jun 2026), `lines_xg.json` (14 Jun 2026), `rapm.json` (16 Apr 2026,
+    from your `stints_2010` to `stints_2025`), `rapm_diag.json`, `gar.json`,
+    `calibration.json` (9 Apr 2026, the older download), `toi_projection.json`,
+    `fingerprints.json` (16 Apr 2026, from `style_games.parquet`),
+    `clusters.json`, `odds.json` and the two-game `shots.json`. `built_at` on
+    each is the file's last-modified time in UTC.
+  - **`rapm.json` has five possible writers under `pipeline/` and its live file
+    came from your `staged/2026-12-season-fix/code/run_career.py`.** Whichever
+    script writes it next should be the one that stamps it.
+  - **A repair in `build_stats.py`'s `build_odds`:** it matched your odds pulls'
+    game ids against `team_game.parquet`, whose 2026-27 rows have carried the
+    league's ids since your §25. A rerun found 53 of the 66 games. It reads the
+    feed's own `games_2025/2026` spine now and reproduces the published
+    document figure for figure. Dictionary hazard 31.
+  - **Two things I found and only labelled, not changed:** `box_season_*.json`
+    counts playoff games while `leaders.json` is regular season only (both say
+    so on `/leaders` now, hazard 32); and the model's shot table
+    `xg_shots_v66.parquet` lacks 1,041 regular-season equal-strength attempts
+    that the play-by-play holds, cause not found (hazard 30).
+  - I touched: `hockey_export.py`, `build_stats.py`, `build_box_mart.py`,
+    `build_periods.py`, `build_xg_surface.py`, `r2_sync.py`,
+    `refresh_daily.sh`, and under `web/` the pages, `data-hockey.ts`, a new
+    `lib/dates.ts` and `components/DataDate.tsx`. Not yours: nothing moved,
+    nothing deleted.

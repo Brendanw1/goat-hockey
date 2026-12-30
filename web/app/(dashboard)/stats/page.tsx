@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { clubColor, dayLabel, getTeamStats, seasonLabel } from "@/lib/data-hockey";
+import { DataDate } from "@/components/DataDate";
+import { clubColor, getTeamStats, seasonLabel } from "@/lib/data-hockey";
 
 export const metadata = { title: "Team statistics — splits included" };
 export const revalidate = 300;
@@ -12,7 +13,8 @@ export default async function StatsPage({
   searchParams: Promise<{ conf?: string }>;
 }) {
   const { conf } = await searchParams;
-  const { season, through, teams } = await getTeamStats();
+  const stats = await getTeamStats();
+  const { season, teams } = stats;
   const show = conf === "Eastern" || conf === "Western" ? teams.filter((t) => t.conf === conf) : teams;
   const confTabs = [null, "Eastern", "Western"];
 
@@ -22,9 +24,10 @@ export default async function StatsPage({
         <div>
           <h1 className="font-display text-3xl tracking-wide">TEAM STATS</h1>
           <p className="text-sm text-text-secondary mt-1">
-            {seasonLabel(season)} through {dayLabel(through)}, from the league&apos;s game results. Splits are wins, regulation
+            {seasonLabel(season)}, from the league&apos;s game results. Splits are wins, regulation
             losses and overtime or shootout losses.
           </p>
+          <DataDate doc={stats} className="mt-1" />
         </div>
         <div className="flex gap-1 text-xs">
           {confTabs.map((c) => (

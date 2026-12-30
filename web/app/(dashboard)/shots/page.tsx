@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import { ShotMap } from "@/components/ShotMap";
 import { getGameShots, getShotsIndex } from "@/lib/data-hockey";
 import { clubColor } from "@/lib/data-hockey";
@@ -6,16 +7,17 @@ import { clubColor } from "@/lib/data-hockey";
 export const metadata = { title: "Shot maps — rink-accurate, ice-tilt" };
 export const revalidate = 600;
 
-/** Flagship viz: rink-accurate shot maps in flat + ice-tilt view. Pilot
- *  window = 5 NHL-direct games; grows automatically when the full plays
- *  backfill lands. Every coordinate passed the §8 normalization gauntlet. */
+/** Flagship viz: rink-accurate shot maps in flat + ice-tilt view: every regular-season
+ *  game of 2025-26. Every coordinate passed the §8 normalization gauntlet. The index
+ *  carries the data date for itself and for every per-game map. */
 export default async function ShotsPage({
   searchParams,
 }: {
   searchParams: Promise<{ game?: string; team?: string; type?: string }>;
 }) {
   const params = await searchParams;
-  const { games, season, source, validation } = await getShotsIndex();
+  const index = await getShotsIndex();
+  const { games, source, validation } = index;
   const gid = Number(params.game ?? games[games.length - 1]?.id);
   const game = games.find((g) => g.id === gid) ?? games[games.length - 1];
   const gameShots = await getGameShots(String(game.id));
@@ -42,7 +44,8 @@ export default async function ShotsPage({
           broadcast angle.
         </p>
         <p className="text-[11px] text-flag mt-1">{validation.note}</p>
-        <p className="text-[10px] text-text-dim mt-1">{season} · {games.length} games · {source.slice(0, 120)}…</p>
+        <DataDate doc={index} lead={`${games.length.toLocaleString()} regular-season games · `} className="mt-1" />
+        <p className="text-[10px] text-text-dim mt-1" title={source}>source: {source.slice(0, 96)}…</p>
       </header>
 
       {/* game selector */}

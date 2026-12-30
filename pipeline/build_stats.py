@@ -22,6 +22,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import each_file as raw_each, lines as raw_lines  # noqa: E402
 from build_games_mart import LEAGUE_FROM, league_games, league_periods  # noqa: E402
+from docstamp import ODDS_CAVEAT, stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MART = ROOT / "hockey_mart" / "data"
@@ -121,7 +122,7 @@ def build_stats(teams_map, ctx) -> dict:
                         for k, v in (pg.loc[p].to_dict() if pg is not None else {}).items()},
         })
     rows.sort(key=lambda x: (-x["pts"], x["gp"], -x["rw"], x["abbr"]))   # the league's order for ties
-    return {"season": SEASON, "through": str(reg["game_date"].max())[:10], "teams": rows}
+    return {"season": SEASON, "teams": rows, **stamp(reg["game_date"].max(), "live", SEASON)}
 
 
 def build_leaders() -> dict:
@@ -172,8 +173,8 @@ def build_leaders() -> dict:
         except FileNotFoundError:
             pass
         through = str(league_games(season)["game_date"].max())[:10]
-    return {"player": players, "team": teams, "through": through,
-            "gaa_floor": GAA_GAMES}
+    return {"player": players, "team": teams, "gaa_floor": GAA_GAMES,
+            **stamp(through, "live", SEASON)}
 
 
 def team_leaders(season: int, names: dict) -> dict:
@@ -215,13 +216,27 @@ def team_leaders(season: int, names: dict) -> dict:
     return out
 
 
-def build_odds() -> dict:
+def build_odds(before: str = "2026-11-15") -> dict:
     """§5 odds calibration — one observation PER GAME (vendor-averaged implied
     probabilities), not per vendor row: vendors on the same game are correlated
-    and inflating n with them is fake precision (the §5 first-run bug)."""
-    tg = pd.read_parquet(MART / "mart" / "team_game.parquet")
-    res = tg[(tg["is_home"]) & (tg["season"].isin((2025, 2026))) & (~tg["postseason"])]
-    res_map = {int(r["id"]): bool(r["gf"] > r["ga"]) for _, r in res.iterrows()}
+    and inflating n with them is fake precision (the §5 first-run bug).
+
+    The study is closed: it counts the games that had a result when it was built,
+    those dated before `before`, so a rerun reproduces the published document
+    exactly (checked 2026-12-30: 66 games, every figure equal). Results and dates
+    come from the licensed feed's own games spine, whose ids the odds carry. Until
+    that day this read team_game.parquet instead, whose 2026-27 rows have carried
+    the league's game ids since §30: a rerun then found 53 of the 66 games and said
+    nothing (dictionary hazard 31)."""
+    res_map, date_of = {}, {}
+    for season in (2025, 2026):
+        for f in raw_each(RAW, f"games_{season}.pages.jsonl"):
+            for line in raw_lines(f):
+                g = json.loads(line)
+                if g["postseason"] or g.get("home_score") is None:
+                    continue
+                res_map[int(g["id"])] = bool(g["home_score"] > g["away_score"])
+                date_of[int(g["id"])] = str(g["game_date"])[:10]
 
     def p(ml):
         return abs(ml) / (abs(ml) + 100) if ml < 0 else 100 / (ml + 100)
@@ -244,10 +259,12 @@ def build_odds() -> dict:
                "0.65-0.70": [], "0.70-1.00": []}
     by_season = defaultdict(lambda: [0, 0])
     matched = 0
+    matched_dates = []
     for gid, lines in games.items():
-        if int(gid) not in res_map:
+        if int(gid) not in res_map or (before and date_of[int(gid)] >= before):
             continue
         matched += 1
+        matched_dates.append(date_of[int(gid)])
         phome = sum(p(hl) / (p(hl) + p(al)) for hl, al in lines) / len(lines)
         pfav = max(phome, 1 - phome)
         fav_won = (res_map[int(gid)] == (phome >= 0.5))
@@ -300,8 +317,8 @@ def build_odds() -> dict:
                     "~4% of games (66 scored). Monotonicity and spread PASS; "
                     "deferred until coverage grows. Per-game deduped method.",
         },
+        **stamp(max(matched_dates) if matched_dates else None, "closed", caveat=ODDS_CAVEAT),
     }
-
 
 if __name__ == "__main__":
     tm = teams_map()

@@ -113,7 +113,7 @@ The limits, stated plainly:
   dated sections.
 - Not every gate in the ledger is a model gate. Early sections record
   exploratory reads beside the pre-registered ones.
-- There are no automated tests, lint or CI yet.
+- There are no automated tests or CI. Lint runs.
 
 ### Data engineering
 
@@ -124,9 +124,12 @@ The limits, stated plainly:
   they start, so two pulls never compete for the same rate limit.
 - **All-or-nothing publishing.** The nightly job builds every document before
   it publishes any. If one step fails, the site keeps the last complete set.
-- **A data date, not a build time.** A standings table froze for over a week
-  while its file carried a fresh build time. Five documents now record the
-  last game they cover; the rest is planned work.
+- **A data date on every page.** A standings table once froze for over a week
+  while its file carried a fresh build time. Every document now records the
+  last game it covers and when it was built, every page prints it, and two
+  gates refuse a document that is silent, or that is for the season in
+  progress and more than three days behind the league without a printed
+  caveat: the nightly's last step before publishing, and the publisher itself.
 - **Backups with a manifest.** The data is mirrored to private object storage
   with a sha256 for every file, and the tool verifies every upload before it
   writes the manifest.
@@ -194,7 +197,8 @@ render pages on its own. The pipeline runs on Python 3.12 with
 
 Stated here because the ledger is the point of the project.
 
-- Only some documents carry a data date on the page.
+- Builders write straight into the export folder. The gates stop a bad bake
+  from being published; they do not stop one from sitting on disk.
 - A season selector exists on the leaderboards and style pages only.
 - Lines cover the completed 2025-26 season. The rankings cover 2025-26 and
   2026-27 through 22 December, and do not advance nightly.

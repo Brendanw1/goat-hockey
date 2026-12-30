@@ -16,6 +16,11 @@
 # build steps failed on every run, nothing here noticed, and the run was
 # reported as clean from the last few lines of the log. Read the FAILED lines.
 #
+# The last check before the gate is the data date (pipeline/docstamp.py): every
+# document says which games it covers, and nothing for the season in progress is
+# more than three days behind the league without a printed caveat. A standings
+# table once froze for a week behind a fresh build time (dictionary hazard 20).
+#
 # The BDL pulls were removed on 2026-11-21 when the trial ended and the key
 # lost its data tiers. What they brought is complete and frozen on disk: the
 # 1988-2026 games spine, team and player period stats, odds, props, leaders,
@@ -61,6 +66,9 @@ step() {  # step <label> <command...>: output to the log, one FAILED line on err
   step "team stats"  $PY ../pipeline/build_stats.py
   step "bake"        $PY ../pipeline/hockey_export.py
   step "xg surface"  $PY ../pipeline/build_xg_surface.py
+  if [ "$FAILED" -eq 0 ]; then
+    step "data date" $PY ../pipeline/docstamp.py --season "$SEASON" --quiet
+  fi
   if [ "$FAILED" -eq 0 ]; then
     step "r2 sync" $PY r2_sync.py
     [ "$FAILED" -eq 0 ] && echo "published to R2"

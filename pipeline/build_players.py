@@ -13,8 +13,12 @@ in-progress season; coverage stated honestly in the doc). Duration strings
 "mm:ss" per shift; TOI summed per player per game. Leaderboard places come
 from the league boards in `leaders.json`, the same ones the nightly puts on
 these pages (`build_stats.py`: each category's own direction and floor, top
-50). Shot counts from the pilot shots doc (5 games — grows with the plays
-backfill).
+50). Shot counts from the pilot shots doc (two games of October 2025; the season's
+maps are the per-game files under shots/).
+
+Every document carries its data date (pipeline/docstamp.py). This one is a finished
+season, 2025-26 including the playoffs; its leaderboard chips are refreshed nightly
+by build_stats.py and carry the Leaders page's date.
 """
 
 import json
@@ -27,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_id_map import league_people, match_registry, registry  # noqa: E402
 from rawio import each_file as raw_each, lines as zst_lines  # noqa: E402
+from docstamp import last_date, stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw_nhl"
@@ -250,6 +255,7 @@ def main() -> None:
             "on_toi_min": round(toi / 60),
         }
 
+    through, dated, total = last_date(games, 2025)
     doc = {
         "season": 2025,
         "coverage": {"games_pulled": games_pulled, "note":
@@ -257,7 +263,13 @@ def main() -> None:
                      "games incl. playoffs of the completed 2025-26 season. "
                      "Season totals, not partials."},
         "players": players,
+        **stamp(through, "final", 2025, caveat=(
+            "The 2025-26 season, playoffs included. NHL EDGE figures are regular season, "
+            "2021-22 to 2026-27, as pulled on 25 Dec 2026. The leaderboard ranks are refreshed "
+            "nightly and carry the date on the Leaders page.")),
     }
+    if dated != total:
+        print(f"note: {total - dated} of {total} shift-chart games have no date on the league schedule")
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "players.json").write_text(json.dumps(doc, separators=(",", ":")))
     with_toi = sum(1 for p in players if p["usage"]["games"] > 0)

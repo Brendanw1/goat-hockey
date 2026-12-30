@@ -16,7 +16,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rawio import lines as raw_lines  # noqa: E402
-from build_games_mart import LEAGUE_FROM, league_periods  # noqa: E402
+from build_games_mart import LEAGUE_FROM, league_games, league_periods  # noqa: E402
+from docstamp import stamp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "hockey_mart" / "data" / "raw"
@@ -125,6 +126,8 @@ def main() -> int:
                     "shot ramp REFUTED — P2 is the volume peak, P3 dips below P1 (10/12 "
                     "seasons; lead-protection). See RESULTS-HOCKEY §4.",
         },
+        # seasons before the one in progress are complete; its games are the document's date
+        **stamp(league_games(LEAGUE_FROM)["game_date"].max(), "live"),
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "periods.json").write_text(json.dumps(doc, separators=(",", ":")))

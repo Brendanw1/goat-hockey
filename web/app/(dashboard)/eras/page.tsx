@@ -1,3 +1,4 @@
+import { DataDate } from "@/components/DataDate";
 import { getEra } from "@/lib/data-hockey";
 
 export const metadata = { title: "Eras — 38 seasons of goals, home ice, and dead pucks" };
@@ -11,7 +12,8 @@ const eraTint = (label: string) =>
 /** Level select: every season a cartridge. GPG is the difficulty dial;
  *  home points share and the OT/SO/tie rates are the era's ruleset. */
 export default async function ErasPage() {
-  const { rows } = await getEra();
+  const era = await getEra();
+  const rows = era.rows;
   const maxGpg = Math.max(...rows.map((r) => r.gpg));
   const minGpg = Math.min(...rows.map((r) => r.gpg));
   const dial = (v: number) => ((v - minGpg) / (maxGpg - minGpg));
@@ -24,6 +26,7 @@ export default async function ErasPage() {
           Every season since 1988-89 as a cartridge. Amber = high-event, ice = post-lockout, blue = modern.
           The dial shows goals per game; the share is home ice&apos;s cut of points (§3d metric).
         </p>
+        <DataDate doc={era} lead="The season in progress · " className="mt-1" />
       </header>
 
       <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2">

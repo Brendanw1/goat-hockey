@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import { getRapm, signed } from "@/lib/data-hockey";
 
 export const metadata = { title: "RAPM — player attribution" };
@@ -42,6 +43,7 @@ export default async function RapmPage({ searchParams }: { searchParams: Promise
           holding teammates, opponents, the opposing goalie, score, home ice and faceoff zone
           constant. {r.season}.
         </p>
+        <DataDate doc={r} lead="Career totals · " className="mt-1" />
         <div className="flex flex-wrap gap-1.5 mt-2 text-[9px] uppercase tracking-widest">
           <span className="px-1.5 py-0.5 rounded border text-pos border-pos">offense stability {stamps.stability_off}</span>
           <span className="px-1.5 py-0.5 rounded border text-flag border-flag">defense stability {r.stability.def_coef}</span>

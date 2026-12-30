@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { DataDate } from "@/components/DataDate";
 import {
   getBoxSeason, getBoxSeasons, getEra, getGames, getLinePairs, getMeta, getReads, getSeasonGames,
-  dayLabel, getTeams, getXg, seasonLabel, type SeasonGame,
+  getTeams, getXg, seasonLabel, shortDate, type SeasonGame,
 } from "@/lib/data-hockey";
 import { clubColor, clubInk } from "@/lib/data-hockey";
 
@@ -14,7 +15,8 @@ const nightLabel = (iso: string) =>
 /** The hub: the last three nights of results, the model leaderboards, notable
  *  stat callouts, the era curve, standings, the B2B watch, and the ledger's
  *  latest verdicts. Results follow the season in progress; the model boards
- *  cover the completed 2025-26 season and say so. */
+ *  cover the completed 2025-26 season and say so. Each block prints the data
+ *  date of its own document, because they are not the same date. */
 export default async function HubPage() {
   const [meta, era, teams, games, reads, xg, pairs, boxIndex] = await Promise.all([
     getMeta(), getEra(), getTeams(), getGames(), getReads(),
@@ -53,6 +55,8 @@ export default async function HubPage() {
   const duos = [...pairs.pairs].sort((a, b) => b.xg60_together - a.xg60_together).slice(0, 5);
   const notableFin = xg.by_finishing[0];
   const notableHot = xg.by_ixg60[0];
+  // the season the model boards cover, read from the document rather than typed here
+  const modelSeason = xg.season_start ? seasonLabel(xg.season_start) : xg.season;
 
   // era curve: goals per game across 38 seasons, SVG, era-tinted
   const maxGpg = Math.max(...eraRows.map((r) => r.gpg));
@@ -83,6 +87,7 @@ export default async function HubPage() {
             </span>
           ))}
         </div>
+        <DataDate doc={teams} lead="Standings and results · " className="mt-2" />
       </header>
 
       {/* recap: the last three nights that had games, newest first */}
@@ -137,14 +142,16 @@ export default async function HubPage() {
         </header>
         <p className="text-[11px] text-text-secondary max-w-3xl">
           The points board and the results above follow the season in progress. The three model
-          boards cover the completed 2025-26 season; <Link href="/rankings" className="text-ice hover:underline">Rankings</Link> has both seasons by position and age.
+          boards and the best duos cover the completed {modelSeason} season; <Link href="/rankings" className="text-ice hover:underline">Rankings</Link> has both seasons by position and age.
         </p>
+        <DataDate doc={boxNow} lead="Points board · " className="mt-1" />
+        <DataDate doc={xg} lead="Model boards and best duos · " className="mt-0.5" />
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {([
-            { title: "Points", sub: `${boxNow.season} · season in progress`, rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
-            { title: "ixG / 60", sub: "2025-26 · GOAT xG v2 · min 300 EV min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
-            { title: "Finishing (G − ixG)", sub: "2025-26 · goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
-            { title: "Best duos", sub: "2025-26 · together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },
+            { title: "Points", sub: "counted from box scores", rows: pointsNow.map((s) => ({ pid: s.pid, name: s.name, team: s.team, val: String(s.points) })), href: "/leaders" },
+            { title: "ixG / 60", sub: "GOAT xG v2 · min 300 EV min", rows: ixg60.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.ixg60 ?? 0).toFixed(2) })), href: "/leaders" },
+            { title: "Finishing (G − ixG)", sub: "goals above expectation", rows: finishing.map((b) => ({ pid: b.pid, name: b.name, team: b.team, val: (b.gf_minus_ixg >= 0 ? `+${b.gf_minus_ixg.toFixed(1)}` : b.gf_minus_ixg.toFixed(1)) })), href: "/leaders" },
+            { title: "Best duos", sub: "together xG / 60, ≥300 min", rows: duos.map((p) => ({ pid: null, name: `${p.a} + ${p.b}`, team: null, val: p.xg60_together.toFixed(2) })), href: "/lines" },
           ] as const).map(({ title, sub, rows, href }) => (
             <div key={title} className="tile-edge rounded border border-border-subtle bg-surface-2">
               <div className="px-3 pt-2.5 pb-1.5 border-b border-border-subtle">
@@ -182,7 +189,7 @@ export default async function HubPage() {
             <div className="text-[10px] uppercase tracking-widest text-flag mb-1">Notable: finishing</div>
             <p className="text-sm">
               <Link href={`/players/${notableFin.pid}`} className="text-ice font-bold hover:underline">{notableFin.name}</Link>{" "}
-              led the 2025-26 season at <span className="tabular text-pos font-bold">{notableFin.gf_minus_ixg >= 0 ? `+${notableFin.gf_minus_ixg.toFixed(1)}` : notableFin.gf_minus_ixg.toFixed(1)}</span>{" "}
+              led the {modelSeason} season at <span className="tabular text-pos font-bold">{notableFin.gf_minus_ixg >= 0 ? `+${notableFin.gf_minus_ixg.toFixed(1)}` : notableFin.gf_minus_ixg.toFixed(1)}</span>{" "}
               goals above GOAT xG v2 expectation.
             </p>
           </div>
@@ -192,7 +199,7 @@ export default async function HubPage() {
             <div className="text-[10px] uppercase tracking-widest text-flag mb-1">Notable: chance engine</div>
             <p className="text-sm">
               <Link href={`/players/${notableHot.pid}`} className="text-ice font-bold hover:underline">{notableHot.name}</Link>{" "}
-              paced the 2025-26 season at <span className="tabular text-ice font-bold">{(notableHot.ixg60 ?? 0).toFixed(2)}</span> ixG/60
+              paced the {modelSeason} season at <span className="tabular text-ice font-bold">{(notableHot.ixg60 ?? 0).toFixed(2)}</span> ixG/60
               on <span className="tabular">{notableHot.attempts}</span> EV attempts — shot quality, not just volume.
             </p>
           </div>
@@ -229,7 +236,7 @@ export default async function HubPage() {
         <section>
           <h2 className="font-display text-xl mb-3">
             {seasonLabel(teams.season)} points race <Link href="/teams" className="text-xs text-ice hover:underline font-sans">all 32 →</Link>
-            <span className="block text-[10px] text-text-dim font-sans">through {dayLabel(teams.through)}</span>
+            <span className="block text-[10px] text-text-dim font-sans">standings · games through {shortDate(teams.through)}</span>
           </h2>
           <div className="tile-edge rounded border border-border-subtle bg-surface-2 divide-y divide-border-subtle">
             {leaders.map((t, i) => (
@@ -298,8 +305,9 @@ export default async function HubPage() {
       </div>
 
       <footer className="text-[10px] text-text-dim pt-4 border-t border-border-subtle">
-        Baked {new Date(meta.asof).toISOString().slice(0, 16).replace("T", " ")}Z · sources: balldontlie NHL v1
-        (through 2026-11-21) and the NHL&apos;s public APIs · validation: {meta.validation.gate}
+        Built {meta.built_at ? `${shortDate(meta.built_at.slice(0, 10))} ${meta.built_at.slice(11, 16)} UTC` : "at an unknown time"} ·
+        sources: the NHL&apos;s public APIs for the season in progress, and balldontlie NHL v1
+        (through 21 Nov 2026) for the seasons before it · validation: {meta.validation.gate}
       </footer>
     </div>
   );

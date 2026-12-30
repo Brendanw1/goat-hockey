@@ -1,3 +1,4 @@
+import { DataDate } from "@/components/DataDate";
 import { getPlayers } from "@/lib/data-hockey";
 import CompareClient from "@/components/CompareClient";
 
@@ -5,9 +6,11 @@ export const metadata = { title: "Player comparison" };
 export const revalidate = 3600;
 
 /** Side-by-side player comparison from the baked players.json. Server
- *  trims the payload to the compared fields (bio/usage/impact/edge). */
+ *  trims the payload to the compared fields (bio/usage/impact/edge).
+ *  The data date is rendered here, on the server, and passed into the client header. */
 export default async function ComparePage() {
-  const { players } = await getPlayers();
+  const playersDoc = await getPlayers();
+  const { players } = playersDoc;
   const slim = players
     .filter((p) => p.pid && p.usage?.toi_min)
     .sort((a, b) => (b.usage?.toi_min ?? 0) - (a.usage?.toi_min ?? 0))
@@ -27,5 +30,5 @@ export default async function ComparePage() {
         bursts: e?.bursts_20plus ?? null,
       };
     });
-  return <CompareClient players={slim} />;
+  return <CompareClient players={slim} date={<DataDate doc={playersDoc} className="mt-1" />} />;
 }
