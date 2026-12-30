@@ -1837,3 +1837,27 @@ impact, update the shot-map legend. Done by ZCode. No model was touched.
 - Published: 1,315 files to the bucket and one deploy; `xg.json` byte-identical
   to before. The maps and player file from the morning are kept in
   `~/Projects/goat-hockey-data-backup/2026-12-29-evening-before-strength-impact/`.
+
+## §2 FOLLOW-THROUGH, THIRD NOTE (2026-12-29, 22:00): what carries no value on the shot maps, counted
+
+Written while answering the owner's question about the attempts with no xG. No
+file on the site changed, and no verdict moves.
+
+- 63,828 of the 152,832 attempts carry no GOAT xG v2 value. Blocked shots,
+  40,741, which the model was never fitted on. On the power play, 16,208, with
+  1,590 goals. Shorthanded, 2,535, with 205. At an empty net, 928, with 477.
+  Labelled even strength with a goalie in, 3,416, with 190 goals.
+- The last group is two things. On 2,341 of them a sixth attacker is on the ice
+  and the shooter's own goalie is off. The second note's rule calls that even
+  strength, and the model's shot table holds only attempts with the same number
+  of skaters on each side. No even-strength board counts such an attempt. The
+  owner is asked whether the maps should give it a label of its own.
+- The other 1,041 are five against five or four against four, with a shooter
+  and a location, in the corrected play-by-play and not in the model's shot
+  table. They are spread evenly over the periods. The cause is not found; the
+  table is built by uncommitted staged code. Boards built on that table are
+  short by the same share, about 1.2%, spread across players. Whether the §32
+  study's table holds them too was not checked. Dictionary hazard 30.
+- Where a visitor sees it: on 2,462 of the 8,086 goal rings (30%) and on every
+  blocked mark. Shots on goal and misses are hex-binned and their card shows no
+  xG, so the 83,380 of them that carry one do not show it.

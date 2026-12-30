@@ -198,9 +198,14 @@ owner's word:
   61% of attempts, so every CF, CA, GF and GA on those pages had been about 39%
   short.
 - The shot-map legend and its comments say what the map shows.
-- Still open: 42% of attempts carry no xG, because the model scores
-  equal-strength attempts only. An external value would need its own field and
-  label.
+- Still open: 42% of attempts (63,828) carry no xG. The model scores only
+  attempts with the same number of skaters on each side and a goalie in each
+  net. Without a value: every blocked shot (40,741); 16,208 on the power play;
+  2,535 shorthanded; 928 at an empty net; and 3,416 labelled even strength, of
+  which 2,341 have a sixth attacker on, which the maps call even strength and
+  no board counts, and 1,041 are missing from the model's table for no cause
+  found (dictionary hazard 30). It shows on 2,462 of the 8,086 goal rings and
+  on every blocked mark. An external value would need its own field and label.
 
 Was estimated at half a day together; took most of a day, nearly all of it
 on the shot maps.
@@ -249,3 +254,7 @@ Steps 1 and 2 were done on 2026-12-29. Step 3 is next.
 5. The Vercel production alias is `www.hockey-goatpro.dev`, which has no DNS
    records and loads nowhere. The repo and README use the `vercel.app`
    address, which works. Set the domain up, or drop the alias?
+6. A sixth attacker on the ice with the shooter's own goalie off: the shot maps
+   call it even strength (the rule of 29 December: only a penalty makes a power
+   play), and every board's even strength leaves it out. Give it its own label
+   on the maps (2,341 attempts), or keep one word for both?
