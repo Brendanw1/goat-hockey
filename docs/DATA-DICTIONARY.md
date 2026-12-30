@@ -102,6 +102,7 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 
 | Table | Fields beyond source | Notes |
 |---|---|---|
+| `xg_shots_v66`, `player_minutes`, `rates_ev`, `rank_range_passing` | shots scored by the live model; minutes by state; the §32 rates per skater and season; each rank's 80% range | The rankings' inputs (`build_xg_surface.py`), copied from `staged/` and not rebuilt nightly, so they stop at 2026-12-22. The last two are copies made 2026-12-29 (hazard 29) |
 | `shifts.parquet` | game_id, period, team, pid (NHL), name, norm_name, pos (registry join), start_s/end_s/dur_s (int) | typeCode 517 only; SO excluded; **16 seasons 2010-2026 (15.99M rows, 20,533 games; backfill completed 2026-11-19)**; 71 bad-duration + malformed-clock rows skipped; pos from CURRENT roster registry → historical players pos=null (pid joins unaffected; name-keyed sanity prints collide on same-name players — use pid) |
 | `xg_features_v65.parquet` | v1 sanctioned features + §11 F1 flurry_pos (all-strengths chain, ≤3s), F2 puck_travel_ft, F3 rush_v2, **F4 time_into_shift_s (§12; 88.1% on-net coverage, 87-93%/season; period-elapsed clocks both sides; NaN = no covering shift)** + target + on-ice ids | producer hockey_features.py (shared by ALL xG/RAPM builds — single source) |
 | `games/team_game/team_season/era_season` | era-correct points (OTL pt from 1999, ties ≤2004, SO≠ROW), rest_days, is_b2b, games_last_7, rest_delta, streak | §1-validated (standings exact), §3 gates |
@@ -116,11 +117,13 @@ surface discontinued (2026-11-16). Use: external validation reference only.
 | `stats.json` | teams[{record, pts_pct, splits home/away/b2b/rested/last10, streak, periods}] | build_stats |
 | `leaders.json` | player/team {season_type: [{name (entity), pid, pos, team, value}]} | build_stats |
 | `odds.json` | coverage, favorite_overall, by_season, calibration[{bucket,n,fav_win_pct,small_n}] | build_stats (§5 verdict in-doc) |
-| `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,ty,st,x,y (§8-normalized),d,a,tm,xg?,str?,en?}] — 1,312 regular-season games since 2026-12-29; `xg` is GOAT xG v2 only, absent where that model does not score the attempt (hazard 26) | build_shots_full |
-| `players.json` | bio + usage{games,toi_min,toi_pg,shifts,...} + impact{cf,ca,cf_pct,gf,ga,xg_share} (corrected block attr.) + edge{speed_max_mph,...} + leaders + game_toi | build_players |
+| `shots_index.json` + `shots/game_{gid}.json` | index{id,date,home,away,n,goals}; shots[{g,p,t,s,ty,st,x,y (§8-normalized),d,a,tm,str (EV/PP/SH on every attempt, league situation code),en,xg?}] — 1,312 regular-season games since 2026-12-29; `xg` is GOAT xG v2 only, absent where that model does not score the attempt (hazard 26) | build_shots_full |
+| `players.json` | bio + usage{games,toi_min,toi_pg,shifts,...} + impact{cf,ca,cf_pct,gf,ga,gf_pct,xgf,xca,xg_share (the scraped external xG),on_toi_min} + edge{speed_max_mph,...} + leaders + game_toi | build_players |
 | `linemates.json` | teams[{a,b,toi_min}], players[{pid,toi_by_period,linemates}] | build_linemates |
 | `rapm.json` | players[{nhl_pid,season,off/def coef}] + gates | build_rapm (§9 verdict stamped; currently UNWIRED) |
 | `reads.json` | ledger §-sections parsed | hockey_export |
+| `xg.json` | model{name,val_auc,spec,coverage}, by_ixg, by_ixg60, by_finishing, players | build_xg_surface |
+| `rankings.json` | passing{section, gates, p1, basis}; seasons{label, through, rank_by, skaters[{rk (chances created), was (own xG alone), c60, xa60, x60, lo, hi, RAPM off/def}], goalies[{gsax}]} | build_xg_surface (§32, published 2026-12-29 on the owner's ruling) |
 
 ## 7. Models (`hockey_mart/models/xg_v1/`)
 
@@ -139,7 +142,7 @@ slope 0.993, league −3.0%.
 3. `homeTeamDefendingSide` not period-aware — banned. (Measured again 2026-12-29 on the full 2025-26 play-by-play pull, where every play carries it: one value in each of the 4,534 game-periods, and the frame it gives agrees with the shot-sign votes on 8,421 of 8,428 team-periods. It can orient coordinates; `build_shots_full.py` still reads the votes.)
 4. BDL leaders `name` = stat name; entity nested.
 5. fastRhockey filename = end-year season — except files 2014 to 2018 (see 16).
-6. `strength_code` sparse/absent — derive from skater counts.
+6. `strength_code` sparse/absent — derive from skater counts. Since 2026-12-29 the shot maps take strength and the empty net from the league play-by-play's `situationCode` on every attempt (`build_shots_full.py`). The scraped code is blank on 60% of attempts, counts a sixth attacker as a power play, and its empty-net flag misses 266 attempts on the maps.
 7. Two id spaces; join by norm-name only.
 8. BDL `seasons[]=` array syntax; `postseason=true` lowercase.
 9. NHL EDGE `team-zone-time-detail` (singular) is 404; `team-zone-time-details` answers (re-probed 2026-12-23). draft/picks live.
@@ -160,6 +163,9 @@ slope 0.993, league −3.0%.
 24. A distance cap is not a sanity check. 1,950 goals, shots on goal and misses of 2025-26 come from beyond 105 ft, and the league files 1,923 of them in the shooter's own or the neutral zone: 136 empty-net goals, the rest mostly dump-ins a goalie stopped. The cap kept nearly every empty-net goal off the maps. It applies to blocked shots only now.
 25. A blocked shot's `event_team_abbr` is not a fixed convention. The older download labelled every block with the blocking team; the corrected one labels 3,836 of 43,664 with the shooting team, the ones where the named blocker is the shooter's own teammate. `strength_code` follows that label. Take the shooting team from `box_player_game.parquet` (which team `event_player_1_id` dressed for; it matches the on-ice lists wherever they are usable and covers goalies, who are never in the slots), and turn the code round when the label is the other team.
 26. The shot-map tooltip labels every value in a shot's `xg` "GOAT xG v2", but `build_xg_surface.py` fills only the attempts its shot table holds (89,004 of 152,832: equal-strength, not at an empty net). Until 2026-12-29 the scraped model's value stayed on every other attempt under that label. `build_shots_full.py` now writes `xg` empty and the fill skips blocks. An external value needs its own field and its own label.
+27. The older play-by-play folder lists the skaters on the ice for only 61% of attempts; the corrected folder for 99.5% (measured on the same 1,260 games, 2026-12-29). Any on-ice count built on the older folder is about 39% short. The player pages' chances for and against were, until that day.
+28. The box score's blocked shots follow the league's named blocker, and on 3,617 blocked shots of 2025-26 the named blocker is the shooter's teammate. So the box score puts about 2,600 blocks on the shooting team, and beyond that it differs from the play-by-play's named blockers by about 2.5%. It cannot check which team shot. The play-by-play's named shooter can: his team is the one whose net the block does not sit in front of, on all but 10 blocks (hazard 25).
+29. `rates_ev.parquet` and `rank_range_passing.parquet` in the mart are copies, made 2026-12-29, of the §32 study's output in `staged/2026-12-passing/`. The study's code is in that folder and not committed, so the two tables cannot be rebuilt from the repository. `build_xg_surface.py` stops if the first lacks a skater who meets the rankings floor (ledger, §32 application).
 
 ## 9. Environment hazard (ops, 2026-11-20)
 

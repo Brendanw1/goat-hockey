@@ -6,9 +6,11 @@ test and the safety protocol).
       -> data/export/web/shots_index.json     (every regular-season game + counts)
       -> data/export/web/shots/game_{gid}.json (per-game normalized shots)
 
-Inputs: the corrected play-by-play folder below, the league schedule sweep
-(data/raw_nhl/schedule_2025.pages.jsonl, for game dates) and the box-score
-table (data/mart/box_player_game.parquet, for the team each player dressed for).
+Inputs: the corrected play-by-play folder below; the league schedule sweep
+(data/raw_nhl/schedule_2025.pages.jsonl, for game dates); the box-score table
+(data/mart/box_player_game.parquet, for the team each player dressed for); and
+the league's own play-by-play (data/raw_nhl/nhl_plays_2025.pages.jsonl.zst,
+for the situation of every attempt).
 
 Until 2026-12-29 this read the older play-by-play folder, whose 2025-26 file
 held only the first 1,260 of 1,312 regular-season games (ledger §25
@@ -29,13 +31,15 @@ player dressed for, in every game):
   no list, a goaltender clearing the puck included. The rest take the team
   attacking the nearer net, which is right within 60 ft of it (99.5%) and
   unreliable at centre ice.
-- strength_code follows the label (it reads PP when the labelled side has the
-  extra skater). A block labelled with the other team is turned round, so every
-  attempt carries its shooter's situation, as goals, shots on goal and misses
-  already do. Checked against the skater counts on every block that carries a
-  code: 9,505 in the earlier download, 17,534 here, no disagreement. The maps
-  published before 2026-12-29 did not do this: a power-play shot that was
-  blocked showed as shorthanded.
+- Strength and the empty net come from the league's own play-by-play, which
+  carries a situation code on every play. A penalty is what makes a power play
+  or a penalty kill: a sixth attacker is not counted, and a team facing one is
+  not shorthanded. A penalty shot is even strength. The scraped code agrees
+  with the league's skater counts wherever it is present, once turned round on
+  a block labelled with the other team, but it is blank on 60% of attempts, it
+  calls the 3,423 attempts by a team with six attackers a power play and the
+  1,242 by the team facing them shorthanded, and its empty-net flag misses 354
+  attempts shot at an empty net. It is the fallback only.
 - Attack signs: per (game_id, period, shooter-team) modal x-sign of
   Shot/Goal events (self-anchoring: shots happen at the attacked net).
   The feed's x frame is period-rotated (verified: home-shot sign share
@@ -76,6 +80,7 @@ MART = ROOT / "hockey_mart" / "data" / "mart"
 MAX_SANE_DIST = 105.0
 
 TY = {"Goal": "goal", "Shot": "sog", "Missed Shot": "miss", "Blocked Shot": "block"}
+LEAGUE_TYPES = {"goal": "Goal", "shot-on-goal": "Shot", "missed-shot": "Missed Shot", "blocked-shot": "Blocked Shot"}
 
 
 def shooter_team(pid, gid, home, away, dressed):
@@ -85,6 +90,51 @@ def shooter_team(pid, gid, home, away, dressed):
         return None
     t = dressed.get((gid, int(pid)))
     return t if t in (home, away) else None
+
+
+def league_situations():
+    """(game, period, clock, event) -> [(shooter id, situation code)] for the
+    four attempt types, from the league's own play-by-play. The code is four
+    digits: away goalies, away skaters, home skaters, home goalies."""
+    sit = defaultdict(list)
+    for line in raw_lines(ROOT / "hockey_mart" / "data" / "raw_nhl" / "nhl_plays_2025.pages.jsonl.zst"):
+        r = json.loads(line)
+        if r["nhl_id"] // 10_000 % 100 != 2 or r["periodDescriptor"]["periodType"] == "SO":
+            continue
+        ty = LEAGUE_TYPES.get(r["typeDescKey"])
+        if ty is not None:
+            d = r.get("details") or {}
+            pid = d.get("shootingPlayerId")
+            if pid is None:
+                pid = d.get("scoringPlayerId")
+            sit[(int(r["nhl_id"]), int(r["periodDescriptor"]["number"]), r["timeInPeriod"], ty)].append((pid, r["situationCode"]))
+    return sit
+
+
+def situation(code, shooter_is_home):
+    """('EV', 'PP' or 'SH', net empty at the shooting end) from the league's
+    situation code. A penalty is what makes a power play or a penalty kill, so
+    a sixth attacker is not counted and the team facing one is not shorthanded;
+    the pulled goalie is reported beside it. The scraped code counts skaters
+    only, which calls a 6-on-5 a power play and the other team shorthanded."""
+    away_g, away_s, home_s, home_g = (int(c) for c in code)
+    own, opp = (home_s, away_s) if shooter_is_home else (away_s, home_s)
+    empty = (away_g if shooter_is_home else home_g) == 0
+    if opp == 0:   # a penalty shot
+        return "EV", empty
+    own, opp = min(own, 5), min(opp, 5)
+    return ("PP" if own > opp else "SH" if own < opp else "EV"), empty
+
+
+def situation_read(sit, key, pid, shooter_is_home):
+    """The one reading the league's plays give for an attempt, or None when
+    there is no play for it or two in the same second disagree."""
+    plays = sit.get(key) or []
+    if len(plays) > 1 and pid == pid:
+        own = [p for p in plays if p[0] is not None and int(p[0]) == int(pid)]
+        plays = own or plays
+    reads = {situation(code, shooter_is_home) for _, code in plays}
+    return reads.pop() if len(reads) == 1 else None
 
 
 def main() -> int:
@@ -109,6 +159,8 @@ def main() -> int:
     anomalies = 0
     n_shots_total = 0
     n_goals_total = 0
+    from_league = from_feed = 0
+    sits = league_situations()
     # game dates from our own schedule sweep (parquet carries no date column)
     dates = {}
     for line in raw_lines(ROOT / "hockey_mart" / "data" / "raw_nhl" / "schedule_2025.pages.jsonl"):
@@ -153,12 +205,21 @@ def main() -> int:
                 if opp is None:
                     continue
                 sign = -opp
-            strength = r["strength_code"]
-            if ty == "block" and r["event_team_abbr"] != shooter and strength in ("PP", "SH"):
-                # The strength code follows the label. When that is the other
-                # team, a power-play shot that was blocked is recorded as
-                # shorthanded.
-                strength = "SH" if strength == "PP" else "PP"
+            strength, empty = None, None
+            read = situation_read(sits, (gid, per, str(r["period_time"]), r["event"]),
+                                  r["event_player_1_id"], shooter == home)
+            if read is not None:
+                strength, empty = read
+                from_league += 1
+            else:
+                # No league play for this attempt, or two in the same second
+                # that disagree. The scraped code follows the event team, which
+                # is the blocking team on most blocks.
+                strength = r["strength_code"]
+                if ty == "block" and r["event_team_abbr"] != shooter and strength in ("PP", "SH"):
+                    strength = "SH" if strength == "PP" else "PP"
+                empty = bool(r["empty_net"]) if pd.notna(r["empty_net"]) else None
+                from_feed += 1
             nx, ny = (x * sign), (y * sign)
             dist = math.hypot(89 - nx, ny)
             # Long attempts are real. The league files 1,923 of the 1,950 goals, shots
@@ -183,8 +244,8 @@ def main() -> int:
                 # model's value stayed on every attempt the nightly did not score,
                 # under the same label.
                 "xg": None,
-                "str": str(strength) if pd.notna(strength) else None,
-                "en": bool(r["empty_net"]) if pd.notna(r["empty_net"]) else None,
+                "str": strength,
+                "en": empty,
             })
         n_shots_total += len(out_shots)
         n_goals_total += sum(1 for s in out_shots if s["ty"] == "goal")
@@ -208,7 +269,8 @@ def main() -> int:
                     "where that model scores the attempt, and empty elsewhere.",
         },
     }, separators=(",", ":")))
-    print(f"index: {len(index)} games | {n_shots_total:,} shots | {n_goals_total:,} goals | {anomalies} anomalies dropped")
+    print(f"index: {len(index)} games | {n_shots_total:,} shots | {n_goals_total:,} goals | {anomalies} anomalies dropped | "
+          f"strength from the league play-by-play on {from_league:,}, from the feed on {from_feed}")
     return 0
 
 

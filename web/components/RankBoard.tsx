@@ -10,9 +10,10 @@ const GROUPS = [
   { k: "D", label: "Defensemen" }, { k: "G", label: "Goalies" },
 ] as const;
 type Group = (typeof GROUPS)[number]["k"];
-type Sort = "x60" | "xg" | "gx" | "off";
+type Sort = "c60" | "x60" | "xa60" | "xg" | "gx" | "off";
 const SORTS: { k: Sort; label: string }[] = [
-  { k: "x60", label: "xG / 60" }, { k: "xg", label: "Total xG" },
+  { k: "c60", label: "Created / 60" }, { k: "x60", label: "Own xG / 60" },
+  { k: "xa60", label: "Expected assists / 60" }, { k: "xg", label: "Total xG" },
   { k: "gx", label: "Goals above xG" }, { k: "off", label: "RAPM offense" },
 ];
 const SHOWN = 40;
@@ -22,12 +23,15 @@ const pill = (on: boolean) =>
   `px-3 py-1.5 rounded text-xs border transition-colors ${
     on ? "border-ice text-ice bg-ice/10" : "border-border-subtle text-text-secondary hover:text-text-primary"}`;
 
-/** Places gained or lost against the rank the site gave before. */
+/** Places gained or lost against the rank on own shots alone. */
 function Move({ rk, was }: { rk: number; was: number }) {
   const d = was - rk;
   if (d === 0) return <span className="text-text-dim">=</span>;
   return <span className={d > 0 ? "text-pos" : "text-neg"}>{d > 0 ? `▲ ${d}` : `▼ ${-d}`}</span>;
 }
+const rate = (v: number | undefined) => (v == null ? "—" : v.toFixed(2));
+const range = (lo: number | undefined, hi: number | undefined) =>
+  lo == null || hi == null ? "—" : lo === hi ? String(lo) : `${lo} to ${hi}`;
 
 function Name({ pid, name, team }: { pid: number | null; name: string; team: string }) {
   return (
@@ -43,7 +47,7 @@ export default function RankBoard({ doc }: { doc: RankDoc }) {
   const [year, setYear] = useState(years[years.length - 1]);
   const [group, setGroup] = useState<Group>("C");
   const [young, setYoung] = useState(false);
-  const [sort, setSort] = useState<Sort>("x60");
+  const [sort, setSort] = useState<Sort>("c60");
   const [all, setAll] = useState(false);
   const s = doc.seasons[year];
   const isYoung = (age: number | null) => age != null && age < 25;
@@ -121,8 +125,9 @@ export default function RankBoard({ doc }: { doc: RankDoc }) {
               <thead>
                 <tr className="text-text-dim text-[10px] uppercase tracking-widest border-b border-border-subtle">
                   <th className={th}>#</th><th className="font-normal px-2 text-left">Player</th><th className={th}>Age</th>
-                  <th className={th}>EV min</th><th className={th}>Goals</th><th className={th}>xG</th>
-                  <th className={th}>xG / 60</th><th className={th}>Was</th><th className={th}>Move</th>
+                  <th className={th}>EV min</th><th className={th}>xG</th>
+                  <th className={th}>Own xG / 60</th><th className={th}>Exp. assists / 60</th><th className={th}>Created / 60</th>
+                  <th className={th}>Was</th><th className={th}>Move</th><th className={th}>Likely range</th>
                   <th className={th}>Goals − xG</th><th className={th}>RAPM off</th><th className={th}>RAPM def</th>
                 </tr>
               </thead>
@@ -132,10 +137,11 @@ export default function RankBoard({ doc }: { doc: RankDoc }) {
                     <td className={`${td} text-text-dim`}>{i + 1}</td>
                     <td className="px-2"><Name {...r} /></td>
                     <td className={`${td} text-text-secondary`}>{r.age ?? "—"}</td>
-                    <td className={`${td} text-text-secondary`}>{r.min}</td><td className={td}>{r.g}</td>
-                    <td className={td}>{r.xg.toFixed(1)}</td>
-                    <td className={`${td} font-bold text-ice`}>{r.x60.toFixed(2)}</td>
+                    <td className={`${td} text-text-secondary`}>{r.min}</td><td className={td}>{r.xg.toFixed(1)}</td>
+                    <td className={td}>{rate(r.x60)}</td><td className={td}>{rate(r.xa60)}</td>
+                    <td className={`${td} font-bold text-ice`}>{rate(r.c60)}</td>
                     <td className={`${td} text-text-dim`}>{r.was}</td><td className={td}><Move {...r} /></td>
+                    <td className={`${td} text-text-secondary`}>{range(r.lo, r.hi)}</td>
                     <td className={td}>{plus(r.gx)}</td>
                     <td className={`${td} text-text-secondary`}>{plus(r.off)}</td>
                     <td className={`${td} text-text-secondary`}>{plus(r.def)}</td>
@@ -153,8 +159,10 @@ export default function RankBoard({ doc }: { doc: RankDoc }) {
       )}
       {group !== "G" && (
         <p className="text-[11px] text-text-dim">
-          Was and Move are positions in the full xG / 60 list for that position, whatever the filter. RAPM defense counts
-          chances allowed, so a minus is good. A dash means no RAPM for a player with too few games through 2025-26.
+          The number in the first column is the row&apos;s place in the order chosen above. Was and Move compare the rank on
+          chances created with the rank on own shots alone, inside the same position. Likely range is where the rank on
+          chances created lands in 8 of 10 resamplings of the season&apos;s games. RAPM defense counts chances allowed, so a
+          minus is good. A dash means no RAPM for a player with too few games through 2025-26.
         </p>
       )}
     </div>

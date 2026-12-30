@@ -206,11 +206,15 @@ export type XgDoc = {
 };
 export const getXg = cache(async () => (await readDoc("xg.json")) as XgDoc);
 
-/** §31 player rankings. `was` is the rank the old arithmetic gave within the same
- *  position group; `off`/`def` are §24 RAPM, pooled over a career. */
+/** §32 player rankings: skaters by chances created per 60 even-strength minute, which is
+ *  own xG plus expected first assists. `was` is the rank on own shots alone inside the same
+ *  position, the method until 2026-12-29; `lo` and `hi` bound the rank's 80% range over
+ *  resampled games. The four passing fields are absent in a doc built before that date.
+ *  `off`/`def` are §24 RAPM, pooled over a career. */
 export type RankSkater = {
   pid: number | null; name: string; team: string; pos: "C" | "L" | "R" | "D"; age: number | null;
   gp: number; min: number; g: number; xg: number; x60: number; gx: number;
+  xa60?: number; c60?: number; lo?: number; hi?: number;
   rk: number; was: number; off: number | null; def: number | null;
 };
 export type RankGoalie = {
@@ -219,9 +223,19 @@ export type RankGoalie = {
 };
 export type RankSeason = {
   label: string; through: string; games: number; min_floor: number; shot_floor: number;
+  rank_by?: string;
   skaters: RankSkater[]; goalies: RankGoalie[];
 };
-export type RankDoc = { generated: string; model: string; seasons: Record<string, RankSeason> };
+/** What the ranking adds, and the gate it did not pass. Written by the bake from one
+ *  place, so the page cannot describe it differently from the ledger. */
+export type RankPassing = {
+  section: string; method: string; published: string; basis: string;
+  gates: Record<string, string>; p1: string;
+};
+export type RankDoc = {
+  generated: string; model: string; passing?: RankPassing;
+  seasons: Record<string, RankSeason>;
+};
 export const getRankings = cache(async () => (await readDoc("rankings.json")) as RankDoc);
 
 export type GarPlayer = {

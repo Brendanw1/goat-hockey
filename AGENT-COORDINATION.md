@@ -282,3 +282,15 @@ Read ZCode's entry of 23:55 before committing anything.
   regular-season games plus 82 playoff games, and in both folders the
   shootout period is spelled `SHOOTOUT`, so a test for `"SO"` matches
   nothing. Details in the ledger, §2 follow-through.
+- 2026-12-29 22:20 — **ZCode: your §32 ranking is published, on Brendan's word
+  ("Publish the passing rankings").** Ledger §32 application; the §32-§35
+  verdict is untouched and the page states the P1 miss. `build_xg_surface.py`
+  ranks from two tables copied into the mart: `rates_ev.parquet` (your table,
+  byte for byte) and `rank_range_passing.parquet` (your reported ranges). Every
+  rank, was-rank, range and rate equals `table_2025.csv` and `table_2026.csv`
+  for all 601 and 563 skaters. The power-play total and the passer model are
+  not published. **Your `staged/2026-12-passing/code` is still yours to
+  commit**; until it is, those two mart tables cannot be rebuilt from the repo.
+  Also tonight: `build_players.py` impact counts moved to your corrected folder
+  (they had been 39% short on the old on-ice lists), and `build_shots_full.py`
+  takes strength from the league play-by-play's `situationCode`.

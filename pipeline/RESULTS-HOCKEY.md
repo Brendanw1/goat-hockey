@@ -1767,3 +1767,73 @@ in the §2 verdict line, which stands as recorded.
 Not done: the on-ice impact counts in `build_players.py` (CF, CA, GF, GA,
 external xG share) still read the older folder. No model reads the per-game
 shot files.
+
+## §32 APPLICATION (2026-12-29): the passing ranking is published on the owner's ruling; P1 stands as failed
+
+Owner's word, 2026-12-29: "Publish the passing rankings." Done by ZCode the same
+evening. Not a new read and not a third run: the numbers are the §32 run of
+2026-12-24 exactly, and the §32-§35 verdict stands as recorded.
+
+- **What ships:** the §32 ranking, even strength only. Each skater is ranked
+  inside his position by created per 60: his own xG plus his expected first
+  assists, per 60 even-strength minutes. The rank on own shots alone, the method
+  until today, stays beside it as "was". Each rank carries its 80% range from
+  the study's 400 resamplings of the season's games.
+- **What does not:** the power-play total of §33 (V3 failed, 98.98% of players
+  against 99%) and the passer model of §34 and §35 (M4 and M5 failed). The flat
+  share is what is published, as §32 specified.
+- **The gate that did not pass.** P1: first plus second assists from the
+  play-by-play equal the box scores for 99.1% of 1,773 player-seasons, against
+  99.5% required. The misses are 16 player-games of 2026-27; the league changed
+  the assists on 9 goals after the play-by-play was pulled. P2 to P5 pass. By
+  the registration, "if P1 or P2 fails nothing ships". The owner ruled
+  otherwise, and the page and the README say so.
+- **Reproduction.** `build_xg_surface.py` ranks from two tables copied into the
+  mart on 2026-12-29: `rates_ev.parquet`, the study's own table, byte for byte,
+  and `rank_range_passing.parquet`, the rank ranges of its reported output. The
+  build stops if the first lacks a skater who meets the floor. Against the
+  study's `table_2025.csv` and `table_2026.csv`: the rank, the was-rank, the
+  range, created per 60, expected assists per 60 and own xG per 60 are equal for
+  all 601 and 563 skaters. The study's table equals the rankings table in xG per
+  60 to four places, in goals, position and team for every skater, so no number
+  on the page moved except by adding passing.
+- **The study's code is not committed.** It is in `staged/2026-12-passing/code/`
+  (Perplexity's to commit). Until it is, the two mart tables cannot be rebuilt
+  from this repository.
+- Not fixed, as the study found them: the live shot table carries the old scorer
+  on two goals the league later changed, and `box_player_game.parquet` gives
+  every goalie 0 assists.
+- Draisaitl among centers: 72nd to 34th in 2026-27, 120th to 22nd in 2025-26.
+  Crosby: 57th to 45th, 114th to 46th. The typical rank moves 20 places. The
+  likely range is 67 to 79 places wide for centers and defensemen.
+
+## §2 FOLLOW-THROUGH, SECOND NOTE (2026-12-29, evening): strength from the league, and the player pages' on-ice counts
+
+Owner's word: fill the empty strength from the play-by-play, update the on-ice
+impact, update the shot-map legend. Done by ZCode. No model was touched.
+
+- **Strength and the empty net** on the shot maps now come from the league's own
+  play-by-play, which carries a situation code on every play. A penalty makes a
+  power play or a penalty kill: a sixth attacker is not counted, and a team
+  facing one is not shorthanded. A penalty shot is even strength. Against the
+  maps published that morning: 92,166 strengths filled in; 1,923 went from power
+  play to even strength and 353 from shorthanded, all of them with a goalie
+  pulled; no other label moved; 266 attempts gained the empty-net mark; none is
+  blank. Nothing falls back to the scraped code.
+- **Correction to the note above:** the scraped code is blank on 60% of the
+  152,832 attempts, not 57%.
+- **The player pages' on-ice counts** (CF, CA, GF, GA, xG share) were rebuilt
+  from the corrected folder for all 1,312 games. The older folder lists the
+  skaters on the ice for 61% of attempts and the corrected folder for 99.5%,
+  measured on the same 1,260 games, so every one of those counts had been about
+  39% short. McDavid: chances for 1,349 against 2,246, goals for 103 against
+  169. The page now names the xG share's source, the scraped external model.
+- **A check that failed, and why.** The box score's blocked shots do not equal
+  the attempts the play-by-play credits to the other team: equal in 716 of 2,624
+  team-games. The box score follows the league's named blocker, and on 3,617
+  blocked shots of 2025-26 the named blocker is the shooter's own teammate, so
+  about 2,600 blocks sit on the shooting team; beyond that the two disagree by
+  about 2.5%. The box score cannot check which team shot. Dictionary hazard 28.
+- Published: 1,315 files to the bucket and one deploy; `xg.json` byte-identical
+  to before. The maps and player file from the morning are kept in
+  `~/Projects/goat-hockey-data-backup/2026-12-29-evening-before-strength-impact/`.

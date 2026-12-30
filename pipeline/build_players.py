@@ -49,6 +49,9 @@ def main() -> None:
     bios = registry()
     league = league_people(box)
     nhl_of = match_registry(bios, league)
+    # the team each player dressed for, by game (the shooting team on a blocked shot, below)
+    b25 = box[box["game_id"] // 1_000_000 == 2025]
+    team_of_game = {(int(g), int(p)): t for g, p, t in b25[["game_id", "nhl_pid", "team"]].itertuples(index=False) if p == p}
     now = int(box["season"].max())
     dressed_now = set(box[(box["season"] == now) & (box["toi_s"] > 0)]["nhl_pid"].dropna().astype(int))
 
@@ -129,31 +132,38 @@ def main() -> None:
         })
     players.sort(key=lambda p: -(p["usage"]["toi_min"] or 0))
 
-    # on-ice impact descriptives from the verified external pbp (pure
-    # counting, no model): CF/CA/GF/GA per player while on ice, external-xG
-    # share where present. Block semantics: event_team_abbr = blocker.
+    # on-ice impact descriptives from the corrected external pbp (pure
+    # counting, no model): CF/CA/GF/GA per player while on ice, and the scraped
+    # model's xG share where it has a value. Regular season, no shootouts, the
+    # whole season: the same 1,312 games as the shot maps. On a blocked shot
+    # the shooting team is the one the named shooter dressed for. The event
+    # label is no fixed convention in this folder (build_shots_full.py), and
+    # until 2026-12-29 this read the older folder, which stopped at 1,260 games.
     import pyarrow.parquet as pq
-    pbp = pq.read_table(ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl" / "play_by_play_2026.parquet").to_pandas()
+    slots = [f"{side}_on_{i}_id" for side in ("home", "away") for i in range(1, 8)]
+    pbp = pq.read_table(ROOT / "hockey_mart" / "data" / "external" / "fastRhockey-nhl-v2" / "play_by_play_2026.parquet",
+                        columns=["game_id", "period_type", "home_abbr", "away_abbr", "event_team_abbr", "event", "event_player_1_id", "xg", *slots]).to_pandas()
     ATT = ("Shot", "Goal", "Missed Shot", "Blocked Shot")
-    ev = pbp[pbp["event"].isin(ATT)]
-    # vectorized attribution — CORRECTED block semantics: event_team_abbr on
-    # blocks = the BLOCKER (distance-sanity proven), so the shooting team is
-    # the opponent. The first shipped version had this inverted: ~39K blocked
-    # attempts (26% of events) were credited to the wrong on-ice players.
+    ev = pbp[(pbp["game_id"].astype("int64") // 10_000 % 100 == 2)
+             & (pbp["period_type"] != "SHOOTOUT") & pbp["event"].isin(ATT)].copy()
+    shooting = [team_of_game.get((int(g), int(p))) if b and p == p else t
+                for b, g, p, t in zip((ev["event"] == "Blocked Shot"), ev["game_id"],
+                                      ev["event_player_1_id"], ev["event_team_abbr"])]
+    ev["shooting_team"] = shooting
+    ev = ev[(ev["shooting_team"] == ev["home_abbr"]) | (ev["shooting_team"] == ev["away_abbr"])].copy()
+    ev["is_goal"] = ev["event"] == "Goal"
+    # vectorized attribution: one row per skater on the ice per attempt
     L = pd.concat(
-        [ev[[f"{side}_on_{i}_id", "home_abbr", "away_abbr", "event_team_abbr",
-             "event", "xg"]].dropna(subset=[f"{side}_on_{i}_id"])
+        [ev[[f"{side}_on_{i}_id", "home_abbr", "away_abbr", "shooting_team",
+             "event", "xg", "is_goal"]].dropna(subset=[f"{side}_on_{i}_id"])
          .rename(columns={f"{side}_on_{i}_id": "pid"})
          .assign(side=side) for side in ("home", "away") for i in range(1, 8)],
         ignore_index=True,
     )
     L["pid"] = L["pid"].astype(int)
     L["own_abbr"] = L["home_abbr"].where(L["side"] == "home", L["away_abbr"])
-    is_block = (L["event"] == "Blocked Shot").to_numpy()
-    own_is_shooter = (L["event_team_abbr"].to_numpy() == L["own_abbr"].to_numpy())
-    L["is_shooting"] = own_is_shooter ^ is_block        # blocks flip attribution
+    L["is_shooting"] = L["shooting_team"] == L["own_abbr"]
     L["xg"] = L["xg"].fillna(0.0)
-    L["is_goal"] = L["event"] == "Goal"
 
     g = L.groupby(["pid", "is_shooting"])
     counts = g.size().unstack(fill_value=0)

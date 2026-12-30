@@ -15,6 +15,11 @@ a baseline to beat and a bar to clear. The verdict is recorded whichever way
 it goes: a model that fails its gate is not published as a finding, and the
 failures stay in the ledger beside the passes.
 
+There is one exception, and it is labelled as one wherever it appears. The
+passing ranking (§32) missed one of its five tests, a count check, and is
+published on the owner's ruling of 29 December 2026. Its page says which test
+missed and by how much, and so does the table below.
+
 The repository holds the code, the evidence and the write-ups. It holds no
 data (see [Data](#data)).
 
@@ -26,8 +31,8 @@ data (see [Data](#data)).
 | Stats | Team statistics with home, away, back-to-back, rest and last-ten splits, rebuilt from the league's own game files |
 | Eras, Periods | 38 seasons of scoring and home ice; the shape of a game period by period, with the measured cost of back-to-backs |
 | Teams | Team pages with schedule and splits |
-| Players | Usage, leaderboard ranks, even-strength expected-goals rates, the RAPM line, frequent linemates, shots, and NHL EDGE skating from 2021-22 on |
-| Leaders, Rankings, Compare | Season leaderboards, a model ranking of skaters by position and age, and players side by side |
+| Players | Usage, leaderboard ranks, chances for and against with him on the ice, even-strength expected-goals rates, the RAPM line, frequent linemates, shots, and NHL EDGE skating from 2021-22 on |
+| Leaders, Rankings, Compare | Season leaderboards; skaters ranked by position and age on chances created (own expected goals plus expected first assists); players side by side |
 | Lines | Forward lines and defense pairs by shared minutes, with expected goals for and against |
 | RAPM | Stint-level regularized adjusted plus-minus, offense and defense |
 | Shots, Games | Rink-accurate shot maps and ice tilt, league-wide and for each game |
@@ -51,7 +56,8 @@ Section numbers refer to the ledger.
 | Team and coach style pages (§28) | 2 of 3 PASS | P3 fails, so there is no "similar teams" list |
 | Blue-line crossings inferred from play-by-play (§24) | 1 of 2 PASS | Zone time passes, entry counts fail; not published as zone entries |
 | Rush goals, found from the league's goal tracking (§29) | 5 of 6 PASS | 36.2% of five-on-five goals are rushes (a published count says 35%). A team's rush share does not repeat (r = 0.17), so it stays off the site |
-| Passing and the power play in the rankings (§32 to §35) | FAIL | Predicts next season better (r 0.469 against 0.350), but two data checks miss their bar and the passer model fails both stability gates. Nothing shipped |
+| Passing in the rankings: own xG plus expected first assists per 60 even-strength minutes (§32) | 4 of 5 PASS, published on a ruling | Predicts next season's goals plus first assists better than own xG alone (gain 0.085 to 0.150) and his team's goals with him on the ice (0.085 to 0.153). The count check P1 missed: assists equal the box scores for 99.1% of 1,773 player-seasons against 99.5% required, because the league changed the assists on 9 goals after the pull. Published 2026-12-29 by the owner's ruling |
+| Power play in the rankings, and a passer model (§33 to §35) | FAIL | The power-play goal count misses its bar (98.98% of players against 99%). The passer model fails both stability tests, M4 and M5. Neither is on the site; the ranking uses the simpler share |
 | A rush input for expected goals (§27) | FAIL | The live model stays |
 | RAPM v1 to v6, on one team's shots on goal (§9, §11) | FAIL | Split-half stability 0.527 against a 0.75 bar. The failure is what led to the stint design |
 | Opening moneyline calibration (§5) | FAIL | Underpowered: odds cover about 4% of games (66 of about 2,700) |
@@ -190,12 +196,14 @@ Stated here because the ledger is the point of the project.
 
 - Only some documents carry a data date on the page.
 - A season selector exists on the leaderboards and style pages only.
-- Lines and the rankings cover the completed 2025-26 season.
-- Two derived tables still file five older seasons under the wrong year. The
-  corrected tables are built and gated, and not yet applied.
-- The team clusters from §15 were built on a rush input that later failed its
-  gate (§27) and await a registered rerun.
-- No automated tests, lint or CI.
+- Lines cover the completed 2025-26 season. The rankings cover 2025-26 and
+  2026-27 through 22 December, and do not advance nightly.
+- The player pages name each player's closest style group from the §15
+  clusters, which were built on a rush input that later failed its gate (§27).
+  A registered rerun (§36) found that the defense groups do not survive a data
+  refresh. The live file is unchanged, and the label is shown under its caveat.
+- The shot maps are the completed 2025-26 season and do not advance nightly.
+- No automated tests or CI. Lint runs.
 
 The plan for all of the above is in
 [`docs/PLAN-SITE-AND-MODELS.md`](docs/PLAN-SITE-AND-MODELS.md).

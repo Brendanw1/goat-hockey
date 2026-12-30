@@ -187,19 +187,29 @@ was not rerun: no page reads it, and it has its own recorded defect (the
   shooter dressed for and carries his own strength; and no scraped xG is
   shown under our model's name.
 
-Found in this step, not done:
+Found in this step. The first three were done the same evening, on the
+owner's word:
 
-- Strength is blank on 57% of attempts, because the scraped code is sparse.
-  The league play-by-play carries `situationCode` on every play.
-- The on-ice impact counts in `build_players.py` still read the older folder,
-  so they cover 1,260 games.
-- The shot-map legend still says "xG lands with the model", and its comments
-  name a builder that no longer exists under that name.
-- 42% of attempts show no xG, because the model scores equal-strength
-  attempts only. An external value would need its own field and label.
+- Strength and the empty net come from the league play-by-play now, on every
+  attempt. The scraped code had been blank on 60% of attempts (not 57%, as
+  written at first), and it counted a sixth attacker as a power play.
+- The on-ice counts on the player pages are rebuilt from the corrected folder
+  for the whole season. The older folder listed the skaters on the ice for only
+  61% of attempts, so every CF, CA, GF and GA on those pages had been about 39%
+  short.
+- The shot-map legend and its comments say what the map shows.
+- Still open: 42% of attempts carry no xG, because the model scores
+  equal-strength attempts only. An external value would need its own field and
+  label.
 
 Was estimated at half a day together; took most of a day, nearly all of it
 on the shot maps.
+
+Also that evening, on the owner's word "Publish the passing rankings": the
+§32 ranking is on `/rankings` (skaters by chances created, ledger §32
+application). It missed one of its five registered tests, a count check, and
+the page and the README say so. The power-play version (§33) stays
+unpublished.
 
 ## 8. Then the scaffold
 

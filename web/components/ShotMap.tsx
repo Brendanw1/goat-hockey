@@ -3,13 +3,14 @@
 /**
  * Shot map over the rink: hex-binned density (MoneyPuck-style) with goals
  * as gold rings and blocks as hollow marks. Hex coloring is by the bin's
- * MEDIAN DISTANCE band — a distance proxy for danger, NOT xG (xG arrives
- * when the plays backfill + model land; the legend says so in-text).
+ * MEDIAN DISTANCE band — a distance proxy for danger, NOT xG.
  *
- * Hover: rich tooltip cards (fixed-position, follows the element) for both
- * individual shots and hex bins — bin tooltips list the bin's top shooters.
- * Coordinates arrive pre-normalized: every shot attacks the +x net
- * (pipeline/build_shots.py §8).
+ * Hover: a card for a goal ring or a blocked shot (period, clock, distance,
+ * strength, and GOAT xG v2 where that model scores the attempt: equal-strength
+ * attempts not shot at an empty net, so never a blocked shot), and a card for
+ * a hex bin (median distance, top shooters).
+ * Coordinates arrive pre-normalized: every attempt attacks the +x net
+ * (pipeline/build_shots_full.py).
  */
 import { useMemo, useState } from "react";
 import { Rink } from "@/components/Rink";
@@ -299,7 +300,7 @@ export function ShotMap({
                 {awayTeam} (away) — ice
               </span>
             )}
-            <span className="uppercase tracking-widest text-text-secondary">hex opacity = volume · hover any layer for shot detail</span>
+            <span className="uppercase tracking-widest text-text-secondary">hex opacity = volume · hover a goal ring for GOAT xG v2, a hex for its shooters</span>
           </>
         ) : (
           <>
@@ -318,7 +319,7 @@ export function ShotMap({
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block w-3 h-3 rounded-full" style={{ border: "1.5px solid rgba(120,134,160,0.8)" }} /> blocked (at block point)
         </span>
-        <span className="text-flag">distance proxy — NOT xG (xG lands with the model)</span>
+        <span className="text-flag">hex colour is a distance band, not xG · hover a goal ring for GOAT xG v2 where the model scores it</span>
           </>
         )}
       </div>

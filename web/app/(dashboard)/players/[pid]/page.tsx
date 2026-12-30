@@ -149,7 +149,9 @@ export default async function PlayerPage({ params }: { params: Promise<{ pid: st
         <section>
           <h2 className="font-display text-xl mb-1">On-ice impact</h2>
           <p className="text-xs text-text-dim mb-2">
-            Counting stats while on ice, 2025-26 (verified pbp). {p.impact.on_toi_min < 300 ? "⚠ small sample — treat as descriptive only." : ""}
+            Shot attempts and goals with him on the ice, 2025-26 regular season, all 1,312 games (league
+            play-by-play). The xG share is the scraped external model (fastRhockey/hockeyR), not GOAT xG.{" "}
+            {p.impact.on_toi_min < 300 ? "⚠ small sample — treat as descriptive only." : ""}
           </p>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
             <Tile label="CF%" value={p.impact.cf_pct ? `${p.impact.cf_pct}%` : "—"} tone={p.impact.cf_pct && p.impact.cf_pct > 50 ? "pos" : "neg"} />

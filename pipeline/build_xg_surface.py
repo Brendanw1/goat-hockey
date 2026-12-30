@@ -6,7 +6,8 @@ shot table.
     -> shots/game_*.json  xg filled (equal-strength attempts only; others stay null)
     -> players.json       impact.ixg / ixg60 / gf_minus_ixg / ixg_attempts
     -> xg.json            2025-26 boards
-    -> rankings.json      2025-26 and 2026-27, by position, with the old rank beside it
+    -> rankings.json      2025-26 and 2026-27, by position, skaters by chances created
+                          (ledger §32) with the rank on own shots beside it
 
 The repaired model of §31 failed its gate, so the model is unchanged. What §31 did
 change: rates divide equal-strength xG by equal-strength minutes, not by all minutes, playoffs
@@ -34,6 +35,22 @@ SUITE = ROOT / "hockey_mart" / "models" / "xg_suite"
 SEASON = 2025
 AUC_2026 = 0.7485   # §31: this frozen model on 25,679 shots of 2026-27, a season it never saw
 FLOORS = {2025: (500, 500), 2026: (250, 200)}   # equal-strength minutes; goalie shots faced
+# The §32 passing table, one row per skater and season, copied from
+# staged/2026-12-passing/data on 2026-12-29 (ledger, §32 application). The study's
+# own code, in that folder, built it. The second table is each rank's 80% range
+# from its 400 resamplings of a season's games.
+PASSING_TABLE = MART / "rates_ev.parquet"
+PASSING_RANGE = MART / "rank_range_passing.parquet"
+# What the ranking adds and the one test it did not pass, kept in the document so
+# the page cannot describe it differently from the ledger.
+PASSING = {
+    "section": "§32",
+    "method": "own expected goals plus expected first assists, per 60 even-strength minutes",
+    "published": "2026-12-29",
+    "basis": "the owner's ruling",
+    "gates": {"P1": "FAIL", "P2": "PASS", "P3": "PASS", "P4": "PASS", "P5": "PASS"},
+    "p1": "assists from the play-by-play equal the box scores for 99.1% of 1,773 player-seasons, against 99.5% required",
+}
 
 
 def score(rows: pd.DataFrame, model: str) -> np.ndarray:
@@ -47,14 +64,17 @@ def score(rows: pd.DataFrame, model: str) -> np.ndarray:
 
 
 def rankings(ev: pd.DataFrame, mins: pd.DataFrame, people: dict, rapm: dict) -> dict:
-    """Skaters by xG per 60 and goalies by goals saved, inside each position. `was` is
-    a skater's rank under the old method, the same xG over every minute he played,
-    special teams and playoffs included (playoff shots were never counted)."""
+    """Skaters by chances created per 60 even-strength minute (own xG plus expected
+    first assists, ledger §32) and goalies by goals saved, inside each position.
+    `was` is a skater's rank on own shots alone, the method until 2026-12-29;
+    `lo` and `hi` bound the rank's 80% range when the season's games are resampled.
+    The assists come from the passing table, not from here: if it lacks a skater
+    who meets the floor, the build stops rather than rank him on nothing."""
     box = pd.read_parquet(MART / "box_player_game.parquet",
                           filters=[("season", "in", list(FLOORS))])
-    kind = box["game_id"] // 10_000 % 100
-    playoff = box[kind == 3].groupby(["season", "nhl_pid"])["toi_s"].sum() / 60
-    box = box[kind == 2].sort_values("game_id")
+    box = box[box["game_id"] // 10_000 % 100 == 2].sort_values("game_id")
+    rates = pd.read_parquet(PASSING_TABLE)
+    ranges = pd.read_parquet(PASSING_RANGE)
     seasons = {}
     for y, (min_floor, shot_floor) in FLOORS.items():
         b = box[(box["season"] == y) & (box["toi_s"] > 0)]
@@ -66,10 +86,16 @@ def rankings(ev: pd.DataFrame, mins: pd.DataFrame, people: dict, rapm: dict) -> 
             g=("target", "sum"), xg=("xg", "sum"))
         s = who[who["pos"] != "G"].join(t, how="inner").join(s).fillna({"g": 0, "xg": 0})
         s = s[s["eq_s"] >= min_floor]
-        extra = [playoff.get((y, i), 0.0) for i in s.index]
-        s["x60"], s["old60"] = s["xg"] / s["eq_s"] * 60, s["xg"] / (s["all_s"] + extra) * 60
-        s["rk"] = s.groupby("pos")["x60"].rank(ascending=False, method="min").astype(int)
-        s["was"] = s.groupby("pos")["old60"].rank(ascending=False, method="min").astype(int)
+        s["x60"] = s["xg"] / s["eq_s"] * 60
+        r = rates.loc[y].reindex(s.index)
+        if r["cr32"].isna().any() or (r["pos"] != s["pos"]).any():
+            missing = sorted(int(i) for i in s.index[r["cr32"].isna() or (r["pos"] != s["pos"])])
+            raise SystemExit(f"the passing table does not cover every skater of {y} at his position: "
+                             f"{len(missing)} differ, e.g. {missing[:5]}")
+        s["xa60"], s["c60"] = r["xa32"], r["cr32"]
+        s = s.join(ranges[ranges["season"] == y].set_index("pid")[["lo", "hi"]])
+        s["rk"] = s.groupby("pos")["c60"].rank(ascending=False, method="min").astype(int)
+        s["was"] = s.groupby("pos")["x60"].rank(ascending=False, method="min").astype(int)
         k = d[d["event_goalie_id"].notna()]
         k = k.groupby(k["event_goalie_id"].astype(int)).agg(
             sa=("target", "size"), ga=("target", "sum"), xga=("xg", "sum"))
@@ -88,15 +114,17 @@ def rankings(ev: pd.DataFrame, mins: pd.DataFrame, people: dict, rapm: dict) -> 
             return {"pid": p.get("pid"), "name": p.get("name") or r["name"], "team": r["team"], "age": age,
                     "gp": int(r["gp"]), "rk": int(r["rk"])}
         sk = [{**base(i, r), "was": int(r["was"]), "pos": r["pos"], "min": round(r["eq_s"]), "g": int(r["g"]),
-               "xg": round(r["xg"], 2), "x60": round(r["x60"], 4), "gx": round(r["g"] - r["xg"], 2),
+               "xg": round(r["xg"], 2), "x60": round(r["x60"], 4), "xa60": round(r["xa60"], 4),
+               "c60": round(r["c60"], 4), "lo": int(r["lo"]), "hi": int(r["hi"]),
+               "gx": round(r["g"] - r["xg"], 2),
                "off": (rapm.get(int(i)) or {}).get("off82"), "def": (rapm.get(int(i)) or {}).get("def82")}
-              for i, r in s.sort_values("x60", ascending=False).iterrows()]
+              for i, r in s.sort_values("c60", ascending=False).iterrows()]
         gl = [{**base(i, r), "sa": int(r["sa"]), "ga": int(r["ga"]), "xga": round(r["xga"], 2),
                "gsax": round(r["gsax"], 2), "sv": round(1 - r["ga"] / r["sa"], 4)}
               for i, r in k.sort_values("gsax", ascending=False).iterrows()]
         seasons[str(y)] = {"label": f"{y}-{str(y + 1)[2:]}", "through": str(d["game_date"].max())[:10],
                            "games": int(d["game_id"].nunique()), "min_floor": min_floor,
-                           "shot_floor": shot_floor, "skaters": sk, "goalies": gl}
+                           "shot_floor": shot_floor, "rank_by": "c60", "skaters": sk, "goalies": gl}
     return seasons
 
 
@@ -244,7 +272,7 @@ def main() -> int:
     seasons = rankings(ev, mins, {r["nhl_pid"]: r for r in rows if r["nhl_pid"]}, rapm)
     (WEB / "rankings.json").write_text(json.dumps(
         {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": "GOAT xG v2",
-         "seasons": seasons}, separators=(",", ":")))
+         "passing": PASSING, "seasons": seasons}, separators=(",", ":")))
     print("[rankings] " + " | ".join(f"{v['label']}: {len(v['skaters'])} skaters, {len(v['goalies'])} "
                                      f"goalies, through {v['through']}" for v in seasons.values()))
     return 0
